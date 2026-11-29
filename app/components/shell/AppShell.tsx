@@ -16,6 +16,7 @@ import {
   readSidebarPinned,
   writeSidebarPinned,
 } from "./AppSidebar";
+import { AssistantChatbox } from "./AssistantChatbox";
 import { MobileDrawer } from "./MobileDrawer";
 import { SystemHeader } from "./SystemHeader";
 import { APP_NAV, filterNavByRoles } from "./nav-config";
@@ -201,6 +202,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Suspense fallback={<WorkspaceLoading />}>{children}</Suspense>
         </main>
       </div>
+
+      <AssistantChatbox />
     </div>
   );
 }
