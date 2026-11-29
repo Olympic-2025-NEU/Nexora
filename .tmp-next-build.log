@@ -1,0 +1,1152 @@
+npm warn Unknown env config "devdir". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> nexora@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 818ms
+- Cache Components enabled
+- Partial Prefetching enabled
+- Experiments (use with caution):
+  ✓ agentFeedback
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+Turbopack build encountered 1 warning:
+./contexts/traceability/application/ot-ingest.ts:27:21
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m25 |[0m
+  [90m26 |[0m [36mexport[0m [36mfunction[0m loadDeviceRegistry(path = resolve([32m"deploy/ot/device-registry.example.json"[0m...
+[33m[1m>[0m [90m27 |[0m   [36mreturn[0m [33mJSON[0m.parse(readFileSync(path, [32m"utf8"[0m)) [36mas[0m [33mDeviceRegistry[0m;
+  [90m   |[0m                     [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m28 |[0m }
+  [90m29 |[0m
+  [90m30 |[0m [36mfunction[0m checksum(payload: unknown): string {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: fs.readFileSync(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+
+
+> Build error occurred
+Error: Turbopack build failed with 34 errors:
+./app/globals.css
+Error: Error evaluating Node.js code
+Error: Can't resolve 'react-day-picker/style.css' in '/Users/mac/ngminh/study/Nexora/app'
+  (from /Users/mac/ngminh/study/Nexora/node_modules/@tailwindcss/turbopack/dist/index.js)
+    [at finishWithoutResolve (/Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/Resolver.js:959:18)]
+    [at /Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/Resolver.js:1055:13]
+    [at /Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/Resolver.js:1139:5]
+    [at eval (/Users/mac/ngminh/study/Nexora/node_modules/tapable/lib/HookCodeFactory.js:31:10)]
+    [at /Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/Resolver.js:1139:5]
+    [at eval (/Users/mac/ngminh/study/Nexora/node_modules/tapable/lib/HookCodeFactory.js:31:10)]
+    [at /Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/DescriptionFilePlugin.js:94:43]
+    [at /Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/Resolver.js:1139:5]
+    [at eval (/Users/mac/ngminh/study/Nexora/node_modules/tapable/lib/HookCodeFactory.js:31:10)]
+    [at /Users/mac/ngminh/study/Nexora/node_modules/enhanced-resolve/lib/Resolver.js:1139:5]
+
+Import trace:
+  App Route:
+    ./app/globals.css
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+
+./app/components/ui/dropdown-menu.tsx:4:1
+Error: Module not found: Can't resolve '@radix-ui/react-dropdown-menu'
+  [90m2 |[0m [32m"use client"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m * [36mas[0m [33mDropdownMenuPrimitive[0m [36mfrom[0m [32m"@radix-ui/react-dropdown-menu"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { [33mCheck[0m, [33mChevronRight[0m, [33mCircle[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m6 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/dropdown-menu.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/dropdown-menu.tsx [Client Component Browser]
+    ./app/components/shell/UserMenu.tsx [Client Component Browser]
+    ./app/components/shell/SystemHeader.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/products/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/dropdown-menu.tsx [Client Component SSR]
+    ./app/components/shell/UserMenu.tsx [Client Component SSR]
+    ./app/components/shell/SystemHeader.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/products/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/popover.tsx:4:1
+Error: Module not found: Can't resolve '@radix-ui/react-popover'
+  [90m2 |[0m [32m"use client"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m * [36mas[0m [33mPopoverPrimitive[0m [36mfrom[0m [32m"@radix-ui/react-popover"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m6 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m7 |[0m
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/popover.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/popover.tsx [Client Component Browser]
+    ./app/components/ui/date-time-picker.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/popover.tsx [Client Component SSR]
+    ./app/components/ui/date-time-picker.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/select.tsx:4:1
+Error: Module not found: Can't resolve '@radix-ui/react-select'
+  [90m2 |[0m [32m"use client"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m * [36mas[0m [33mSelectPrimitive[0m [36mfrom[0m [32m"@radix-ui/react-select"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { [33mCheck[0m, [33mChevronDown[0m, [33mChevronUp[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m6 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/components/ui/select.tsx [Client Component Browser]
+    ./app/catalog/batches/page.tsx [Client Component Browser]
+    ./app/catalog/batches/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/select.tsx [Client Component SSR]
+    ./app/catalog/batches/page.tsx [Client Component SSR]
+    ./app/catalog/batches/page.tsx [Server Component]
+
+  App Route:
+    ./app/components/ui/select.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/button.tsx:4:1
+Error: Module not found: Can't resolve '@radix-ui/react-slot'
+  [90m2 |[0m [32m"use client"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mSlot[0m } [36mfrom[0m [32m"@radix-ui/react-slot"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { cva, [36mtype[0m [33mVariantProps[0m } [36mfrom[0m [32m"class-variance-authority"[0m;
+  [90m6 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/components/ui/button.tsx [Client Component Browser]
+    ./app/admin/organization/page.tsx [Client Component Browser]
+    ./app/admin/organization/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/button.tsx [Client Component SSR]
+    ./app/admin/organization/page.tsx [Client Component SSR]
+    ./app/admin/organization/page.tsx [Server Component]
+
+  App Route:
+    ./app/components/ui/button.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/button.tsx:5:1
+Error: Module not found: Can't resolve 'class-variance-authority'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { [33mSlot[0m } [36mfrom[0m [32m"@radix-ui/react-slot"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { cva, [36mtype[0m [33mVariantProps[0m } [36mfrom[0m [32m"class-variance-authority"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m8 |[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/components/ui/button.tsx [Client Component Browser]
+    ./app/admin/organization/page.tsx [Client Component Browser]
+    ./app/admin/organization/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/button.tsx [Client Component SSR]
+    ./app/admin/organization/page.tsx [Client Component SSR]
+    ./app/admin/organization/page.tsx [Server Component]
+
+  App Route:
+    ./app/components/ui/button.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/lib/cn.ts:2:1
+Error: Module not found: Can't resolve 'clsx'
+  [90m1 |[0m [90m// SPDX-License-Identifier: AGPL-3.0-only[0m
+[31m[1m>[0m [90m2 |[0m [36mimport[0m { clsx, [36mtype[0m [33mClassValue[0m } [36mfrom[0m [32m"clsx"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m3 |[0m [36mimport[0m { twMerge } [36mfrom[0m [32m"tailwind-merge"[0m;
+  [90m4 |[0m
+  [90m5 |[0m [36mexport[0m [36mfunction[0m cn(...inputs: [33mClassValue[0m[]): string {
+
+
+
+Import traces:
+  App Route:
+    ./app/lib/cn.ts
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/lib/cn.ts [Client Component Browser]
+    ./app/components/ui/page-header.tsx [Client Component Browser]
+    ./app/orders/_components/order-detail-client.tsx [Client Component Browser]
+    ./app/orders/_components/order-detail-client.tsx [Server Component]
+    ./app/orders/[id]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/lib/cn.ts [Client Component SSR]
+    ./app/components/ui/page-header.tsx [Client Component SSR]
+    ./app/orders/_components/order-detail-client.tsx [Client Component SSR]
+    ./app/orders/_components/order-detail-client.tsx [Server Component]
+    ./app/orders/[id]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/date-time-picker.tsx:5:1
+Error: Module not found: Can't resolve 'date-fns'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { format, isValid, parse, parseISO } [36mfrom[0m [32m"date-fns"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mCalendarIcon[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m7 |[0m [36mimport[0m [36mtype[0m { [33mDateRange[0m } [36mfrom[0m [32m"react-day-picker"[0m;
+  [90m8 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/date-time-picker.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/date-time-picker.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/date-time-picker.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./platform/identity/token.ts:16:1
+Error: Module not found: Can't resolve 'jose'
+  [90m14 |[0m  */
+  [90m15 |[0m
+[31m[1m>[0m [90m16 |[0m [36mimport[0m { createRemoteJWKSet, jwtVerify, [36mtype[0m [33mJWTPayload[0m } [36mfrom[0m [32m"jose"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m17 |[0m
+  [90m18 |[0m [36mexport[0m [36minterface[0m [33mTokenVerifyOptions[0m {
+  [90m19 |[0m   [35m/** JWKS endpoint, e.g. https:/[0m/keycloak:[35m8080[0m/realms/nexora/protocol/openid-connect/cert...
+
+
+
+Import traces:
+  #1 [App Route]:
+    ./platform/identity/token.ts
+    ./app/api/v1/federation/acks/route.ts
+
+  #2 [App Route]:
+    ./platform/identity/token.ts
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/admin/members/_components/members-index-client.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { useCallback, useEffect, useState } [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mPencil[0m, [33mPlus[0m, [33mShield[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m7 |[0m [36mimport[0m { [33mPageHeader[0m } [36mfrom[0m [32m"@/app/components/ui/page-header"[0m;
+  [90m8 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/admin/members/_components/members-index-client.tsx
+    ./app/admin/members/page.tsx
+
+  App Route:
+    ./app/admin/members/_components/members-index-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/shell/AppSidebar.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m 4 |[0m [36mimport[0m [33mImage[0m [36mfrom[0m [32m"next/image"[0m;
+  [90m 5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m 6 |[0m [36mimport[0m {
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 7 |[0m   [33mBarChart3[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 8 |[0m   [33mBot[0m,
+  [90m   |[0m [31m[1m^^^^^^[0m
+[31m[1m>[0m [90m 9 |[0m   [33mChevronRight[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m10 |[0m   [33mLayoutDashboard[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m11 |[0m   [33mPackage[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^[0m
+[31m[1m>[0m [90m12 |[0m   [33mPin[0m,
+  [90m   |[0m [31m[1m^^^^^^[0m
+[31m[1m>[0m [90m13 |[0m   [33mSettings[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^[0m
+[31m[1m>[0m [90m14 |[0m   [33mShoppingCart[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m15 |[0m   [33mWarehouse[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m16 |[0m   [36mtype[0m [33mLucideIcon[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m17 |[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m18 |[0m [36mimport[0m { usePathname } [36mfrom[0m [32m"next/navigation"[0m;
+  [90m19 |[0m [36mimport[0m { useCallback, useEffect, useRef, useState } [36mfrom[0m [32m"react"[0m;
+  [90m20 |[0m [36mimport[0m { createPortal } [36mfrom[0m [32m"react-dom"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/shell/AppSidebar.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/shell/AppSidebar.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/shell/AppSidebar.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/shell/MobileDrawer.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mSettings[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+  [90m8 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/shell/MobileDrawer.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/shell/MobileDrawer.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/shell/MobileDrawer.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/shell/SystemHeader.tsx:4:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m2 |[0m [32m"use client"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mBell[0m, [33mMenu[0m, [33mSearch[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+  [90m6 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m7 |[0m [36mimport[0m { [33mUserMenu[0m } [36mfrom[0m [32m"./UserMenu"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/shell/SystemHeader.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/shell/SystemHeader.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/shell/SystemHeader.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/shell/ThemeToggle.tsx:4:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m2 |[0m [32m"use client"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mMonitor[0m, [33mMoon[0m, [33mSun[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+  [90m6 |[0m [36mimport[0m { useTheme, [36mtype[0m [33mThemePreference[0m } [36mfrom[0m [32m"@/app/theme/ThemeProvider"[0m;
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/shell/ThemeToggle.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/shell/ThemeToggle.tsx [Client Component Browser]
+    ./app/components/shell/UserMenu.tsx [Client Component Browser]
+    ./app/components/shell/SystemHeader.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/products/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/shell/ThemeToggle.tsx [Client Component SSR]
+    ./app/components/shell/UserMenu.tsx [Client Component SSR]
+    ./app/components/shell/SystemHeader.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/products/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/shell/UserMenu.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mBuilding2[0m, [33mLogOut[0m, [33mSettings[0m, [33mShield[0m, [33mUser[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m8 |[0m [36mimport[0m {
+
+
+
+Import traces:
+  App Route:
+    ./app/components/shell/UserMenu.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/shell/UserMenu.tsx [Client Component Browser]
+    ./app/components/shell/SystemHeader.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/shell/UserMenu.tsx [Client Component SSR]
+    ./app/components/shell/SystemHeader.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/orders/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/calendar.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mChevronLeft[0m, [33mChevronRight[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mDayPicker[0m, [36mtype[0m [33mDayPickerProps[0m } [36mfrom[0m [32m"react-day-picker"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m8 |[0m [36mimport[0m { buttonVariants } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/calendar.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/calendar.tsx [Client Component Browser]
+    ./app/components/ui/date-time-picker.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/calendar.tsx [Client Component SSR]
+    ./app/components/ui/date-time-picker.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/combobox.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mCheck[0m, [33mChevronsUpDown[0m, [33mSearch[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m7 |[0m [36mimport[0m { [33mInput[0m } [36mfrom[0m [32m"@/app/components/ui/input"[0m;
+  [90m8 |[0m [36mimport[0m {
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/combobox.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/combobox.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/combobox.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/date-time-picker.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { format, isValid, parse, parseISO } [36mfrom[0m [32m"date-fns"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mCalendarIcon[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m [36mtype[0m { [33mDateRange[0m } [36mfrom[0m [32m"react-day-picker"[0m;
+  [90m8 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m9 |[0m [36mimport[0m { [33mCalendar[0m } [36mfrom[0m [32m"@/app/components/ui/calendar"[0m;
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/date-time-picker.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/date-time-picker.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/date-time-picker.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/dropdown-menu.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mDropdownMenuPrimitive[0m [36mfrom[0m [32m"@radix-ui/react-dropdown-menu"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mCheck[0m, [33mChevronRight[0m, [33mCircle[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m8 |[0m
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/dropdown-menu.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/dropdown-menu.tsx [Client Component Browser]
+    ./app/components/shell/UserMenu.tsx [Client Component Browser]
+    ./app/components/shell/SystemHeader.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Client Component Browser]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/products/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/dropdown-menu.tsx [Client Component SSR]
+    ./app/components/shell/UserMenu.tsx [Client Component SSR]
+    ./app/components/shell/SystemHeader.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Client Component SSR]
+    ./app/components/shell/AppShell.tsx [Server Component]
+    ./app/products/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/list-filters.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mSearch[0m, [33mX[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m7 |[0m [36mimport[0m { [33mCombobox[0m, [36mtype[0m [33mComboboxOption[0m } [36mfrom[0m [32m"@/app/components/ui/combobox"[0m;
+  [90m8 |[0m [36mimport[0m {
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/list-filters.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/list-filters.tsx [Client Component Browser]
+    ./app/trading/_components/history-client.tsx [Client Component Browser]
+    ./app/trading/_components/history-client.tsx [Server Component]
+    ./app/trading/history/[id]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/list-filters.tsx [Client Component SSR]
+    ./app/trading/_components/history-client.tsx [Client Component SSR]
+    ./app/trading/_components/history-client.tsx [Server Component]
+    ./app/trading/history/[id]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/modal.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m4 |[0m [36mimport[0m { useEffect, [36mtype[0m [33mReactNode[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { createPortal } [36mfrom[0m [32m"react-dom"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mX[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m8 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m9 |[0m
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/modal.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/modal.tsx [Client Component Browser]
+    ./app/trading/suppliers/_components/supplier-form-modal.tsx [Client Component Browser]
+    ./app/trading/inbound/_components/inbound-form-client.tsx [Client Component Browser]
+    ./app/trading/inbound/_components/inbound-form-client.tsx [Server Component]
+    ./app/trading/inbound/new/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/modal.tsx [Client Component SSR]
+    ./app/trading/suppliers/_components/supplier-form-modal.tsx [Client Component SSR]
+    ./app/trading/inbound/_components/inbound-form-client.tsx [Client Component SSR]
+    ./app/trading/inbound/_components/inbound-form-client.tsx [Server Component]
+    ./app/trading/inbound/new/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/select.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mSelectPrimitive[0m [36mfrom[0m [32m"@radix-ui/react-select"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mCheck[0m, [33mChevronDown[0m, [33mChevronUp[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m8 |[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/components/ui/select.tsx [Client Component Browser]
+    ./app/catalog/batches/page.tsx [Client Component Browser]
+    ./app/catalog/batches/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/select.tsx [Client Component SSR]
+    ./app/catalog/batches/page.tsx [Client Component SSR]
+    ./app/catalog/batches/page.tsx [Server Component]
+
+  App Route:
+    ./app/components/ui/select.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/orders/_components/orders-index-client.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m4 |[0m [36mimport[0m { useCallback, useEffect, useMemo, useState } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mPlus[0m, [33mStore[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m8 |[0m [36mimport[0m { [33mListFilters[0m, [36mtype[0m [33mFilterField[0m } [36mfrom[0m [32m"@/app/components/ui/list-filters"[0m;
+  [90m9 |[0m [36mimport[0m { [33mPageHeader[0m } [36mfrom[0m [32m"@/app/components/ui/page-header"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/orders/_components/orders-index-client.tsx
+    ./app/orders/page.tsx
+
+  App Route:
+    ./app/orders/_components/orders-index-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/partners/_components/partners-index-client.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { useCallback, useEffect, useState } [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mLink2[0m, [33mPencil[0m, [33mPlus[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m7 |[0m [36mimport[0m { [33mPageHeader[0m } [36mfrom[0m [32m"@/app/components/ui/page-header"[0m;
+  [90m8 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/partners/_components/partners-index-client.tsx
+    ./app/partners/page.tsx
+
+  App Route:
+    ./app/partners/_components/partners-index-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/pos/_components/pos-client.tsx:14:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m12 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+  [90m13 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+[31m[1m>[0m [90m14 |[0m [36mimport[0m { [33mMinus[0m, [33mPencil[0m, [33mPlus[0m, [33mSearch[0m, [33mTrash2[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m15 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m16 |[0m [36mimport[0m { [33mCombobox[0m } [36mfrom[0m [32m"@/app/components/ui/combobox"[0m;
+  [90m17 |[0m [36mimport[0m { [33mDateTimePicker[0m } [36mfrom[0m [32m"@/app/components/ui/date-time-picker"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/pos/_components/pos-client.tsx
+    ./app/pos/page.tsx
+
+  App Route:
+    ./app/pos/_components/pos-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/products/_components/product-editor.tsx:7:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m 5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+  [90m 6 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+[31m[1m>[0m [90m 7 |[0m [36mimport[0m { [33mImageIcon[0m, [33mScanBarcode[0m, [33mTrash2[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 8 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m 9 |[0m [36mimport[0m { [33mInput[0m } [36mfrom[0m [32m"@/app/components/ui/input"[0m;
+  [90m10 |[0m [36mimport[0m { [33mLabel[0m } [36mfrom[0m [32m"@/app/components/ui/label"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/products/_components/product-editor.tsx
+    ./app/products/new/page.tsx
+
+  App Route:
+    ./app/products/_components/product-editor.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/products/_components/product-thumb.tsx:5:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { useEffect, useState } [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mImageIcon[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { adminApi } [36mfrom[0m [32m"@/app/lib/admin-api"[0m;
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m8 |[0m
+
+
+
+Import traces:
+  App Route:
+    ./app/products/_components/product-thumb.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/products/_components/product-thumb.tsx [Client Component Browser]
+    ./app/products/_components/products-index-client.tsx [Client Component Browser]
+    ./app/products/_components/products-index-client.tsx [Server Component]
+    ./app/products/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/products/_components/product-thumb.tsx [Client Component SSR]
+    ./app/products/_components/products-index-client.tsx [Client Component SSR]
+    ./app/products/_components/products-index-client.tsx [Server Component]
+    ./app/products/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/products/_components/products-index-client.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m4 |[0m [36mimport[0m { useCallback, useEffect, useMemo, useState } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mPlus[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m8 |[0m [36mimport[0m { [33mListFilters[0m, [36mtype[0m [33mFilterField[0m } [36mfrom[0m [32m"@/app/components/ui/list-filters"[0m;
+  [90m9 |[0m [36mimport[0m { [33mPageHeader[0m } [36mfrom[0m [32m"@/app/components/ui/page-header"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/products/_components/products-index-client.tsx
+    ./app/products/page.tsx
+
+  App Route:
+    ./app/products/_components/products-index-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/trading/inbound/_components/inbound-form-client.tsx:7:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m 5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+  [90m 6 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+[31m[1m>[0m [90m 7 |[0m [36mimport[0m { [33mPlus[0m, [33mTrash2[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 8 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m 9 |[0m [36mimport[0m { [33mInput[0m } [36mfrom[0m [32m"@/app/components/ui/input"[0m;
+  [90m10 |[0m [36mimport[0m { [33mLabel[0m } [36mfrom[0m [32m"@/app/components/ui/label"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/trading/inbound/_components/inbound-form-client.tsx
+    ./app/trading/inbound/new/page.tsx
+
+  App Route:
+    ./app/trading/inbound/_components/inbound-form-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/trading/inbound/_components/inbound-index-client.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m4 |[0m [36mimport[0m { useCallback, useEffect, useMemo, useState } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mPlus[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m8 |[0m [36mimport[0m { [33mListFilters[0m, [36mtype[0m [33mFilterField[0m } [36mfrom[0m [32m"@/app/components/ui/list-filters"[0m;
+  [90m9 |[0m [36mimport[0m { [33mPageHeader[0m } [36mfrom[0m [32m"@/app/components/ui/page-header"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/trading/inbound/_components/inbound-index-client.tsx
+    ./app/trading/inbound/page.tsx
+
+  App Route:
+    ./app/trading/inbound/_components/inbound-index-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/trading/suppliers/_components/suppliers-index-client.tsx:6:1
+Error: Module not found: Can't resolve 'lucide-react'
+  [90m4 |[0m [36mimport[0m { useCallback, useEffect, useState } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m [33mLink[0m [36mfrom[0m [32m"next/link"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mPencil[0m, [33mPlus[0m } [36mfrom[0m [32m"lucide-react"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m8 |[0m [36mimport[0m { [33mPageHeader[0m } [36mfrom[0m [32m"@/app/components/ui/page-header"[0m;
+  [90m9 |[0m [36mimport[0m { useT } [36mfrom[0m [32m"@/app/i18n/LocaleProvider"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/trading/suppliers/_components/suppliers-index-client.tsx
+    ./app/trading/suppliers/page.tsx
+
+  App Route:
+    ./app/trading/suppliers/_components/suppliers-index-client.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/trace/_components/qr-passport.tsx:5:1
+Error: Module not found: Can't resolve 'qrcode'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { useEffect, useState, [36mtype[0m [33mFormEvent[0m } [36mfrom[0m [32m"react"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m [33mQRCode[0m [36mfrom[0m [32m"qrcode"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { adminApi } [36mfrom[0m [32m"@/app/lib/admin-api"[0m;
+  [90m7 |[0m
+  [90m8 |[0m [36mtype[0m [33mVisibility[0m = [32m"private"[0m | [32m"partner"[0m | [32m"public"[0m;
+
+
+
+Import traces:
+  Server Component:
+    ./app/trace/_components/qr-passport.tsx
+    ./app/trace/page.tsx
+
+  App Route:
+    ./app/trace/_components/qr-passport.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/components/ui/calendar.tsx:6:1
+Error: Module not found: Can't resolve 'react-day-picker'
+  [90m4 |[0m [36mimport[0m * [36mas[0m [33mReact[0m [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { [33mChevronLeft[0m, [33mChevronRight[0m } [36mfrom[0m [32m"lucide-react"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mDayPicker[0m, [36mtype[0m [33mDayPickerProps[0m } [36mfrom[0m [32m"react-day-picker"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { cn } [36mfrom[0m [32m"@/app/lib/cn"[0m;
+  [90m8 |[0m [36mimport[0m { buttonVariants } [36mfrom[0m [32m"@/app/components/ui/button"[0m;
+  [90m9 |[0m
+
+
+
+Import traces:
+  App Route:
+    ./app/components/ui/calendar.tsx
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/components/ui/calendar.tsx [Client Component Browser]
+    ./app/components/ui/date-time-picker.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Client Component Browser]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/components/ui/calendar.tsx [Client Component SSR]
+    ./app/components/ui/date-time-picker.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Client Component SSR]
+    ./app/pos/_components/pos-client.tsx [Server Component]
+    ./app/pos/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/lib/cn.ts:3:1
+Error: Module not found: Can't resolve 'tailwind-merge'
+  [90m1 |[0m [90m// SPDX-License-Identifier: AGPL-3.0-only[0m
+  [90m2 |[0m [36mimport[0m { clsx, [36mtype[0m [33mClassValue[0m } [36mfrom[0m [32m"clsx"[0m;
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { twMerge } [36mfrom[0m [32m"tailwind-merge"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m
+  [90m5 |[0m [36mexport[0m [36mfunction[0m cn(...inputs: [33mClassValue[0m[]): string {
+  [90m6 |[0m   [36mreturn[0m twMerge(clsx(inputs));
+
+
+
+Import traces:
+  App Route:
+    ./app/lib/cn.ts
+    ./contexts/traceability/application/ot-ingest.ts
+    ./contexts/traceability/application/ot-http.ts
+    ./app/api/v1/ot/readings/route.ts
+
+  Client Component Browser:
+    ./app/lib/cn.ts [Client Component Browser]
+    ./app/components/ui/page-header.tsx [Client Component Browser]
+    ./app/orders/_components/order-detail-client.tsx [Client Component Browser]
+    ./app/orders/_components/order-detail-client.tsx [Server Component]
+    ./app/orders/[id]/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/lib/cn.ts [Client Component SSR]
+    ./app/components/ui/page-header.tsx [Client Component SSR]
+    ./app/orders/_components/order-detail-client.tsx [Client Component SSR]
+    ./app/orders/_components/order-detail-client.tsx [Server Component]
+    ./app/orders/[id]/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    ... collapsed 32 duplicate lines matching above 1 lines 32 times...
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

@@ -355,7 +355,7 @@ async function approve(id: string, decision: "approved" | "rejected" = "approved
   const row = await db.approvalRequest.findUniqueOrThrow({ where: { documentId: id } });
   const task = (await engine.queryTasks({ processInstanceId: row.flowableProcessId! }))[0]!;
   const resolver = async (sub: string) => ({ sub, active: true,
-    role: sub === "fixture-approver" ? "issue_approver" : "inventory_clerk", warehouseIds: [warehouseId] });
+    roles: [sub === "fixture-approver" ? "issue_approver" : "inventory_clerk"], warehouseIds: [warehouseId] });
   if (decision === "approved") {
     await assert.rejects(db.$transaction((tx) => recordDecisionIntent(tx, resolver, {
       approvalRequestId: row.id, actorSub: actor.userId, decision, flowableTaskId: task.id,

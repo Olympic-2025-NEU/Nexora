@@ -104,26 +104,32 @@ type ReceivingDoc = {
   }[];
 };
 
+let lineKeySeq = 0;
 function newLineKey() {
-  return crypto.randomUUID();
+  // Avoid crypto.randomUUID during SSR/prerender (Next 16 cacheComponents).
+  lineKeySeq += 1;
+  return `line-${lineKeySeq}`;
 }
 
 export function InboundFormClient({
   id,
   initialKind,
+  initialMessageId,
 }: {
   id?: string;
   initialKind?: SourceKind;
+  initialMessageId?: string;
 }) {
   const t = useT();
   const router = useRouter();
   const creating = !id;
 
   const [sourceKind, setSourceKind] = useState<SourceKind>(initialKind ?? "local");
-  const [kindLocked, setKindLocked] = useState(Boolean(id));
+  const [kindLocked, setKindLocked] = useState(Boolean(id) || Boolean(initialMessageId));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [messagePrefillDone, setMessagePrefillDone] = useState(false);
 
   // Shared catalogs
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
@@ -142,7 +148,7 @@ export function InboundFormClient({
 
   // Nexora
   const [messages, setMessages] = useState<NexoraMessage[]>([]);
-  const [messageId, setMessageId] = useState("");
+  const [messageId, setMessageId] = useState(initialMessageId ?? "");
   const [nexoraBatches, setNexoraBatches] = useState<Record<string, BatchOption[]>>({});
   const [nexoraEntries, setNexoraEntries] = useState<NexoraEntry[]>([]);
   const [reason, setReason] = useState("");
@@ -340,6 +346,27 @@ export function InboundFormClient({
       })),
     );
   }
+
+  useEffect(() => {
+    if (id || messagePrefillDone || !initialMessageId || messages.length === 0) return;
+    const msg = messages.find((row) => row.messageId === initialMessageId);
+    if (!msg) return;
+    setSourceKind("nexora");
+    setKindLocked(true);
+    setMessageId(initialMessageId);
+    setReason("");
+    setNexoraBatches({});
+    setNexoraEntries(
+      msg.lots.map((lot) => ({
+        sourceLineId: lot.sourceLineId,
+        actualQuantity: lot.quantity,
+        localBatchId: "",
+        warehouseId: warehouses[0]?.id ?? "",
+        unit: lot.unit,
+      })),
+    );
+    setMessagePrefillDone(true);
+  }, [id, initialMessageId, messagePrefillDone, messages, warehouses]);
 
   function changeNexora(sourceLineId: string, field: keyof NexoraEntry, value: string) {
     setNexoraEntries((current) =>

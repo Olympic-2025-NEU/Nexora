@@ -486,6 +486,33 @@ routes:
         key: remote_addr
         rejected_code: 429
 
+  # Featured ERP shell routes (login redirects to /dashboard; nav uses flat paths).
+  - id: erp-featured-ui
+    uris:
+      - /dashboard*
+      - /products*
+      - /categories*
+      - /uom*
+      - /orders*
+      - /pos*
+      - /assistant*
+      - /ai*
+      - /theme*
+      - /auth*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
   # Public auth + home when browsers hit gateway root (not only /erp/*).
   - id: erp-public-home
     uri: /

@@ -1,0 +1,52 @@
+=== verify 2026-11-28T15:51:32Z ===
+==== ps A ====
+NAME                            IMAGE                                                                                                      COMMAND                  SERVICE              CREATED          STATUS                      PORTS
+nexora-a-clamav-1               clamav/clamav:1.4@sha256:4cc4350d3fded380caf1799e76c0d1c93f3fa40af99c0cb2862ec0c9b117718a                  "/init"                  clamav               12 minutes ago   Up 12 minutes (healthy)     3310/tcp, 7357/tcp
+nexora-a-core-data-1            sha256:c8c6935c6122bb3be6ccb7f89372c3f5c5b7fef6c87cc5a0bb138a718a17f1c8                                    "docker-entrypoint.s…"   core-data            12 minutes ago   Up 12 minutes               8080/tcp
+nexora-a-db-bootstrap-1         postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929                      "sh /bootstrap.sh"       db-bootstrap         12 minutes ago   Exited (0) 12 minutes ago   
+nexora-a-db-migrate-1           sha256:34fc1faca17531d808fe48e7b394760e7fbd12ea0696f40b0158891418fa7064                                    "docker-entrypoint.s…"   db-migrate           12 minutes ago   Exited (0) 12 minutes ago   
+nexora-a-erp-1                  sha256:f65520cbbf21a9d83a7dc3f9460406c4420bdc392ffab67ba13cd38d19987148                                    "docker-entrypoint.s…"   erp                  12 minutes ago   Up 12 minutes               3000/tcp
+nexora-a-file-reconciler-1      sha256:c8c6935c6122bb3be6ccb7f89372c3f5c5b7fef6c87cc5a0bb138a718a17f1c8                                    "docker-entrypoint.s…"   file-reconciler      12 minutes ago   Up 12 minutes               8080/tcp
+nexora-a-file-scanner-1         sha256:c8c6935c6122bb3be6ccb7f89372c3f5c5b7fef6c87cc5a0bb138a718a17f1c8                                    "docker-entrypoint.s…"   file-scanner         12 minutes ago   Up 12 minutes               8080/tcp
+nexora-a-flowable-1             flowable/flowable-rest:8.0.0@sha256:708dfa32f27b93180bb6e7a30684d881d995fe257f5b8413e14b20a55c25672d       "/flowable-entrypoin…"   flowable             12 minutes ago   Up 12 minutes (healthy)     127.0.0.1:18083->8080/tcp
+nexora-a-gateway-1              apache/apisix:3.20.0-debian@sha256:013de62a9dfba7d8e6006b3e85b524c28c9f1c3549fca3b91d5b258b0b9e759a        "/docker-entrypoint.…"   gateway              12 minutes ago   Up 11 minutes               127.0.0.1:19080->9080/tcp, 127.0.0.1:19443->9443/tcp
+nexora-a-keycloak-1             quay.io/keycloak/keycloak:26.8.2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0   "/opt/keycloak/bin/k…"   keycloak             12 minutes ago   Up 12 minutes (healthy)     127.0.0.1:18080->8080/tcp
+nexora-a-keycloak-bootstrap-1   node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee              "docker-entrypoint.s…"   keycloak-bootstrap   12 minutes ago   Exited (0) 11 minutes ago   
+nexora-a-postgres-1             postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929                      "docker-entrypoint.s…"   postgres             12 minutes ago   Up 12 minutes (healthy)     127.0.0.1:15432->5432/tcp
+nexora-a-redis-1                redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe                   "docker-entrypoint.s…"   redis                12 minutes ago   Up 12 minutes (healthy)     6379/tcp
+nexora-a-seaweedfs-1            chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0           "/entrypoint.sh mini…"   seaweedfs            12 minutes ago   Up 12 minutes (healthy)     7333/tcp, 8080/tcp, 8333/tcp, 8888/tcp, 9333/tcp, 18080/tcp, 18888/tcp, 19333/tcp
+nexora-a-storage-bootstrap-1    node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee              "docker-entrypoint.s…"   storage-bootstrap    12 minutes ago   Exited (0) 12 minutes ago   
+nexora-a-worker-1               sha256:f65520cbbf21a9d83a7dc3f9460406c4420bdc392ffab67ba13cd38d19987148                                    "docker-entrypoint.s…"   worker               12 minutes ago   Up 12 minutes               3000/tcp
+==== ps B ====
+NAME                            IMAGE                                                                                                      COMMAND                  SERVICE              CREATED          STATUS                      PORTS
+nexora-b-clamav-1               clamav/clamav:1.4@sha256:4cc4350d3fded380caf1799e76c0d1c93f3fa40af99c0cb2862ec0c9b117718a                  "/init"                  clamav               10 minutes ago   Up 10 minutes (healthy)     3310/tcp, 7357/tcp
+nexora-b-core-data-1            nexora-core-data:p09-local                                                                                 "docker-entrypoint.s…"   core-data            10 minutes ago   Up 10 minutes               8080/tcp
+nexora-b-db-bootstrap-1         postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929                      "sh /bootstrap.sh"       db-bootstrap         10 minutes ago   Exited (0) 10 minutes ago   
+nexora-b-db-migrate-1           nexora-migrator:p09-local                                                                                  "docker-entrypoint.s…"   db-migrate           10 minutes ago   Exited (0) 10 minutes ago   
+nexora-b-erp-1                  nexora-erp:p09-local                                                                                       "docker-entrypoint.s…"   erp                  10 minutes ago   Up 10 minutes               3000/tcp
+nexora-b-file-reconciler-1      nexora-core-data:p09-local                                                                                 "docker-entrypoint.s…"   file-reconciler      10 minutes ago   Up 10 minutes               8080/tcp
+nexora-b-file-scanner-1         nexora-core-data:p09-local                                                                                 "docker-entrypoint.s…"   file-scanner         10 minutes ago   Up 10 minutes               8080/tcp
+nexora-b-flowable-1             flowable/flowable-rest:8.0.0@sha256:708dfa32f27b93180bb6e7a30684d881d995fe257f5b8413e14b20a55c25672d       "/flowable-entrypoin…"   flowable             10 minutes ago   Up 10 minutes (healthy)     127.0.0.1:18084->8080/tcp
+nexora-b-gateway-1              apache/apisix:3.20.0-debian@sha256:013de62a9dfba7d8e6006b3e85b524c28c9f1c3549fca3b91d5b258b0b9e759a        "/docker-entrypoint.…"   gateway              10 minutes ago   Up 10 minutes               127.0.0.1:19081->9080/tcp, 127.0.0.1:19444->9443/tcp
+nexora-b-keycloak-1             quay.io/keycloak/keycloak:26.8.2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0   "/opt/keycloak/bin/k…"   keycloak             10 minutes ago   Up 10 minutes (healthy)     127.0.0.1:18081->8080/tcp
+nexora-b-keycloak-bootstrap-1   node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee              "docker-entrypoint.s…"   keycloak-bootstrap   10 minutes ago   Exited (0) 10 minutes ago   
+nexora-b-postgres-1             postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929                      "docker-entrypoint.s…"   postgres             10 minutes ago   Up 10 minutes (healthy)     127.0.0.1:15433->5432/tcp
+nexora-b-redis-1                redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe                   "docker-entrypoint.s…"   redis                10 minutes ago   Up 10 minutes (healthy)     6379/tcp
+nexora-b-seaweedfs-1            chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0           "/entrypoint.sh mini…"   seaweedfs            10 minutes ago   Up 10 minutes (healthy)     7333/tcp, 8080/tcp, 8333/tcp, 8888/tcp, 9333/tcp, 18080/tcp, 18888/tcp, 19333/tcp
+nexora-b-storage-bootstrap-1    node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee              "docker-entrypoint.s…"   storage-bootstrap    10 minutes ago   Exited (0) 10 minutes ago   
+nexora-b-worker-1               nexora-erp:p09-local                                                                                       "docker-entrypoint.s…"   worker               10 minutes ago   Up 10 minutes               3000/tcp
+==== networks / volumes ====
+.tmp-ab-verify.sh: line 17: rg: command not found
+.tmp-ab-verify.sh: line 18: rg: command not found
+==== gateway curls ====
+http://127.0.0.1:19080/gateway/ping -> {"status":"up","service":"gateway"}
+http://127.0.0.1:19081/gateway/ping -> {"status":"up","service":"gateway"}
+==== smoke A ====
+postgres: up
+gateway: up
+keycloak: up
+core-data: down
+erp: up
+worker: up
+flowable: down
+storage: up

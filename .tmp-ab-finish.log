@@ -1,0 +1,62 @@
+=== finish 2026-11-28T15:54:39Z ===
+==== core-data live/ready A (in-network) ====
+Unable to find image 'curlimages/curl:8.12.1' locally
+8.12.1: Pulling from curlimages/curl
+bd9ddc54bea9: Pulling fs layer
+52f827f72350: Pulling fs layer
+7c7e9e0a0259: Pulling fs layer
+52f827f72350: Download complete
+52f827f72350: Pull complete
+bd9ddc54bea9: Download complete
+7c7e9e0a0259: Download complete
+bd9ddc54bea9: Pull complete
+7c7e9e0a0259: Pull complete
+Digest: sha256:94e9e444bcba979c2ea12e27ae39bee4cd10bc7041a472c4727a558e213744e6
+Status: Downloaded newer image for curlimages/curl:8.12.1
+A /api/v1/health/live -> HTTP 200
+{"status":"up","service":"core-data","version":"0.1.0","requestId":"0d1c5bd4-b0d9-48b0-b89a-ae35750d5dc3"}
+A /api/v1/health/ready -> HTTP 503
+curl: (22) The requested URL returned error: 503
+
+==== clamav ping A ====
+clamdscan: option `--ping' requires an argument
+ERROR: Incomplete option passed (missing argument)
+ERROR: Can't parse command line options
+clamav ping failed (amd64-on-arm common)
+==== core-data logs A (tail) ====
+core-data-1  | (node:1) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/server.js is not specified and it doesn't parse as CommonJS.
+core-data-1  | Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+core-data-1  | To eliminate this warning, add "type": "module" to /app/package.json.
+core-data-1  | (Use `node --trace-warnings ...` to show where the warning was created)
+core-data-1  | {"timestamp":"2026-11-28T15:51:33.905Z","service":"core-data","requestId":"c4c5a19e-c110-437d-8e57-2055aee64e10","event":"health","status":"down"}
+core-data-1  | {"timestamp":"2026-11-28T15:54:43.844Z","service":"core-data","requestId":"f59c3173-b592-4579-aa82-adf8523c1f02","event":"health","status":"up"}
+core-data-1  | {"timestamp":"2026-11-28T15:54:44.201Z","service":"core-data","requestId":"0d1c5bd4-b0d9-48b0-b89a-ae35750d5dc3","event":"health","status":"up"}
+core-data-1  | {"timestamp":"2026-11-28T15:54:44.496Z","service":"core-data","requestId":"28386455-c0af-4a3a-bae2-f46487711fa6","event":"health","status":"down"}
+core-data-1  | {"timestamp":"2026-11-28T15:54:44.790Z","service":"core-data","requestId":"622f9891-7962-46a4-b455-49362285da08","event":"health","status":"down"}
+==== deploy flowable A/B ====
+Flowable goods-issue-approval version 1 (ACT_* tables: 56)
+Flowable goods-issue-approval version 1 (ACT_* tables: 56)
+==== smoke A ====
+postgres: up
+gateway: up
+keycloak: up
+core-data: down
+erp: up
+worker: up
+flowable: up; goods-issue-approval: deployed
+storage: up
+A_SMOKE_EXIT:1
+==== smoke B ====
+postgres: up
+gateway: up
+keycloak: up
+core-data: down
+erp: up
+worker: up
+flowable: up; goods-issue-approval: deployed
+storage: up
+B_SMOKE_EXIT:1
+==== gateway curls ====
+{"status":"up","service":"gateway"}
+{"status":"up","service":"gateway"}
+=== DONE 2026-11-28T15:54:49Z ===

@@ -7,7 +7,8 @@ import Link from "next/link";
 
 type Kind = "receipts" | "issues";
 type Document = { id: string; documentNumber: string; status: string; version: number;
-  createdAt: string; approval?: { state: string; lineHash: string; processInstanceId: string | null;
+  purpose?: "other" | "sale" | "partner_transfer" | null; createdAt: string;
+  approval?: { state: string; lineHash: string; processInstanceId: string | null;
     processDefinitionVersion: number | null; history: { action: string; at: string;
       before: unknown; after: unknown }[] } | null; lines: { stockQuantity?: string; quantity: string;
     warehouseId: string; batchId: string; productVariantId: string; uomId: string;
@@ -42,6 +43,7 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
   const [quantity, setQuantity] = useState("");
   const [purpose, setPurpose] = useState<"other" | "sale" | "partner_transfer">("other");
   const [selected, setSelected] = useState<Document | null>(null);
+  const [transferEligible, setTransferEligible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -104,6 +106,23 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
       }).catch((err: Error) => { if (!cancelled) setError(err.message); });
     return () => { cancelled = true; };
   }, [kind, batchId, warehouseId]);
+  useEffect(() => {
+    const ready = kind === "issues" && selected?.status === "confirmed"
+      && selected.purpose === "partner_transfer";
+    if (!ready || !selected) {
+      setTransferEligible(false);
+      return;
+    }
+    let cancelled = false;
+    void adminApi("/api/v1/transfers?options=1").then(async (response) => {
+      if (!response.ok) return;
+      const body = await response.json() as { data: { issues: { id: string }[] } };
+      if (!cancelled) {
+        setTransferEligible(body.data.issues.some((row) => row.id === selected.id));
+      }
+    }).catch(() => { if (!cancelled) setTransferEligible(false); });
+    return () => { cancelled = true; };
+  }, [kind, selected]);
 
   async function moreSources() {
     if (!nextSourceCursor) return;
@@ -185,7 +204,11 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
         setWarehouseId(event.target.value); setIssueSources([]); setSourceRows([]); setNextSourceCursor(null);
       }}>
         <option value="">Chọn kho</option>{warehouses.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select></label>
+      </select>
+        {warehouses.length === 0 && <p className="mt-1 text-sm text-red-600" role="status">
+          Không có kho trong phạm vi tài khoản. Admin cần gán kho cho thành viên (membership warehouse), rồi đăng xuất/đăng nhập lại.
+        </p>}
+      </label>
       <label>Số lượng<input className="w-full border p-2" required type="text" inputMode="decimal" value={quantity}
         onChange={(event) => setQuantity(event.target.value)} /></label>
       <label>Đơn vị tính<select className="w-full border p-2" value={uomId} required onChange={(event) => setUomId(event.target.value)}>
@@ -193,10 +216,14 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
           {row.isStockKeeping ? "Đơn vị tồn" : "Đơn vị đóng gói"} · {row.factorToStockUom} / đơn vị tồn
         </option>)}
       </select></label>
-      {kind === "issues" && <label>Mục đích<select className="w-full border p-2" value={purpose}
+      {kind === "issues" && <label className="sm:col-span-2">Mục đích<select className="w-full border p-2" value={purpose}
         onChange={(event) => setPurpose(event.target.value as typeof purpose)}>
         <option value="other">Khác</option><option value="sale">Bán</option><option value="partner_transfer">Chuyển đối tác</option>
-      </select></label>}
+      </select>
+        {purpose === "partner_transfer" && <p className="mt-1 text-sm text-muted-foreground">
+          Xuất chuyển đối tác: lưu nháp → gửi duyệt → xác nhận xuất kho → tạo phiếu chuyển đối tác (gửi thông báo nhận hàng).
+        </p>}
+      </label>}
       {kind === "issues" && <section className="space-y-2 rounded border p-3 sm:col-span-2">
         <h2 className="font-semibold">Nguồn hàng xuất</h2>
         <p className="text-sm">Chọn dòng nhập đã xác nhận. Số lượng nguồn tính theo đơn vị tồn và phải bằng tổng lượng xuất đã quy đổi. Không chọn nguồn thì lịch sử sẽ ghi “chưa rõ phân bổ”.</p>
@@ -239,6 +266,15 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
         onClick={() => void act("confirm")}>Xác nhận xuất kho</button>}
       {["draft", "pending_approval", "approved"].includes(selected.status) && <button disabled={busy} onClick={() => void act("cancel")}>Huỷ</button>}
       <button onClick={() => void select(selected.id)}>Tải lại</button>
+      {kind === "issues" && selected.status === "confirmed" && selected.purpose === "partner_transfer"
+        && transferEligible && <section className="mt-4 space-y-2 rounded border border-primary/40 bg-muted/30 p-3">
+          <h2 className="font-semibold">Bước tiếp theo</h2>
+          <p className="text-sm">Phiếu xuất đã trừ tồn. Tạo phiếu chuyển đối tác để gửi thông báo nhận hàng cho bên nhận.</p>
+          <Link className="inline-flex rounded bg-primary px-3 py-2 text-primary-foreground"
+            href={`/trading/transfers/create?issueId=${encodeURIComponent(selected.id)}`}>
+            Tạo phiếu chuyển đối tác
+          </Link>
+        </section>}
       {kind === "issues" && <section className="mt-4 space-y-2 border-t pt-3">
         <h2 className="font-semibold">Phê duyệt</h2>
         <p>Chứng từ: {selected.status} · Bridge: {selected.approval?.state ?? "chưa gửi"}</p>

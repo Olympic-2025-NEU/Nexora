@@ -138,14 +138,23 @@ Checklist: số tồn sau bán khớp; chứng từ A không xuất hiện trên
 3. B: làm đối xứng với A.
 4. Không gắn cố định “NCC/KH” trên Partner — vai trò theo chiều chứng từ.
 
-### S5–S6 — Chuyển hàng A → B
+### S5–S6 — Chuyển hàng A → B (UI shipper-push)
 
-1. A có tồn đủ; batch `available`.
-2. A: tạo **GoodsIssue** purpose `partner_transfer` → submit Flowable → user approver duyệt → **confirm** (trừ tồn A).
-3. A: tạo **Partner transfer** gắn issue đã confirm, chọn **Đối tác nhận = B** → confirm (ghi outbox, không trừ tồn lần 2).
-4. Worker A gửi thông báo; B inbox ACK.
-5. B: `/trading/inbound` (nguồn Nexora) / receiving — map lô local, nhập **actual** → confirm (+tồn B).
-6. A: delivery_state / phiếu nhận nghiệp vụ cập nhật; theo dõi trên `/partners` nếu lỗi.
+**Lưu ý:** Technical ACK trên federation ≠ đối tác đã nhận đủ hàng. Chỉ confirm Receiving mới cộng tồn B và cập nhật `deliveryState` trên A.
+
+**Checklist thao tác (2 vai trò):**
+
+| Bước | Ai | Màn hình | Việc |
+| --- | --- | --- | --- |
+| 1 | Staff A | `/trading/issues` | Tạo GI mục đích **Chuyển đối tác** → Gửi duyệt |
+| 2 | Approver A | `/trading/approvals` | Duyệt (cần `membership_warehouse` trên kho của phiếu) |
+| 3 | Staff A | Chi tiết GI | **Xác nhận xuất kho** (trừ tồn A) → CTA **Tạo phiếu chuyển đối tác** |
+| 4 | Staff A | `/trading/transfers/create?issueId=…` | Chọn đối tác B → tạo nháp → **Gửi thông báo nhận hàng** |
+| 5 | — | Worker A | Outbox gửi; B có thể ACK kỹ thuật |
+| 6 | Staff B | `/trading/inbound` mục **Hàng đến từ đối tác** | **Xử lý nhận hàng** → map lô, nhập **actual** → xác nhận (+tồn B) |
+| 7 | Staff A | Chi tiết transfer | `deliveryState=received` (hoặc partial) |
+
+Các bước tương đương API/script: `journey-ab-goods.mjs`.
 
 ### S7 — Chiều ngược
 

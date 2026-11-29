@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 @import "tailwindcss";
-@import "react-day-picker/style.css";
+@import "react-day-picker/src/style.css";
 
 /*
  * Stitch Nexora ERP tokens (DESIGN.md practical palette):

@@ -18,7 +18,15 @@ type Transfer = { id: string; documentNumber: string; status: string; version: n
 type Options = { issues: { id: string; documentNumber: string }[];
   partners: { id: string; displayName: string; issuerInstanceId: string }[] };
 
-export function TransfersClient({ id, creating = false }: { id?: string; creating?: boolean }) {
+export function TransfersClient({
+  id,
+  creating = false,
+  presetIssueId = "",
+}: {
+  id?: string;
+  creating?: boolean;
+  presetIssueId?: string;
+}) {
   const router = useRouter();
   const [items, setItems] = useState<Transfer[]>([]);
   const [selected, setSelected] = useState<Transfer | null>(null);
@@ -44,10 +52,14 @@ export function TransfersClient({ id, creating = false }: { id?: string; creatin
   useEffect(() => {
     if (!creating) return;
     void adminApi("/api/v1/transfers?options=1").then(async (response) => {
-      if (!response.ok) throw new Error("Không tải được issue/partner đủ điều kiện.");
+      if (!response.ok) throw new Error("Không tải được phiếu xuất / đối tác đủ điều kiện.");
       setOptions((await response.json()).data as Options);
     }).catch((err: Error) => setError(err.message));
   }, [creating]);
+  useEffect(() => {
+    if (!creating || !presetIssueId || !options.issues.some((row) => row.id === presetIssueId)) return;
+    setIssueId(presetIssueId);
+  }, [creating, presetIssueId, options.issues]);
   useEffect(() => {
     if (!issueId) return;
     void adminApi(`/api/v1/issues/${issueId}`).then(async (response) => {
@@ -61,7 +73,7 @@ export function TransfersClient({ id, creating = false }: { id?: string; creatin
       const response = await adminApi("/api/v1/transfers", { method: "POST",
         headers: { "idempotency-key": crypto.randomUUID() },
         body: JSON.stringify({ linkedIssueId: issueId, destinationPartnerId: partnerId, note }) });
-      if (!response.ok) throw new Error((await response.json()).error ?? "Không tạo được transfer.");
+      if (!response.ok) throw new Error((await response.json()).error ?? "Không tạo được phiếu chuyển đối tác.");
       const transfer = (await response.json()).data as Transfer;
       router.push(`/trading/transfers/${transfer.id}`);
     } catch (err) { setError(err instanceof Error ? err.message : "Lỗi tạo chứng từ."); }
@@ -100,26 +112,27 @@ export function TransfersClient({ id, creating = false }: { id?: string; creatin
       row.deliveryState === "technical_ack" || row.announcement?.status === "delivered"
         ? "Đã ACK kỹ thuật · chờ nhận hàng" : row.status === "confirmed" ? "Đang chờ gửi" : "Chưa gửi";
   return <main className="mx-auto max-w-5xl space-y-6">
-    <h1 className="text-2xl font-semibold">Chuyển hàng cho đối tác</h1>
-    <nav className="flex gap-4"><Link href="/trading/issues">Issue</Link><Link href="/trading/transfers">Transfers</Link>
-      <Link href="/trading/transfers/create">Tạo transfer</Link></nav>
+    <h1 className="text-2xl font-semibold">Chuyển đối tác (gửi thông báo nhận hàng)</h1>
+    <nav className="flex gap-4"><Link href="/trading/issues">Xuất kho</Link><Link href="/trading/transfers">Chuyển đối tác</Link>
+      <Link href="/trading/transfers/create">Tạo phiếu chuyển đối tác</Link></nav>
     {error && <p role="alert" className="text-red-600">{error}</p>}
     {creating && <form className="space-y-4 rounded border p-4" onSubmit={create}>
-      <label className="block">Issue đã confirmed, chưa chuyển
+      <p className="text-sm text-muted-foreground">Chọn phiếu xuất đã xác nhận (mục đích chuyển đối tác) và đối tác nhận. Xác nhận phiếu này sẽ gửi thông báo nhận hàng — chưa bằng đối tác đã nhận đủ hàng.</p>
+      <label className="block">Phiếu xuất đã xác nhận, chưa chuyển
         <select className="block w-full border p-2" required value={issueId} onChange={(event) => setIssueId(event.target.value)}>
-          <option value="">Chọn issue</option>{options.issues.map((row) =>
+          <option value="">Chọn phiếu xuất</option>{options.issues.map((row) =>
             <option key={row.id} value={row.id}>{row.documentNumber} · {row.id}</option>)}
         </select></label>
-      <label className="block">Đối tác federation active
+      <label className="block">Đối tác nhận (liên kết federation đang hoạt động)
         <select className="block w-full border p-2" required value={partnerId} onChange={(event) => setPartnerId(event.target.value)}>
           <option value="">Chọn đối tác</option>{options.partners.map((row) =>
             <option key={row.id} value={row.id}>{row.displayName} · {row.issuerInstanceId}</option>)}
         </select></label>
       <label className="block">Ghi chú<input className="block w-full border p-2" maxLength={2000} value={note}
         onChange={(event) => setNote(event.target.value)} /></label>
-      <p>Lines được copy nguyên trạng từ issue. Không thể sửa sau khi tạo.</p>
+      <p>Dòng hàng được sao nguyên từ phiếu xuất. Không sửa sau khi tạo.</p>
       <ul>{issueLines.map((line) => <li key={line.id}>{line.batchId} · {line.quantity} · source {line.id}</li>)}</ul>
-      <button type="submit" disabled={busy} className="rounded border p-2">Tạo bản nháp</button>
+      <button type="submit" disabled={busy} className="rounded border p-2">Tạo phiếu chuyển đối tác</button>
     </form>}
     {!creating && !id && <ul className="space-y-2">{items.map((row) => <li key={row.id}>
       <Link href={`/trading/transfers/${row.id}`} className="underline">{row.documentNumber}</Link> · {row.status} ·
@@ -154,7 +167,7 @@ export function TransfersClient({ id, creating = false }: { id?: string; creatin
       {selected.announcement?.status === "dead_letter" && <button type="button" disabled={busy}
         onClick={() => void retryAnnouncement()} className="rounded border p-2">Quản trị viên gửi lại</button>}
       {selected.status === "draft" && <div className="flex gap-4">
-        <button disabled={busy} onClick={() => void act("confirm")}>Confirm</button>
+        <button disabled={busy} onClick={() => void act("confirm")}>Gửi thông báo nhận hàng</button>
         <button disabled={busy} onClick={() => void act("cancel")}>Huỷ</button>
       </div>}
     </section>}

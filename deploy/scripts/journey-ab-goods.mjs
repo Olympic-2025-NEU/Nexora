@@ -84,7 +84,8 @@ async function api(name, bearer, method, path, body, headers = {}) {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  let response = await send(staffTokens.get(name) ?? bearer);
+  // Prefer the caller-supplied bearer (staff or approver); only refresh staff on 401.
+  let response = await send(bearer);
   if (response.status === 401) {
     const renewed = await token(name, "staff");
     staffTokens.set(name, renewed);
@@ -160,13 +161,36 @@ async function createIssue(name, staff, purpose, quantity, sourceLineId) {
       { "if-match": String(issue.version), "idempotency-key": crypto.randomUUID() },
     );
   }
-  console.log(
-    `APPROVAL_REQUIRED ${name.toUpperCase()} issue=${issue.id} → ${instances[name].base}/trading/approvals`,
-  );
+  // Auto-approve so A↔B can run unattended (creator ≠ approver).
+  const pending = await until(`${name} approval inbox`, async () => {
+    const row = await api(name, staff, "GET", `/api/v1/issues/${issue.id}`);
+    if (row.status === "approved") return { already: true };
+    const approverTok = await token(name, "approver");
+    const inbox = await api(name, approverTok, "GET", "/api/v1/approvals/inbox");
+    const task = (Array.isArray(inbox) ? inbox : inbox?.items ?? []).find(
+      (item) => item.documentId === issue.id,
+    );
+    return task?.approvalRequestId != null && typeof task.approvalVersion === "number"
+      ? { already: false, approverTok, task }
+      : null;
+  }, 90);
+  if (!pending.already) {
+    await api(
+      name,
+      pending.approverTok,
+      "POST",
+      `/api/v1/approvals/${pending.task.approvalRequestId}/decisions`,
+      { decision: "approve", version: pending.task.approvalVersion },
+      {
+        "idempotency-key": crypto.randomUUID(),
+        "if-match": String(pending.task.approvalVersion),
+      },
+    );
+  }
   const approved = await until(`${name} approval synced`, async () => {
     const row = await api(name, staff, "GET", `/api/v1/issues/${issue.id}`);
     return row.status === "approved" ? row : null;
-  }, 900);
+  }, 90);
   await api(
     name,
     staff,

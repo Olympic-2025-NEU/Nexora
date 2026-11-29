@@ -21,6 +21,16 @@ type InboundRow = {
   href: string;
 };
 
+type PendingAnnouncement = {
+  messageId: string;
+  issuerInstanceId: string;
+  sourceDocument: { id: string };
+  lots: { quantity: string; unit: string }[];
+  receivingStatus?: string;
+  partnerDisplayName?: string | null;
+  partnerCode?: string | null;
+};
+
 const EMPTY_FILTERS: Record<string, string> = { q: "", sourceKind: "", status: "" };
 
 function formatWhen(iso: string | null | undefined): string {
@@ -44,11 +54,19 @@ function statusLabel(status: string, t: (key: string) => string): string {
   return status;
 }
 
+function sentQtyLabel(lots: PendingAnnouncement["lots"]): string {
+  if (!lots.length) return "—";
+  return lots.map((lot) => `${lot.quantity} ${lot.unit}`).join(", ");
+}
+
 export function InboundIndexClient() {
   const t = useT();
   const [items, setItems] = useState<InboundRow[]>([]);
+  const [pending, setPending] = useState<PendingAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingLoading, setPendingLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingError, setPendingError] = useState<string | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>(EMPTY_FILTERS);
 
   const filterFields = useMemo<FilterField[]>(
@@ -103,15 +121,37 @@ export function InboundIndexClient() {
     }
   }, [filters, t]);
 
+  const loadPending = useCallback(async () => {
+    setPendingLoading(true);
+    setPendingError(null);
+    try {
+      const res = await adminApi("/api/v1/receivings?options=1");
+      if (res.status === 403) throw new Error(t("admin.forbidden"));
+      if (!res.ok) throw new Error(`${t("inbound.optionsFailed")} (${res.status})`);
+      const data = (await res.json()).data as { messages?: PendingAnnouncement[] };
+      setPending(
+        (data.messages ?? []).filter((row) => (row.receivingStatus ?? "pending_receipt") === "pending_receipt"),
+      );
+    } catch (err) {
+      setPendingError(err instanceof Error ? err.message : t("inbound.optionsFailed"));
+      setPending([]);
+    } finally {
+      setPendingLoading(false);
+    }
+  }, [t]);
+
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) void load();
+      if (!cancelled) {
+        void load();
+        void loadPending();
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, loadPending]);
 
   return (
     <section className="w-full space-y-6">
@@ -123,15 +163,69 @@ export function InboundIndexClient() {
             <Button type="button" variant="outline" asChild>
               <Link href="/trading/suppliers">{t("suppliers.title")}</Link>
             </Button>
-            <Button type="button" asChild>
-              <Link href="/trading/inbound/new">
+            <Button type="button" variant="outline" asChild>
+              <Link href="/trading/inbound/new?kind=local">
                 <Plus className="h-4 w-4" />
-                {t("inbound.create")}
+                {t("inbound.createLocal")}
+              </Link>
+            </Button>
+            <Button type="button" asChild>
+              <Link href="/trading/inbound/new?kind=nexora">
+                <Plus className="h-4 w-4" />
+                {t("inbound.createNexora")}
               </Link>
             </Button>
           </div>
         }
       />
+
+      <section className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <div>
+          <h2 className="text-base font-semibold">{t("inbound.pendingTitle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("inbound.pendingHint")}</p>
+        </div>
+        {pendingError ? <p className="text-sm text-destructive">{pendingError}</p> : null}
+        {pendingLoading ? (
+          <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>
+        ) : pending.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("inbound.pendingEmpty")}</p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full min-w-[36rem] text-left text-sm">
+              <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2.5 font-medium">{t("inbound.colCounterparty")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("inbound.colTransfer")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("inbound.sentQty")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("inbound.colAction")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pending.map((row) => (
+                  <tr key={row.messageId} className="border-b border-border/70">
+                    <td className="px-3 py-2.5">
+                      {row.partnerDisplayName || row.partnerCode || row.issuerInstanceId}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
+                      {row.sourceDocument.id}
+                    </td>
+                    <td className="px-3 py-2.5">{sentQtyLabel(row.lots)}</td>
+                    <td className="px-3 py-2.5">
+                      <Button type="button" size="sm" asChild>
+                        <Link
+                          href={`/trading/inbound/new?kind=nexora&messageId=${encodeURIComponent(row.messageId)}`}
+                        >
+                          {t("inbound.processPending")}
+                        </Link>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <ListFilters
         fields={filterFields}
