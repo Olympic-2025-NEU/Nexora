@@ -14,6 +14,7 @@ import {
   type MeResponse,
 } from "@/app/lib/session";
 import { Button } from "@/app/components/ui/button";
+import { AssistantChatbox } from "./AssistantChatbox";
 import { AppNav } from "./AppNav";
 import { MobileDrawer } from "./MobileDrawer";
 import { UserMenu } from "./UserMenu";
@@ -129,6 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
 
       <main className="mx-auto w-full flex-1 px-4 py-6 lg:px-6">{children}</main>
+      <AssistantChatbox />
     </div>
   );
 }
