@@ -10,7 +10,7 @@ import { resolveUserActor } from "@/composition/system";
 import { StockShortage, type TradingKind, type LineInput, type DocumentInput } from "./documents";
 import type { DocumentStatus } from "../domain/document";
 
-const actions = ["submit", "confirm", "cancel"] as const;
+const actions = ["submit", "approve", "reject", "confirm", "cancel"] as const;
 const statuses = ["draft", "pending_approval", "approved", "confirmed", "cancelled", "rejected"];
 
 function parseLines(raw: unknown, kind: TradingKind): LineInput[] {
@@ -83,8 +83,12 @@ export async function tradingRoute(request: NextRequest, kind: TradingKind,
   try {
     if (id && !isUuid(id)) throw new DomainError("DOCUMENT_ID_INVALID", 422);
     const verb = request.method === "GET" ? "read" : action ?? (id ? "edit" : "create");
-    if (action && (!actions.includes(action as typeof actions[number]) ||
-      (kind === "goods_receipt" && action === "submit"))) throw new DomainError("ACTION_NOT_FOUND", 404);
+    if (action && !actions.includes(action as typeof actions[number])) {
+      throw new DomainError("ACTION_NOT_FOUND", 404);
+    }
+    if (action && kind === "goods_issue" && (action === "approve" || action === "reject")) {
+      throw new DomainError("ACTION_NOT_FOUND", 404);
+    }
     const policy = `trading:${kind === "goods_receipt" ? "receipt" : "issue"}:${verb}`;
     if (request.method === "GET") {
       const actor = await resolveUserActor(request);

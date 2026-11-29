@@ -138,6 +138,9 @@ export function ProductsIndexClient() {
         description={t("catalog.productsIndexHint")}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" asChild>
+              <Link href="/trading/suppliers">{t("trading.openLocalSuppliers")}</Link>
+            </Button>
             <Button type="button" variant="outline" onClick={() => void load()}>
               {t("admin.refresh")}
             </Button>

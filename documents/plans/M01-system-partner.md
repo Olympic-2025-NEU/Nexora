@@ -1,6 +1,6 @@
 # Plan: M01 — System & Partner Management
 
-> Plan tổng quan. Chi tiết thi công theo `documents/phase-plan/phase-05-system-partner.md` (P05).
+> Plan tổng quan module (điểm vào làm việc hiện tại). Evidence/contract P05 lưu tại `documents/phase-plan/` — tham chiếu lịch sử, không chờ phase.
 
 ## 1. Mục tiêu / phạm vi MVP
 

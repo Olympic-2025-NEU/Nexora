@@ -3,7 +3,11 @@ import { DomainError } from "@/platform/kernel/errors";
 import { Decimal } from "@prisma/client/runtime/library";
 import { applyDocumentAction, assertCorrection, type DocumentType, type DocumentStatus } from "../domain/document";
 
-export function checkTransition(type: "goods_receipt" | "goods_issue", status: string, action: "edit" | "submit" | "confirm" | "cancel") {
+export function checkTransition(
+  type: "goods_receipt" | "goods_issue",
+  status: string,
+  action: "edit" | "submit" | "approve" | "reject" | "confirm" | "cancel",
+) {
   if (type === "goods_issue" && action === "confirm" && status === "pending_approval") return;
   applyDocumentAction({ type, status: status as DocumentStatus, action });
 }

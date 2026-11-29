@@ -15,7 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Read only the sections needed for the task; search for headings or terms before opening long documents.
 
 1. For behavior or architecture changes, consult the relevant sections of `documents/referents/SOURCE_OF_TRUTH.md` and `ARCHITECTURE.md`.
-2. For a feature, read its module plan in `documents/plans/`. For implementation, read the matching **TASK_ID** in `documents/phase-plan/`, plus only the contracts it touches (`api-contracts`, `database-schema-v1`, `prisma-migration-spec`, `security`).
+2. For a feature, read its module plan in `documents/plans/` and only the contracts it touches (`api-contracts`, `database-schema-v1`, `prisma-migration-spec`, `security`). Phase 00–13 is **closed**: do not wait on phase gates, do not invent `Pxx-Tyy` work queues, and do not create root `*-PLAN.md` task files. Use `documents/phase-plan/` only as historical evidence/contracts when needed.
 3. Consult `CODING_RULES.md`, `FOLDER_STRUCTURE.md`, `MVC_DDD_LAYERING.md`, or `PLATFORM_CAPABILITIES.md` under `documents/referents/` when the affected layer or capability needs them.
 4. Read `documents/referents/OLP_2026_ALIGNMENT.md` for contest-readiness work.
 
@@ -31,7 +31,7 @@ Read only the sections needed for the task; search for headings or terms before 
 | AI01 | `documents/plans/AI01-ai-support.md` |
 
 Build order and edges: `documents/plans/DEPENDENCIES.md`.
-Detailed tasks and gates: `documents/phase-plan/README.md`.
+Closed phase archive (evidence/contracts only): `documents/phase-plan/README.md`.
 
 ## Token-efficient tool use
 
@@ -51,13 +51,13 @@ Use project skills under `.cursor/skills/` when relevant:
 
 ## Git branch before work
 
-Tree: `main` ← `develop` ← `phase-XX` ← `phase-XX/<task-slug>`.
+Tree: `main` ← `develop` ← `feature|fix|chore|docs|hotfix/*`. Phase integration branches (`phase-00`…`phase-13`) are **historical**; do not open new phase workstreams.
 
 1. Run `git branch --show-current` and `git status --short --branch`.
 2. Do not commit or push directly to `main` or `develop`.
-3. Phase work: ensure integration branch `phase-XX` (from `develop`), then task branch `phase-XX/pxx-tyy-slug`. PR **task → phase-XX**, then **phase-XX → develop**. Use `phase-00` … `phase-13` (not `phrase-`).
-4. If the current branch is unrelated / other phase, switch; if the tree is dirty with unrelated changes, stop and report unless the user already directed a switch/stash.
-5. Hotfix only: `hotfix/*` may target `develop` when the user says so.
+3. Default: branch from `develop` as `feature/<slug>`, `fix/<slug>`, `chore/<slug>`, or `docs/<slug>`; PR → `develop`.
+4. If the tree is dirty with unrelated changes, stop and report unless the user already directed a switch/stash.
+5. Hotfix: `hotfix/*` → `develop` when the user says so.
 
 See `.cursor/rules/nexora-git-branch.mdc`.
 

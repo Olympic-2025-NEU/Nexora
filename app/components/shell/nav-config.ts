@@ -82,6 +82,12 @@ export const APP_NAV: NavGroup[] = [
         roles: OPS_READ,
         descriptionKey: "nav.descUom",
       },
+      {
+        href: "/trading/suppliers",
+        labelKey: "nav.suppliers",
+        roles: ["administrator", "inventory_clerk", "catalog_manager", "auditor"],
+        descriptionKey: "nav.descSuppliers",
+      },
     ],
   },
   {
@@ -98,12 +104,6 @@ export const APP_NAV: NavGroup[] = [
         descriptionKey: "nav.descWarehouses",
       },
       {
-        href: "/inventory/balances",
-        labelKey: "nav.inventory",
-        roles: OPS_READ,
-        descriptionKey: "nav.descInventory",
-      },
-      {
         href: "/trading/stocktakes",
         labelKey: "nav.stocktakes",
         roles: ["administrator", "stocktake_clerk", "auditor", "issue_approver"],
@@ -114,24 +114,6 @@ export const APP_NAV: NavGroup[] = [
         labelKey: "nav.receivings",
         roles: ["administrator", "inventory_clerk", "auditor", "issue_approver"],
         descriptionKey: "nav.descReceivings",
-      },
-      {
-        href: "/trading/suppliers",
-        labelKey: "nav.suppliers",
-        roles: ["administrator", "inventory_clerk", "catalog_manager", "auditor"],
-        descriptionKey: "nav.descSuppliers",
-      },
-      {
-        href: "/trading/issues",
-        labelKey: "nav.issues",
-        roles: ["administrator", "inventory_clerk", "auditor", "issue_approver"],
-        descriptionKey: "nav.descIssues",
-      },
-      {
-        href: "/trading/transfers",
-        labelKey: "nav.transfers",
-        roles: ["administrator", "inventory_clerk", "auditor", "issue_approver"],
-        descriptionKey: "nav.descTransfers",
       },
       {
         href: "/trace",
@@ -149,16 +131,22 @@ export const APP_NAV: NavGroup[] = [
     flyoutTitleKey: "nav.flyoutOrders",
     children: [
       {
+        href: "/pos",
+        labelKey: "nav.pos",
+        roles: ["administrator", "sales_clerk"],
+        descriptionKey: "nav.descPos",
+      },
+      {
         href: "/orders",
         labelKey: "nav.sales",
         roles: ["administrator", "sales_clerk", "auditor", "issue_approver"],
         descriptionKey: "nav.descSales",
       },
       {
-        href: "/pos",
-        labelKey: "nav.pos",
-        roles: ["administrator", "sales_clerk"],
-        descriptionKey: "nav.descPos",
+        href: "/trading/partner-outbound",
+        labelKey: "nav.partnerOutbound",
+        roles: ["administrator", "inventory_clerk", "auditor", "issue_approver"],
+        descriptionKey: "nav.descPartnerOutbound",
       },
       {
         href: "/trading/approvals",

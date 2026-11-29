@@ -23,7 +23,16 @@ Trong thực tế, khi **một bên xuất hàng và một bên nhận hàng**, 
 
 **Không làm (MVP):** tách danh mục “Nhà cung cấp” và “Khách hàng” chỉ vì hai DN cùng dùng Nexora; không biến Partner thành master CRM khách/NCC thuần (không có instance Nexora) — xem [`BRD.md`](./BRD.md) §5.
 
-**NCC lẻ (ADR 0020):** nhà cung cấp không dùng Nexora là aggregate riêng `catalog.local_supplier`, UI `/trading/suppliers` và gắn trên phiếu nhập nội bộ (`goods_receipt` / `/trading/inbound`). Không tạo `partner_connection`, không giả `issuerInstanceId`.
+**NCC lẻ (ADR 0020):** nhà cung cấp không dùng Nexora là aggregate riêng `catalog.local_supplier`, UI **Sản phẩm → NCC lẻ** (`/trading/suppliers`) và gắn trên phiếu nhập nội bộ (`goods_receipt` / `/trading/inbound`). Không tạo `partner_connection`, không giả `issuerInstanceId`.
+
+### 1.2 Hai luồng bán / xuất (không gộp)
+
+| Luồng | UI | Domain | Ai tạo / duyệt |
+| --- | --- | --- | --- |
+| **POS / bán lẻ** tới khách cuối | `/pos`, đơn hàng | `goods_issue` `purpose=sale` (fast-path) | `sales_clerk` |
+| **Xuất cho đối tác** (wholesale liên instance) | Bán hàng → **Xuất cho đối tác** (`/trading/partner-outbound`) | `goods_issue` `purpose=partner_transfer` → duyệt SoD → confirm (−tồn) → chứng từ thông báo (`partner_transfer`) gửi inbound | `inventory_clerk` tạo; `issue_approver` duyệt (≠ creator) |
+
+**Không gọi** bước gửi thông báo là “chuyển tồn” / “chuyển đối tác”: tồn đã trừ ở **xác nhận phiếu xuất**. Bước sau chỉ **gửi thông báo nhận hàng**.
 
 ## 2. Thuật ngữ UI (bắt buộc)
 
@@ -37,6 +46,7 @@ Trong thực tế, khi **một bên xuất hàng và một bên nhận hàng**, 
 | Dead letter / Reprocess | Gửi lại thông báo lỗi / Xử lý lại thông báo |
 | Vận hành federation | Theo dõi liên kết đối tác |
 | Master “Supplier” / “Customer” cố định trên Partner | Đối tác; trên chứng từ: Đối tác gửi / Đối tác nhận |
+| “Chuyển đối tác” như thể trừ tồn | **Xuất cho đối tác** (phiếu xuất) + **Gửi thông báo nhận hàng** |
 
 ## 3. Onboarding (nghiệp vụ)
 

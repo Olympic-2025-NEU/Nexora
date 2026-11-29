@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1.7
 # SPDX-License-Identifier: AGPL-3.0-only
+# bookworm-slim: matches root Next toolchain; npm ci cached on lockfile.
 FROM node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee AS builder
 WORKDIR /workspace
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --prefer-offline --no-audit --no-fund
 COPY apps/dx-lab ./apps/dx-lab
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build:dxlab

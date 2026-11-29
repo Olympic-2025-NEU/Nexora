@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import type { Actor } from "@/platform/identity/actor";
 import type { OutboxEventInput } from "@/platform/outbox/message";
 import { DomainError } from "@/platform/kernel/errors";
-import { InvalidTransitionError, type DocumentStatus } from "../domain/document";
+import { InvalidTransitionError, applyDocumentAction, type DocumentStatus } from "../domain/document";
 import { createTradingRepos } from "../infrastructure/prisma-repos";
 import { aggregateDemand, checkCorrection, checkLines, checkTransition } from "./checklist";
 import { convertToStock } from "./uom-conversion";
@@ -191,19 +191,43 @@ export function createDocumentService(ports: TradingPorts) {
     return view(ctx, id, kind);
   }
 
-  async function action(ctx: Context, kind: TradingKind, id: string, actionName: "submit" | "confirm" | "cancel",
-    version: number) {
+  async function action(
+    ctx: Context,
+    kind: TradingKind,
+    id: string,
+    actionName: "submit" | "approve" | "reject" | "confirm" | "cancel",
+    version: number,
+  ) {
     const repo = createTradingRepos(ctx.tx);
     await repo.lockDocument(id);
     const doc = await repo.getAggregate(id);
     if (!doc || doc.documentType !== kind) throw new DomainError("DOCUMENT_NOT_FOUND", 404);
     if (doc.version !== version) throw new DomainError("VERSION_CONFLICT", 409);
-    if (actionName === "submit" && kind !== "goods_issue") throw new DomainError("WRONG_STATE", 409);
-    if (actionName === "confirm" && kind === "goods_issue") {
-      if (doc.status !== "approved") throw new DomainError("WRONG_STATE", 409);
-    } else {
-      try { checkTransition(kind, doc.status, actionName); } catch (err) { normalizeTransition(err); }
+    if (kind === "goods_issue" && (actionName === "approve" || actionName === "reject")) {
+      throw new DomainError("WRONG_STATE", 409);
     }
+    if (actionName === "confirm" && kind === "goods_issue" && doc.status !== "approved") {
+      throw new DomainError("WRONG_STATE", 409);
+    }
+    if (kind === "goods_receipt" && actionName === "confirm" &&
+        doc.status === "draft" && !ctx.actor.roles.includes("administrator")) {
+      throw new DomainError("WRONG_STATE", 409);
+    }
+    try {
+      checkTransition(kind, doc.status, actionName);
+      if (kind === "goods_receipt" && (actionName === "approve" || actionName === "reject")) {
+        applyDocumentAction({
+          type: "goods_receipt",
+          status: doc.status as DocumentStatus,
+          action: actionName,
+          createdBySub: doc.createdBySub,
+          approval: {
+            state: actionName === "approve" ? "approved" : "rejected",
+            actorSub: ctx.actor.userId,
+          },
+        });
+      }
+    } catch (err) { normalizeTransition(err); }
     doc.lines.forEach((line) => inScope(ctx.actor, line.warehouseId));
     const approval = kind === "goods_issue" ? await repo.findApproval(id) : null;
     if (actionName === "cancel" && approval && approval.state !== "cancelled") {
@@ -211,20 +235,30 @@ export function createDocumentService(ports: TradingPorts) {
         reason: "Document cancelled", approved: approval.state === "approved" });
     }
     let lines = doc.lines;
-    if (actionName !== "cancel") {
+    if (!["cancel", "approve", "reject"].includes(actionName)) {
       checkLines(lines.map((line) => ({ ...line, quantity: line.quantity?.toFixed() ?? null })));
       const prepared = await Promise.all(lines.map(async (line) => validateLine(ctx, {
         warehouseId: line.warehouseId, batchId: line.batchId, productVariantId: line.productVariantId,
         uomId: line.uomId, quantity: line.quantity!.toFixed(),
       }, true)));
-      if (actionName === "submit" || kind === "goods_receipt") {
+      if (actionName === "submit" || actionName === "confirm" || kind === "goods_receipt") {
         for (const [i, line] of lines.entries()) {
           await repo.normalizeLine(line.id, prepared[i]!.stockQuantity, prepared[i]!.stockUomId);
         }
         lines = (await repo.getAggregate(id))!.lines;
       }
     }
-    const next = actionName === "submit" ? "pending_approval" : actionName === "confirm" ? "confirmed" : "cancelled";
+    const next = applyDocumentAction({
+      type: kind,
+      status: doc.status as DocumentStatus,
+      action: actionName,
+      createdBySub: doc.createdBySub,
+      approval: actionName === "approve"
+        ? { state: "approved", actorSub: ctx.actor.userId }
+        : actionName === "reject"
+          ? { state: "rejected", actorSub: ctx.actor.userId }
+          : undefined,
+    });
     const updated = await repo.transition(id, doc.status, version, next, ctx.actor.userId);
     if (!updated) throw new DomainError("VERSION_CONFLICT", 409);
     const hash = () => ports.hash(lines.map((line) => {
@@ -235,7 +269,7 @@ export function createDocumentService(ports: TradingPorts) {
       warehouseId: line.warehouseId, productId: line.productId, batchId: line.batchId,
       quantity: Number(line.quantity!.toFixed()), unit: line.uomId };
     }));
-    if (actionName === "submit") {
+    if (kind === "goods_issue" && actionName === "submit") {
       await ports.submit(ctx.tx, { documentId: id, submittedDocumentVersion: updated.version,
         creatorSub: doc.createdBySub, warehouseIds: [...new Set(lines.map((line) => line.warehouseId))].sort(),
         lineSnapshotSha256: hash() });

@@ -8,9 +8,11 @@ Model Partner (supplier/customer theo chiều chứng từ): [`BRD-partner-link.
 
 | Chiều | Nhà cung cấp (xuất) | Bên nhận | Chứng từ chính |
 | --- | --- | --- | --- |
-| A → B | A | B | Issue `partner_transfer` + Transfer (A) → Receiving (B) |
+| A → B | A | B | UI **Xuất cho đối tác** (`/trading/partner-outbound`): GI `purpose=partner_transfer` → duyệt SoD → confirm (−tồn) → tạo+xác nhận **gửi thông báo nhận hàng** ngay cùng wizard (fallback transfer screen vẫn khả dụng) → B **Nhập hàng** (receiving) |
 | B → A | B | A | Đảo chiều |
-| Nội bộ A hoặc B | — | — | Inbound local, đơn hàng/POS, issue `sale` — **không** federation |
+| Nội bộ A hoặc B | — | — | Nhập hàng local (NCC lẻ), POS/đơn hàng, issue `sale` — **không** federation |
+
+**SoD B2B:** người tạo phiếu xuất (`inventory_clerk`) ≠ người duyệt (`issue_approver`). Chưa liên kết `/partners` → không announce. Sau announce, bên nhận thấy phiếu trên **Nhập hàng**.
 
 ## Điều kiện trước khi chạy G* (hàng liên DN)
 
@@ -23,22 +25,24 @@ Model Partner (supplier/customer theo chiều chứng từ): [`BRD-partner-link.
 ```mermaid
 flowchart LR
   subgraph A["Instance A"]
-    R1[Nhập local]
-    BalA[Tồn A]
-    Iss[Issue partner_transfer]
-    Tr[Transfer → B]
-    R1 --> BalA --> Iss --> Tr
+    R1[Nhap hang local]
+    BalA[Ton A]
+    Iss[Xuat cho doi tac GI]
+    Appr[Duyet SoD]
+    Conf[Confirm tru ton]
+    Notify[Gui thong bao nhan hang]
+    R1 --> BalA --> Iss --> Appr --> Conf --> Notify
   end
-  subgraph Wire["Liên kết Nexora"]
-    Out[Outbox / thông báo]
+  subgraph Wire["Lien ket Nexora"]
+    Out[Thong bao nghiep vu]
   end
   subgraph B["Instance B"]
-    In[Inbox announcement]
-    Rec[Receiving actual]
-    BalB[Tồn B]
+    In[Nhap hang doi tac]
+    Rec[Doi chieu thuc nhan]
+    BalB[Ton B]
     In --> Rec --> BalB
   end
-  Tr --> Out --> In
+  Notify --> Out --> In
 ```
 
 ---

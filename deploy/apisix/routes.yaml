@@ -359,7 +359,9 @@ routes:
 
   - id: erp-next-static
     uri: /_next/*
+    # GET/HEAD for assets; enable_websocket for Turbopack/Webpack HMR when ERP_UPSTREAM is host Next.
     methods: [GET, HEAD]
+    enable_websocket: true
     upstream:
       type: roundrobin
       nodes:
@@ -372,6 +374,7 @@ routes:
         burst: 100
         key: remote_addr
         rejected_code: 429
+
 
   - id: erp-admin-ui
     uri: /admin*

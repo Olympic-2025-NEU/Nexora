@@ -1,6 +1,6 @@
 # Plan: M02 — Product & Inventory Management
 
-> Chi tiết thi công theo `documents/phase-plan/phase-06-catalog-inventory.md` (P06). Schema ERP phải Dev duyệt (`evidence/p06-schema-design.md`) trước migration/API.
+> Plan tổng quan module (điểm vào làm việc hiện tại). Evidence/contract P06/P065 lưu tại `documents/phase-plan/` — tham chiếu lịch sử, không chờ phase. Đổi schema vẫn cần review + migration/API/test cùng PR.
 
 ## 1. Mục tiêu / phạm vi MVP
 

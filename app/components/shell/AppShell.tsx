@@ -47,26 +47,34 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     void (async () => {
-      const token = getAccessToken();
-      if (!token) {
-        await Promise.resolve();
-        if (!cancelled) redirectToLogin(pathname, window.location.search);
-        return;
-      }
-      const cached = getCachedMe();
-      if (cached) {
-        setMe(cached);
+      try {
+        const token = getAccessToken();
+        if (!token) {
+          await Promise.resolve();
+          if (!cancelled) redirectToLogin(pathname, window.location.search);
+          return;
+        }
+        const cached = getCachedMe();
+        if (cached) {
+          setMe(cached);
+          setLoading(false);
+        }
+        const next = await fetchMe();
+        // Even if this effect was cleaned up (StrictMode / HMR), meCache is warm
+        // for the next mount — only skip setState when cancelled.
+        if (cancelled) return;
+        if (!next) {
+          clearSession();
+          redirectToLogin(pathname, window.location.search);
+          return;
+        }
+        setMe(next);
         setLoading(false);
-      }
-      const next = await fetchMe();
-      if (cancelled) return;
-      if (!next) {
+      } catch {
+        if (cancelled) return;
         clearSession();
         redirectToLogin(pathname, window.location.search);
-        return;
       }
-      setMe(next);
-      setLoading(false);
     })();
     return () => {
       cancelled = true;

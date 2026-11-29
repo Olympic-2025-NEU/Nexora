@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -39,10 +40,17 @@ export default function AdminWarehousesPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t("admin.warehousesTitle")}</h1>
-      <p className="text-sm text-muted-foreground">
-        Archive is blocked while stock remains. Staff only see warehouses in their assigned scope.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold">{t("admin.warehousesTitle")}</h1>
+          <p className="text-sm text-muted-foreground">
+            Archive is blocked while stock remains. Staff only see warehouses in their assigned scope.
+          </p>
+        </div>
+        <Button type="button" variant="outline" asChild>
+          <Link href="/inventory/balances">{t("trading.openStock")}</Link>
+        </Button>
+      </div>
       <form onSubmit={createWarehouse} className="grid max-w-lg gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="code">Code</Label>

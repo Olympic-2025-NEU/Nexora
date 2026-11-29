@@ -146,13 +146,13 @@ Checklist: số tồn sau bán khớp; chứng từ A không xuất hiện trên
 
 | Bước | Ai | Màn hình | Việc |
 | --- | --- | --- | --- |
-| 1 | Staff A | `/trading/issues` | Tạo GI mục đích **Chuyển đối tác** → Gửi duyệt |
+| 1 | Staff A (`inventory_clerk`) | `/trading/partner-outbound` | Tạo phiếu **Xuất cho đối tác** → Gửi duyệt (SoD: creator ≠ approver) |
 | 2 | Approver A | `/trading/approvals` | Duyệt (cần `membership_warehouse` trên kho của phiếu) |
-| 3 | Staff A | Chi tiết GI | **Xác nhận xuất kho** (trừ tồn A) → CTA **Tạo phiếu chuyển đối tác** |
-| 4 | Staff A | `/trading/transfers/create?issueId=…` | Chọn đối tác B → tạo nháp → **Gửi thông báo nhận hàng** |
+| 3 | Staff A | Cùng wizard / chi tiết GI | **Xác nhận xuất kho** (trừ tồn A) → CTA **Gửi thông báo nhận hàng** |
+| 4 | Staff A | `/trading/partner-outbound` | Chọn đối tác B ngay trên wizard → tạo + xác nhận thông báo nhận hàng (không trừ tồn lần hai). Fallback legacy: `/trading/transfers/create?issueId=…` |
 | 5 | — | Worker A | Outbox gửi; B có thể ACK kỹ thuật |
 | 6 | Staff B | `/trading/inbound` mục **Hàng đến từ đối tác** | **Xử lý nhận hàng** → map lô, nhập **actual** → xác nhận (+tồn B) |
-| 7 | Staff A | Chi tiết transfer | `deliveryState=received` (hoặc partial) |
+| 7 | Staff A | Chi tiết thông báo | `deliveryState=received` (hoặc partial) |
 
 Các bước tương đương API/script: `journey-ab-goods.mjs`.
 

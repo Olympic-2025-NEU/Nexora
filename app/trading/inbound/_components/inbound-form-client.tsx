@@ -71,6 +71,7 @@ type ReceiptDoc = {
   note: string | null;
   localSupplierId: string | null;
   localSupplier: { id: string; code: string; displayName: string } | null;
+  approval?: { state: string } | null;
   lines: {
     id: string;
     warehouseId: string;
@@ -374,11 +375,14 @@ export function InboundFormClient({
     );
   }
 
+  const localEditableStatuses = new Set(["draft"]);
   const draftStatus =
-    sourceKind === "local" ? receipt?.status === "draft" || creating : receiving?.status === "draft" || creating;
+    sourceKind === "local"
+      ? (receipt ? localEditableStatuses.has(receipt.status) : creating)
+      : receiving?.status === "draft" || creating;
   const readOnly = !draftStatus;
 
-  async function saveLocal(asConfirm: boolean) {
+  async function saveLocal(action: "save" | "submit" | "confirm" | "approve" | "reject") {
     setBusy(true);
     setError(null);
     try {
@@ -413,11 +417,14 @@ export function InboundFormClient({
         version = created.version;
         setReceipt(created);
         setKindLocked(true);
-        if (!asConfirm) {
+        if (action === "save") {
           router.replace(`/trading/inbound/${created.id}?kind=local`);
           return;
         }
-      } else {
+      } else if (
+        receipt?.status === "draft" &&
+        (action === "save" || action === "submit" || action === "confirm")
+      ) {
         const res = await adminApi(`/api/v1/receipts/${docId}`, {
           method: "PATCH",
           headers: { "If-Match": String(version) },
@@ -431,12 +438,16 @@ export function InboundFormClient({
         setReceipt(updated);
         version = updated.version;
       }
-      if (asConfirm && docId && version != null) {
-        const res = await adminApi(`/api/v1/receipts/${docId}/confirm`, {
+      if (action !== "save" && docId && version != null) {
+        const routeAction =
+          action === "submit" ? "submit" :
+          action === "confirm" ? "confirm" :
+          action === "approve" ? "approve" : "reject";
+        const res = await adminApi(`/api/v1/receipts/${docId}/${routeAction}`, {
           method: "POST",
           headers: {
             "If-Match": String(version),
-            "Idempotency-Key": crypto.randomUUID(),
+            ...(routeAction === "confirm" ? { "Idempotency-Key": crypto.randomUUID() } : {}),
           },
           body: "{}",
         });
@@ -939,22 +950,66 @@ export function InboundFormClient({
         )}
       </div>
 
-      {!readOnly ? (
+      {(sourceKind === "local"
+        ? creating || ["draft", "pending_approval", "approved"].includes(receipt?.status ?? "")
+        : !readOnly) ? (
         <div className="flex flex-wrap gap-2">
           {sourceKind === "local" ? (
             <>
-              <Button type="button" disabled={busy} onClick={() => void saveLocal(false)}>
+              <Button type="button" disabled={busy} onClick={() => void saveLocal("save")}>
                 {t("inbound.saveDraft")}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void saveLocal(true)}
-              >
-                {t("inbound.confirm")}
-              </Button>
               {receipt?.status === "draft" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void saveLocal("submit")}
+                  >
+                    {t("inbound.submitApproval")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void saveLocal("confirm")}
+                  >
+                    {t("inbound.confirm")}
+                  </Button>
+                </>
+              ) : null}
+              {receipt?.status === "pending_approval" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void saveLocal("approve")}
+                  >
+                    {t("inbound.approveReceipt")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void saveLocal("reject")}
+                  >
+                    {t("inbound.rejectReceipt")}
+                  </Button>
+                </>
+              ) : null}
+              {receipt?.status === "approved" ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void saveLocal("confirm")}
+                >
+                  {t("inbound.confirm")}
+                </Button>
+              ) : null}
+              {receipt?.status && ["draft", "pending_approval", "approved"].includes(receipt.status) ? (
                 <Button
                   type="button"
                   variant="outline"

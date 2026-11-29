@@ -44,6 +44,10 @@ node deploy/scripts/seed-system.mjs
 
 Seed is idempotent — safe to run twice. Ensure Keycloak bootstrap has created realm roles for all job codes (`deploy/keycloak/bootstrap.mjs`).
 
+### Default warehouse (required for ops)
+
+`seed-system.mjs` also creates an idempotent default warehouse `WH-{INSTANCE_ID}` and assigns `membership_warehouse` to non-admin job roles (`inventory_clerk`, `issue_approver`, `sales_clerk`, `stocktake_clerk`, `catalog_manager`, …). Without this scope, clerks see an empty warehouse list and cannot create inbound/outbound documents. Administrators bypass warehouse scope. Demo catalog seed (`seed-catalog.mjs`) reuses the same warehouse code/id and may add opening stock — it is not required for the warehouse master itself.
+
 ## Admin invite (no open JIT)
 
 1. As Administrator, `POST /api/v1/members` with `{ username, displayName, email?, roles: ["sales_clerk", ...] }` (at least one role).

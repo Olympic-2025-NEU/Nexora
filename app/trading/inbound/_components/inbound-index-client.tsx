@@ -49,6 +49,9 @@ function formatWhen(iso: string | null | undefined): string {
 
 function statusLabel(status: string, t: (key: string) => string): string {
   if (status === "draft") return t("inbound.statusDraft");
+  if (status === "pending_approval") return t("inbound.statusPendingApproval");
+  if (status === "approved") return t("inbound.statusApproved");
+  if (status === "rejected") return t("inbound.statusRejected");
   if (status === "confirmed") return t("inbound.statusConfirmed");
   if (status === "cancelled") return t("inbound.statusCancelled");
   return status;
@@ -94,6 +97,9 @@ export function InboundIndexClient() {
         placeholder: t("trading.allStatuses"),
         options: [
           { value: "draft", label: t("inbound.statusDraft") },
+          { value: "pending_approval", label: t("inbound.statusPendingApproval") },
+          { value: "approved", label: t("inbound.statusApproved") },
+          { value: "rejected", label: t("inbound.statusRejected") },
           { value: "confirmed", label: t("inbound.statusConfirmed") },
           { value: "cancelled", label: t("inbound.statusCancelled") },
         ],

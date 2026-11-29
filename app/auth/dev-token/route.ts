@@ -60,12 +60,25 @@ export async function POST(req: Request) {
   }
 
   const tokenUrl = `${base}/realms/nexora/protocol/openid-connect/token`;
-  const upstream = await fetch(tokenUrl, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: form,
-  });
-  const json = (await upstream.json()) as {
+  let upstream: Response;
+  try {
+    upstream = await fetch(tokenUrl, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form,
+    });
+  } catch {
+    // Common misconfig: OIDC_BASE_URL=http://127.0.0.1:<host-port> inside a container.
+    return NextResponse.json(
+      {
+        error: "OIDC_UPSTREAM_UNREACHABLE",
+        message: "Cannot reach Keycloak token endpoint from this process",
+      },
+      { status: 502 },
+    );
+  }
+
+  let json: {
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
@@ -73,6 +86,14 @@ export async function POST(req: Request) {
     error?: string;
     error_description?: string;
   };
+  try {
+    json = (await upstream.json()) as typeof json;
+  } catch {
+    return NextResponse.json(
+      { error: "OIDC_UPSTREAM_INVALID_RESPONSE", message: "Keycloak returned a non-JSON body" },
+      { status: 502 },
+    );
+  }
 
   if (!upstream.ok || !json.access_token) {
     const detail = json.error_description;

@@ -63,23 +63,35 @@ export function logoutAndRedirect(to = "/"): void {
   }
 }
 
+let meInFlight: Promise<MeResponse | null> | null = null;
+
 export async function fetchMe(options?: { force?: boolean }): Promise<MeResponse | null> {
   if (!getAdminAccessToken()) {
     clearMeCache();
+    meInFlight = null;
     return null;
   }
   if (!options?.force) {
     const cached = getCachedMe();
     if (cached) return cached;
   }
-  const res = await adminApi("/api/v1/me");
-  if (!res.ok) {
-    clearMeCache();
-    return null;
-  }
-  const me = (await res.json()) as MeResponse;
-  meCache = { me, at: Date.now() };
-  return me;
+  // Deduplicate concurrent /me calls (StrictMode remounts + flaky gateway HMR).
+  if (meInFlight) return meInFlight;
+  meInFlight = (async () => {
+    try {
+      const res = await adminApi("/api/v1/me");
+      if (!res.ok) {
+        clearMeCache();
+        return null;
+      }
+      const me = (await res.json()) as MeResponse;
+      meCache = { me, at: Date.now() };
+      return me;
+    } finally {
+      meInFlight = null;
+    }
+  })();
+  return meInFlight;
 }
 
 export async function loginWithPassword(input: {

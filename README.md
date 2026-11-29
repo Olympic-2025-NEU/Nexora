@@ -6,7 +6,7 @@ Nexora được thiết kế để giúp doanh nghiệp quản lý sản phẩm,
 
 Trong MVP đích, người tiêu dùng sẽ tra cứu nguồn gốc được phép công bố qua mã QR / Product Passport. AI sẽ hỗ trợ tra cứu và tạo chứng từ dự thảo; xác nhận nghiệp vụ vẫn do con người thực hiện.
 
-> Ràng buộc dự thi lấy theo đề thi/thể lệ OLP PMNM 2026. Phạm vi chức năng MVP lấy theo **Chương 6** đề xuất; tech stack Nexora lấy theo **Chương 7 §7.12**. Đây là kiến trúc đích, chưa phải danh sách tính năng đã chạy.
+> Ràng buộc dự thi lấy theo đề thi/thể lệ OLP PMNM 2026. Phạm vi chức năng MVP lấy theo **Chương 6** đề xuất; tech stack Nexora lấy theo **Chương 7 §7.12**. Phase 00–13 đã đóng; phát triển tiếp theo module/sản phẩm, **không** xếp hàng hay chờ gate phase.
 
 ## Vì sao Nexora
 
@@ -82,8 +82,8 @@ nexora/
   deploy/               # compose.yml, instances A/B/C, APISIX stubs
   documents/
     referents/          # Luật & nguồn chân lý cho Agent/DevOps
-    plans/              # Plan tổng quan theo module
-    phase-plan/         # Task chi tiết theo phase, gate và test matrix
+    plans/              # Plan tổng quan theo module (hướng dẫn làm việc hiện tại)
+    phase-plan/         # Lưu trữ kế hoạch/gate Phase 00–13 + evidence (không còn lộ trình chờ)
     nexora/             # Đề xuất dự án
 ```
 
@@ -98,8 +98,8 @@ Luật import và schema: [documents/referents/FOLDER_STRUCTURE.md](./documents/
 | [CHANGELOG.md](./CHANGELOG.md) | Lịch sử thay đổi và trạng thái release |
 | [documents/referents/](./documents/referents/) | Nguồn chân lý, catalog module, coding rules, glossary, AC |
 | [documents/referents/OLP_2026_ALIGNMENT.md](./documents/referents/OLP_2026_ALIGNMENT.md) | Ràng buộc đề thi và hiện trạng chưa triển khai |
-| [documents/plans/](./documents/plans/) | Plan triển khai từng module |
-| [documents/phase-plan/](./documents/phase-plan/) | Kế hoạch thực thi chi tiết Phase 00–13, contract, fixture và gate nghiệm thu |
+| [documents/plans/](./documents/plans/) | Plan triển khai từng module — điểm vào khi làm tính năng mới |
+| [documents/phase-plan/](./documents/phase-plan/) | Lưu trữ Phase 00–13 (contract, fixture, gate, evidence); tham chiếu lịch sử, không phải hàng đợi thi công |
 | [documents/nexora/Nexora - NEU.OPUS5.5.md](./documents/nexora/Nexora%20-%20NEU.OPUS5.5.md) | Đề xuất đầy đủ (Chương 6 = MVP, Chương 7 = kiến trúc/stack) |
 | [.cursor/rules/](./.cursor/rules/) · [.cursor/skills/](./.cursor/skills/) | Rules & skills cho Cursor Agent |
 
@@ -177,7 +177,7 @@ Mở [http://localhost:3000](http://localhost:3000).
 
 ## Trạng thái hiện tại
 
-Stack Compose (PostgreSQL, Keycloak, APISIX, Flowable, SeaweedFS, ERP, core-data, worker, DX-Lab, AI stub) và nghiệp vụ MVP theo phase-plan đã có trên nhánh release `phase-13`. Gate và khoảng trống trung thực: [evidence/known-limitations.md](./documents/phase-plan/evidence/known-limitations.md), [phase-plan](./documents/phase-plan/README.md).
+Stack Compose (PostgreSQL, Keycloak, APISIX, Flowable, SeaweedFS, ERP, core-data, worker, DX-Lab, AI) và nghiệp vụ MVP đã có trên nhánh release `phase-13` (và các nhánh sản phẩm tiếp theo). **Không còn lộ trình phase mở:** không đợi `Pxx-Tyy`, không tạo file `*-PLAN.md` root theo task phase, không chặn công việc vì “phase trước chưa Done”. Làm việc theo module (`documents/plans/`), BRD/SRS và nhu cầu sản phẩm. Evidence/gate cũ và khoảng trống trung thực: [known-limitations.md](./documents/phase-plan/evidence/known-limitations.md), [phase-plan (lưu trữ)](./documents/phase-plan/README.md).
 
 ## Giấy phép
 

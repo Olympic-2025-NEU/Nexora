@@ -16,6 +16,78 @@ const required = (name) => {
 
 const kcBase = (process.env.OIDC_BASE_URL || "http://keycloak:8080").replace(/\/$/, "");
 
+function stableUuid(instanceId, label) {
+  const hex = createHash("sha256").update(`${instanceId}:${label}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Default WH + membership_warehouse for non-admin job roles (RBAC warehouse scope). */
+async function ensureDefaultWarehouse(prisma, instanceId, createdBySub) {
+  const warehouseCode = `WH-${instanceId.toUpperCase()}`;
+  const warehouseId = stableUuid(instanceId, "warehouse");
+  let warehouse = await prisma.warehouse.findUnique({ where: { code: warehouseCode } });
+  if (!warehouse) {
+    warehouse = await prisma.warehouse.create({
+      data: {
+        id: warehouseId,
+        code: warehouseCode,
+        name: `Main warehouse ${instanceId.toUpperCase()}`,
+        status: "active",
+        createdBySub,
+      },
+    });
+  }
+
+  const scoped = await prisma.membership.findMany({
+    where: {
+      status: "active",
+      NOT: { role: "administrator" },
+      OR: [
+        {
+          role: {
+            in: [
+              "issue_approver",
+              "approver",
+              "catalog_manager",
+              "inventory_clerk",
+              "sales_clerk",
+              "stocktake_clerk",
+            ],
+          },
+        },
+        {
+          roles: {
+            some: {
+              role: {
+                in: [
+                  "issue_approver",
+                  "catalog_manager",
+                  "inventory_clerk",
+                  "sales_clerk",
+                  "stocktake_clerk",
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
+  });
+
+  let staffScoped = 0;
+  for (const m of scoped) {
+    await prisma.membershipWarehouse.upsert({
+      where: {
+        membershipId_warehouseId: { membershipId: m.id, warehouseId: warehouse.id },
+      },
+      create: { membershipId: m.id, warehouseId: warehouse.id },
+      update: {},
+    });
+    staffScoped += 1;
+  }
+  return { warehouseId: warehouse.id, warehouseCode: warehouse.code, staffScoped };
+}
+
 /** Legacy seed labels → job-role bundles (ADR 0018). */
 function expandSeedRoles(label) {
   switch (label) {
@@ -151,9 +223,11 @@ async function main() {
       console.log(`Seeded partner stub code=${partnerCode} (no connection secrets)`);
     }
 
+    const warehouse = await ensureDefaultWarehouse(prisma, instanceId, adminSub);
+
     const fingerprint = createHash("sha256").update(adminSub).digest("hex").slice(0, 12);
     console.log(
-      `Seeded org ${organization.id}; administrator sub_fp=${fingerprint}; job roles via membership_role (ADR 0018)`,
+      `Seeded org ${organization.id}; administrator sub_fp=${fingerprint}; job roles via membership_role (ADR 0018); warehouse ${warehouse.warehouseCode} scoped=${warehouse.staffScoped}`,
     );
   } finally {
     await prisma.$disconnect();

@@ -218,10 +218,10 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
       </select></label>
       {kind === "issues" && <label className="sm:col-span-2">Mục đích<select className="w-full border p-2" value={purpose}
         onChange={(event) => setPurpose(event.target.value as typeof purpose)}>
-        <option value="other">Khác</option><option value="sale">Bán</option><option value="partner_transfer">Chuyển đối tác</option>
+        <option value="other">Khác</option><option value="sale">Bán (POS/nội bộ)</option><option value="partner_transfer">Xuất cho đối tác</option>
       </select>
         {purpose === "partner_transfer" && <p className="mt-1 text-sm text-muted-foreground">
-          Xuất chuyển đối tác: lưu nháp → gửi duyệt → xác nhận xuất kho → tạo phiếu chuyển đối tác (gửi thông báo nhận hàng).
+          Xuất cho đối tác: nháp → gửi duyệt → xác nhận xuất (trừ tồn) → gửi thông báo nhận hàng. Nên dùng luồng /trading/partner-outbound.
         </p>}
       </label>}
       {kind === "issues" && <section className="space-y-2 rounded border p-3 sm:col-span-2">
@@ -269,10 +269,10 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
       {kind === "issues" && selected.status === "confirmed" && selected.purpose === "partner_transfer"
         && transferEligible && <section className="mt-4 space-y-2 rounded border border-primary/40 bg-muted/30 p-3">
           <h2 className="font-semibold">Bước tiếp theo</h2>
-          <p className="text-sm">Phiếu xuất đã trừ tồn. Tạo phiếu chuyển đối tác để gửi thông báo nhận hàng cho bên nhận.</p>
+          <p className="text-sm">Phiếu xuất đã trừ tồn. Gửi thông báo nhận hàng cho đối tác (không trừ tồn lần hai).</p>
           <Link className="inline-flex rounded bg-primary px-3 py-2 text-primary-foreground"
             href={`/trading/transfers/create?issueId=${encodeURIComponent(selected.id)}`}>
-            Tạo phiếu chuyển đối tác
+            Gửi thông báo nhận hàng
           </Link>
         </section>}
       {kind === "issues" && <section className="mt-4 space-y-2 border-t pt-3">

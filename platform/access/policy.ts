@@ -83,6 +83,9 @@ const ACTION_POLICIES: Record<string, ActionPolicy> = {
   "trading:receipt:read": { roles: READERS, adminAlwaysAllowed: true },
   "trading:receipt:create": { roles: ["inventory_clerk"], adminAlwaysAllowed: true },
   "trading:receipt:edit": { roles: ["inventory_clerk"], adminAlwaysAllowed: true },
+  "trading:receipt:submit": { roles: ["inventory_clerk"], adminAlwaysAllowed: true },
+  "trading:receipt:approve": { roles: ["issue_approver"], adminAlwaysAllowed: true },
+  "trading:receipt:reject": { roles: ["issue_approver"], adminAlwaysAllowed: true },
   "trading:receipt:confirm": { roles: ["inventory_clerk"], adminAlwaysAllowed: true },
   "trading:receipt:cancel": { roles: ["inventory_clerk"], adminAlwaysAllowed: true },
   // ADR 0020 — retail / non-Nexora suppliers (not system.Partner)

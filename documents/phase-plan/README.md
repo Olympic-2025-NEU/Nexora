@@ -1,6 +1,8 @@
-# Nexora — phase plan để hoàn thành MVP OLP PMNM 2026
+# Nexora — phase plan (lưu trữ Phase 00–13)
 
-Đây là **kế hoạch thực thi**, không phải báo cáo đã hoàn thành. Mọi ô `[ ]` bắt đầu ở trạng thái chưa kiểm chứng. Không đổi thành `[x]` khi chỉ có interface, mock, ảnh chụp hoặc tài liệu; phải lưu bằng chứng chạy thực theo `test-matrix.md`.
+> **Trạng thái:** Phase 00–13 đã đóng. Thư mục này giữ contract, fixture, gate và evidence lịch sử. **Không** còn lộ trình thi công theo phase: không đợi gate phase trước, không giao task `Pxx-Tyy` mới, không tạo `*-PLAN.md` root. Việc mới đi theo [documents/plans/](../plans/), BRD/SRS và [README gốc](../../README.md).
+
+Nội dung bên dưới mô tả kế hoạch đã dùng để hoàn thành MVP. Ô `[x]` / evidence đã ghi là bằng chứng quá khứ; đừng mở lại hàng đợi phase để “làm tiếp theo thứ tự”.
 
 ## Phạm vi và thứ tự ưu tiên
 
@@ -34,33 +36,16 @@
 | [references.md](./references.md) | Nguồn tài liệu và chỗ cần xác minh phiên bản |
 | [phase-00-baseline.md](./phase-00-baseline.md) → [phase-13-release.md](./phase-13-release.md) | Task chi tiết theo phase |
 
-## Quy tắc chạy phase
+## Quy tắc (lưu trữ — không áp dụng cho việc mới)
 
-- **Nhánh Git:** `phase-XX` tích hợp phase; task trên `phase-XX/<Pxx-Tyy-slug>`; PR task → `phase-XX`, rồi `phase-XX` → `develop`. Chi tiết: `../../AGENTS.md` và `.cursor/rules/nexora-git-branch.mdc`.
-- Task ID dạng `Pxx-Tyy` là ổn định. Khi làm việc, ghi PR/commit và bằng chứng test ở issue hoặc nhật ký thực hiện; đừng biến tài liệu kế hoạch thành báo cáo giả.
-- Mỗi task có checklist gốc và **Hồ sơ giao AI theo từng task** ngay cuối file phase: path/đầu ra cụ thể, contract liên quan và phép thử phải pass. Đọc cả hai phần khi giao AI; tách PR theo lát cắt có thể kiểm thử.
-- Không bắt đầu phase phụ thuộc khi gate phase trước chưa đạt. Có thể nghiên cứu hoặc thiết kế trước, nhưng không đánh dấu Done cho đường găng.
-- Công nghệ phiên bản động: chốt **tag/digest**, giấy phép, API và tài nguyên máy trong `decision-log.md` khi đến phase; không dùng `latest` cho bản demo/release.
+- **Nhánh Git hiện tại:** `feature|fix|chore|docs/*` từ `develop` → PR `develop`. Chi tiết: `../../AGENTS.md` và `.cursor/rules/nexora-git-branch.mdc`. Nhánh `phase-XX` chỉ còn lịch sử.
+- Task ID `Pxx-Tyy` và checklist trong file phase là **bằng chứng đã làm**, không phải backlog mở.
+- Contract/schema/event trong thư mục này vẫn có thể được tham chiếu khi sửa code; đổi contract thì cập nhật kèm test/migration trong cùng PR sản phẩm.
 - Mỗi instance A/B/C có app và dữ liệu riêng. Keycloak, gateway và storage có thể dùng cùng binary/image nhưng cấu hình và phạm vi tin cậy phải tách rõ; không cho truy cập DB xuyên instance.
-- Blueprint v1 là baseline thi công, **chưa phải code đã chạy**. P00 spike chốt/điều chỉnh D01–D15; nếu đổi, sửa baseline, schema, API, event, task dossier, migration và test cùng PR trước khi làm phase phụ thuộc.
 
-## Prompt giao một task cho AI
+## Prompt giao việc mới (sau phase)
 
-Điền `TASK_ID` và đưa nguyên văn prompt sau trong một chat có quyền đọc repo. Mỗi chat chỉ nhận một task hoặc một lát cắt cùng transaction; người review đối chiếu output với gate trước khi giao task phụ thuộc.
-
-```text
-Thực hiện TASK_ID trong documents/phase-plan/phase-xx-*.md.
-Đọc AGENTS.md, documents/referents/FOLDER_STRUCTURE.md, README phase-plan,
-implementation-baseline.md, decision-log.md, heading/checklist TASK_ID,
-đúng hàng TASK_ID ở "Hồ sơ giao AI", và các contract được dẫn tới.
-Kiểm tra codebase hiện tại và gate/ADR phụ thuộc; nếu contract mâu thuẫn,
-chỉ ra chính xác file/field và sửa contract theo ADR trước khi viết code.
-Chỉ triển khai phạm vi task, không tạo mock để đánh dấu Done.
-Giao diff tệp thật; migration + API/event/schema nếu đổi dữ liệu; test
-happy/negative/concurrency hoặc failure tương ứng hàng nghiệm thu; lệnh và
-output đã chạy; evidence/gate còn thiếu. Không đánh [x] khi test chưa chạy.
-Nếu bị chặn bởi phase trước, ghi blocker cụ thể và dừng phần phụ thuộc.
-```
+Không giao theo `TASK_ID` phase. Mô tả mục tiêu sản phẩm / module plan / BRD-SRS và phạm vi PR; agent đọc `documents/plans/`, contracts cần thiết và codebase hiện tại — không dừng vì “phase trước chưa Done”.
 
 ## Danh mục phase
 
