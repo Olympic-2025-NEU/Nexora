@@ -1,18 +1,78 @@
+# Git / IDE / agent tooling
 .git
 .github
-.next
-apps/dx-lab/.next
+.codex
+.cursor
+.serena
+.vscode
+.idea
+agent-transcripts
+
+# Dependencies & build outputs (installed/built inside the image)
 node_modules
+**/node_modules
+.next
+**/.next
+out
+dist
+**/dist
+build
+coverage
+**/*.tsbuildinfo
+apps/dx-lab/.next
+
+# Env & secrets (never bake into images)
 **/.env
 **/.env.*
 !**/.env.example
+!deploy/.env.example
+!deploy/instances/*.env.example
 deploy/instances/*.env
-documents/phase-plan/evidence/spikes
+deploy/apisix/apisix.generated.yaml
+deploy/instances/*/apisix.generated.yaml
+deploy/instances/*/fixture-manifest.json
+deploy/certs/*.pem
+deploy/certs/*-key.pem
+deploy/certs/*.key
+
+# Docs, plans, evidence (not needed at runtime build)
+documents
+*.md
+!README.md
+P*-*.md
+RTK.md
+AGENTS.md
+ARCHITECTURE.md
+CHANGELOG.md
+NOTICE
+
+# Tests (app image does not run unit tests during build)
+tests
+**/__tests__
+**/*.test.ts
+**/*.test.tsx
+**/*.test.mjs
+**/*.spec.ts
+**/*.spec.tsx
+deploy/config.test.mjs
+
+# Python / local caches
 **/.venv
 **/__pycache__/
 *.pyc
 **/generated
-*.md
-!README.md
-agent-transcripts
-.cursor
+
+# Logs & temp scratch
+*.log
+*.tmp
+.tmp
+.tmp-*
+.browser-temp
+.gitleaks-report.json
+.DS_Store
+
+# Large non-runtime trees
+assets
+.gitattributes
+.gitleaksignore
+eslint.config.mjs
