@@ -5,6 +5,10 @@ import { startTransition, useCallback, useEffect, useState, type FormEvent } fro
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/app/lib/admin-api";
+import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { PageHeader } from "@/app/components/ui/page-header";
 
 type Transfer = { id: string; documentNumber: string; status: string; version: number; deliveryState: string;
   linkedIssueId: string; linkedIssueNumber?: string; destinationPartnerId: string; recipientInstanceId?: string;
@@ -115,65 +119,85 @@ export function TransfersClient({
     row.announcement?.status === "retry_due" ? "Đang chờ thử lại" :
       row.deliveryState === "technical_ack" || row.announcement?.status === "delivered"
         ? "Đã ACK kỹ thuật · chờ nhận hàng" : row.status === "confirmed" ? "Đang chờ gửi" : "Chưa gửi";
-  return <main className="mx-auto max-w-5xl space-y-6">
-    <h1 className="text-2xl font-semibold">Chuyển đối tác (gửi thông báo nhận hàng)</h1>
-    <nav className="flex gap-4"><Link href="/trading/issues">Xuất kho</Link><Link href="/trading/transfers">Chuyển đối tác</Link>
-      <Link href="/trading/transfers/create">Tạo phiếu chuyển đối tác</Link></nav>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
-    {creating && <form className="space-y-4 rounded border p-4" onSubmit={create}>
+  return <section className="w-full space-y-6">
+    <PageHeader
+      title={selected?.documentNumber ?? (creating ? "Tạo thông báo nhận hàng" : "Thông báo nhận hàng")}
+      description="Gửi thông báo cho đối tác sau khi phiếu xuất kho đã được xác nhận."
+      actions={<div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" asChild><Link href="/trading/issues">Xuất kho</Link></Button>
+        {creating || id ? <Button type="button" variant="outline" asChild><Link href="/trading/transfers">Danh sách thông báo</Link></Button>
+          : <Button type="button" asChild><Link href="/trading/transfers/create">Tạo thông báo</Link></Button>}
+      </div>}
+    />
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {creating && <form className="max-w-2xl space-y-4 rounded-lg border border-border bg-card p-5" onSubmit={create}>
       <p className="text-sm text-muted-foreground">Chọn phiếu xuất đã xác nhận (mục đích chuyển đối tác) và đối tác nhận. Xác nhận phiếu này sẽ gửi thông báo nhận hàng — chưa bằng đối tác đã nhận đủ hàng.</p>
-      <label className="block">Phiếu xuất đã xác nhận, chưa chuyển
-        <select className="block w-full border p-2" required value={issueId} onChange={(event) => setIssueId(event.target.value)}>
+      <label className="block space-y-1.5 text-sm font-medium">Phiếu xuất đã xác nhận, chưa chuyển
+        <NativeSelect required value={issueId} onChange={(event) => setIssueId(event.target.value)}>
           <option value="">Chọn phiếu xuất</option>{options.issues.map((row) =>
             <option key={row.id} value={row.id}>{row.documentNumber} · {row.id}</option>)}
-        </select></label>
-      <label className="block">Đối tác nhận (liên kết federation đang hoạt động)
-        <select className="block w-full border p-2" required value={partnerId} onChange={(event) => setPartnerId(event.target.value)}>
+        </NativeSelect></label>
+      <label className="block space-y-1.5 text-sm font-medium">Đối tác nhận
+        <NativeSelect required value={partnerId} onChange={(event) => setPartnerId(event.target.value)}>
           <option value="">Chọn đối tác</option>{options.partners.map((row) =>
             <option key={row.id} value={row.id}>{row.displayName} · {row.issuerInstanceId}</option>)}
-        </select></label>
-      <label className="block">Ghi chú<input className="block w-full border p-2" maxLength={2000} value={note}
+        </NativeSelect></label>
+      <label className="block space-y-1.5 text-sm font-medium">Ghi chú<Input maxLength={2000} value={note}
         onChange={(event) => setNote(event.target.value)} /></label>
-      <p>Dòng hàng được sao nguyên từ phiếu xuất. Không sửa sau khi tạo.</p>
-      <ul>{issueLines.map((line) => <li key={line.id}>{line.batchId} · {line.quantity} · source {line.id}</li>)}</ul>
-      <button type="submit" disabled={busy} className="rounded border p-2">Tạo phiếu chuyển đối tác</button>
+      <p className="text-sm text-muted-foreground">Dòng hàng được sao nguyên từ phiếu xuất và không sửa sau khi tạo.</p>
+      <ul className="space-y-1 rounded-lg border border-border bg-muted/20 p-3 text-sm">{issueLines.map((line) => <li key={line.id} className="break-all">{line.batchId} · {line.quantity}</li>)}</ul>
+      <Button type="submit" disabled={busy}>Tạo thông báo</Button>
     </form>}
-    {!creating && !id && <ul className="space-y-2">{items.map((row) => <li key={row.id}>
-      <Link href={`/trading/transfers/${row.id}`} className="underline">{row.documentNumber}</Link> · {row.status} ·
-      <span className="rounded border px-2">{deliveryLabel(row)}</span>
-    </li>)}</ul>}
-    {selected && <section className="space-y-4 rounded border p-4">
-      <h2 className="text-xl font-medium">{selected.documentNumber} · {selected.status}</h2>
-      <p>Transfer: {selected.id}</p><p>Issue: {selected.linkedIssueNumber} · {selected.linkedIssueId}</p>
-      <p>Partner: {selected.destinationPartnerId} · {selected.recipientInstanceId}</p>
-      <p>Delivery: <span className="rounded border px-2">{deliveryLabel(selected)}</span></p>
-      {selected.announcement?.technicalAckAt && <p>ACK lúc: {selected.announcement.technicalAckAt}</p>}
-      {selected.businessReceipt && <section className="rounded border p-3">
-        <h3 className="font-medium">Xác nhận nhận hàng thực tế</h3>
-        <p>Receiving remote {selected.businessReceipt.sourceReceivingId} · nhận lúc {selected.businessReceipt.receivedAt}</p>
+    {!creating && !id && (items.length ? <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <table className="w-full min-w-[36rem] text-left text-sm">
+        <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr>
+          <th className="px-3 py-2.5 font-semibold">Số chứng từ</th><th className="px-3 py-2.5 font-semibold">Trạng thái</th><th className="px-3 py-2.5 font-semibold">Tình trạng nhận</th>
+        </tr></thead>
+        <tbody>{items.map((row) => <tr key={row.id} className="border-b border-border/70 hover:bg-muted/20">
+          <td className="px-3 py-2.5"><Link href={`/trading/transfers/${row.id}`} className="font-medium text-orange-700 hover:underline dark:text-orange-400">{row.documentNumber}</Link></td>
+          <td className="px-3 py-2.5">{row.status}</td><td className="px-3 py-2.5">{deliveryLabel(row)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">Chưa có thông báo nhận hàng.</p>)}
+    {selected && <div className="space-y-4">
+      <section className="grid gap-4 rounded-lg border border-border bg-card p-5 text-sm sm:grid-cols-2">
+        <div><p className="text-xs text-muted-foreground">Trạng thái</p><p className="mt-1 font-medium">{selected.status}</p></div>
+        <div><p className="text-xs text-muted-foreground">Tình trạng nhận</p><p className="mt-1 font-medium">{deliveryLabel(selected)}</p></div>
+        <div><p className="text-xs text-muted-foreground">Phiếu xuất</p><p className="mt-1 break-all">{selected.linkedIssueNumber} · {selected.linkedIssueId}</p></div>
+        <div><p className="text-xs text-muted-foreground">Đối tác nhận</p><p className="mt-1 break-all">{selected.destinationPartnerId} · {selected.recipientInstanceId}</p></div>
+        {selected.announcement?.technicalAckAt && <div><p className="text-xs text-muted-foreground">ACK kỹ thuật</p><p className="mt-1">{selected.announcement.technicalAckAt}</p></div>}
+      </section>
+      {selected.businessReceipt && <section className="space-y-2 rounded-lg border border-border bg-card p-5 text-sm">
+        <h2 className="font-semibold">Xác nhận nhận hàng thực tế</h2>
+        <p>Nhận lúc {selected.businessReceipt.receivedAt}</p>
         <p>Đã gửi {selected.businessReceipt.sentQuantity} · thực nhận {selected.businessReceipt.actualQuantity} · chênh {selected.businessReceipt.discrepancyQuantity}</p>
         {selected.businessReceipt.discrepancyReason && <p>Lý do: {selected.businessReceipt.discrepancyReason}</p>}
-        <ul>{selected.businessReceipt.lines.map((line) => <li key={line.sourceLineId}>
-          Line {line.sourceLineId}: {line.actualQuantity}/{line.sentQuantity} {line.unit} · batch nhận {line.receiverBatchId}
+        <ul className="space-y-1">{selected.businessReceipt.lines.map((line) => <li key={line.sourceLineId} className="break-all">
+          {line.actualQuantity}/{line.sentQuantity} {line.unit} · lô nhận {line.receiverBatchId}
         </li>)}</ul>
       </section>}
-      <ul>{selected.lines.map((line) => <li key={line.id}>
-        {line.batchId} · {line.productId} · {line.quantity} · UOM {line.uomId} · transfer line {line.id} · issue line {line.sourceIssueLineId}
-      </li>)}</ul>
-      <h3 className="font-medium">Announcement (read-only)</h3>
-      {selected.announcement ? <dl>
-        <dt>Message ID</dt><dd>{selected.announcement.messageId}</dd>
-        <dt>Outbox status</dt><dd>{selected.announcement.status}</dd>
-        <dt>Attempts</dt><dd>{selected.announcement.attempts}</dd>
-        <dt>Next attempt</dt><dd>{selected.announcement.nextAttemptAt}</dd>
-        <dt>Last error</dt><dd>{selected.announcement.lastError ?? "—"}</dd>
-      </dl> : <p>Chưa confirm.</p>}
-      {selected.announcement?.status === "dead_letter" && <button type="button" disabled={busy}
-        onClick={() => void retryAnnouncement()} className="rounded border p-2">Quản trị viên gửi lại</button>}
-      {selected.status === "draft" && <div className="flex gap-4">
-        <button disabled={busy} onClick={() => void act("confirm")}>Gửi thông báo nhận hàng</button>
-        <button disabled={busy} onClick={() => void act("cancel")}>Huỷ</button>
-      </div>}
-    </section>}
-  </main>;
+      <section className="space-y-2 rounded-lg border border-border bg-card p-5 text-sm">
+        <h2 className="font-semibold">Dòng hàng</h2>
+        <ul className="space-y-2">{selected.lines.map((line) => <li key={line.id} className="break-all border-b border-border/70 pb-2 last:border-0">
+          {line.batchId} · {line.quantity} · {line.uomId}
+        </li>)}</ul>
+      </section>
+      <section className="space-y-3 rounded-lg border border-border bg-card p-5 text-sm">
+        <h2 className="font-semibold">Thông báo gửi đối tác</h2>
+        {selected.announcement ? <dl className="grid gap-2 sm:grid-cols-2">
+          <div><dt className="text-muted-foreground">Message ID</dt><dd className="break-all">{selected.announcement.messageId}</dd></div>
+          <div><dt className="text-muted-foreground">Trạng thái gửi</dt><dd>{selected.announcement.status}</dd></div>
+          <div><dt className="text-muted-foreground">Số lần thử</dt><dd>{selected.announcement.attempts}</dd></div>
+          <div><dt className="text-muted-foreground">Lần thử tiếp</dt><dd>{selected.announcement.nextAttemptAt}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-muted-foreground">Lỗi gần nhất</dt><dd>{selected.announcement.lastError ?? "—"}</dd></div>
+        </dl> : <p className="text-muted-foreground">Chưa gửi thông báo.</p>}
+        {selected.announcement?.status === "dead_letter" && <Button type="button" variant="outline" disabled={busy}
+          onClick={() => void retryAnnouncement()}>Quản trị viên gửi lại</Button>}
+        {selected.status === "draft" && <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => void act("confirm")}>Gửi thông báo nhận hàng</Button>
+          <Button variant="outline" disabled={busy} onClick={() => void act("cancel")}>Huỷ</Button>
+        </div>}
+      </section>
+    </div>}
+  </section>;
 }

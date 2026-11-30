@@ -5,6 +5,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { adminApi } from "@/app/lib/admin-api";
+import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { PageHeader } from "@/app/components/ui/page-header";
 
 type Entry = { warehouseId: string; productVariantId: string; batchId: string; countedQuantity: string; uomId: string };
 type Line = Entry & { id: string; systemQuantity?: string; delta?: string; unit?: string; movementId: string | null };
@@ -85,69 +89,72 @@ export function StocktakesClient({ id, creating = false }: { id?: string; creati
     return row.countedQuantity !== "" && batch?.uoms.find((uom) => uom.id === row.uomId)?.isStockKeeping &&
       Number(row.countedQuantity) !== Number(system);
   });
-  const editor = <form onSubmit={save} className="space-y-4 rounded border p-4">
-    <p>Số dư chỉ tham khảo — confirm sẽ đọc lại balance. Đọc lúc {options.readAt || "đang tải"}.</p>
+  const editor = <form onSubmit={save} className="max-w-3xl space-y-4 rounded-lg border border-border bg-card p-5">
+    <p className="text-sm text-muted-foreground">Tồn hiện tại chỉ tham khảo. Khi xác nhận, hệ thống sẽ đọc lại tồn. Đọc lúc {options.readAt || "đang tải"}.</p>
     {entries.map((row, index) => {
       const batch = options.batches.find((item) => item.id === row.batchId);
       const balance = batch?.balances.find((item) => item.warehouseId === row.warehouseId)?.indicativeBalance ?? "0.000";
-      return <fieldset key={index} className="space-y-2 rounded border p-3">
-        <legend>Dòng {index + 1}</legend>
-        <label className="block">Kho<select className="block w-full border p-2" required value={row.warehouseId}
+      return <fieldset key={index} className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+        <legend className="px-1 text-sm font-semibold">Dòng {index + 1}</legend>
+        <label className="block space-y-1.5 text-sm font-medium">Kho<NativeSelect required value={row.warehouseId}
           onChange={(event) => update(index, { warehouseId: event.target.value })}>
           <option value="">Chọn kho</option>{options.warehouses.map((item) =>
             <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <label className="block">Batch<select className="block w-full border p-2" required value={row.batchId}
+        </NativeSelect></label>
+        <label className="block space-y-1.5 text-sm font-medium">Lô hàng<NativeSelect required value={row.batchId}
           onChange={(event) => { const next = options.batches.find((item) => item.id === event.target.value);
             update(index, { batchId: event.target.value, productVariantId: next?.productVariantId ?? "",
               uomId: next?.uoms.find((item) => item.isStockKeeping)?.id ?? "" }); }}>
-          <option value="">Chọn batch (kể cả batch chưa có tồn)</option>{options.batches.map((item) =>
+          <option value="">Chọn lô (kể cả lô chưa có tồn)</option>{options.batches.map((item) =>
             <option key={item.id} value={item.id}>{item.localCode} · {item.id}</option>)}
-        </select></label>
-        <p>Tồn hiện tại chỉ tham khảo: {balance} · đọc lúc {options.readAt || "đang tải"}</p>
-        <label className="block">Đã đếm<input className="block w-full border p-2" required type="text" inputMode="decimal"
+        </NativeSelect></label>
+        <p className="text-sm text-muted-foreground">Tồn tham khảo: {balance}</p>
+        <label className="block space-y-1.5 text-sm font-medium">Đã đếm<Input required type="text" inputMode="decimal"
           value={row.countedQuantity} onChange={(event) => update(index, { countedQuantity: event.target.value })} /></label>
-        <label className="block">Đơn vị<select className="block w-full border p-2" required value={row.uomId}
+        <label className="block space-y-1.5 text-sm font-medium">Đơn vị<NativeSelect required value={row.uomId}
           onChange={(event) => update(index, { uomId: event.target.value })}>
           <option value="">Chọn đơn vị</option>{batch?.uoms.map((item) =>
             <option key={item.id} value={item.id}>{item.name} {item.isStockKeeping ? "· đơn vị tồn" : "· đóng gói"}</option>)}
-        </select></label>
-        {entries.length > 1 && <button type="button" className="underline" onClick={() =>
-          setEntries((rows) => rows.filter((_, i) => i !== index))}>Xoá dòng</button>}
+        </NativeSelect></label>
+        {entries.length > 1 && <Button type="button" variant="outline" onClick={() =>
+          setEntries((rows) => rows.filter((_, i) => i !== index))}>Xoá dòng</Button>}
       </fieldset>;
     })}
-    <button type="button" className="underline" onClick={() => setEntries((rows) => [...rows, empty()])}>Thêm dòng</button>
-    <label className="block font-medium">Lý do chênh lệch (bắt buộc khi confirm có variance)
-      <textarea className="block w-full border p-2 font-normal" maxLength={2000} value={note}
+    <Button type="button" variant="outline" onClick={() => setEntries((rows) => [...rows, empty()])}>Thêm dòng</Button>
+    <label className="block space-y-1.5 text-sm font-medium">Lý do chênh lệch (bắt buộc khi xác nhận có chênh lệch)
+      <textarea className="min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={2000} value={note}
         onChange={(event) => setNote(event.target.value)} /></label>
-    {varianceLikely && !note.trim() && <p role="status">Có chênh lệch ước tính. Nhập lý do trước khi confirm.</p>}
-    <button type="submit" disabled={busy} className="rounded border p-2">{id ? "Lưu bản nháp" : "Tạo bản nháp"}</button>
+    {varianceLikely && !note.trim() && <p role="status" className="text-sm text-amber-700 dark:text-amber-400">Có chênh lệch ước tính. Nhập lý do trước khi xác nhận.</p>}
+    <div><Button type="submit" disabled={busy}>{id ? "Lưu bản nháp" : "Tạo bản nháp"}</Button></div>
   </form>;
-  return <main className="mx-auto max-w-5xl space-y-6">
-    <h1 className="text-2xl font-semibold">Kiểm kê theo lô</h1>
-    <nav className="flex gap-4"><Link href="/trading/stocktakes">Kiểm kê</Link>
-      <Link href="/trading/stocktakes/create">Tạo phiếu</Link><Link href="/orders">Đơn hàng</Link></nav>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
+  return <section className="w-full space-y-6">
+    <PageHeader title={selected?.documentNumber ?? (creating ? "Tạo phiếu kiểm kê" : "Kiểm kê theo lô")}
+      description="Đếm thực tế theo lô và ghi nhận chênh lệch tồn kho."
+      actions={creating || id
+        ? <Button type="button" variant="outline" asChild><Link href="/trading/stocktakes">Danh sách kiểm kê</Link></Button>
+        : <Button type="button" asChild><Link href="/trading/stocktakes/create">Tạo phiếu kiểm kê</Link></Button>}
+    />
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {creating && editor}
-    {!id && !creating && <ul className="space-y-2">{items.map((doc) => <li key={doc.id}>
-      <Link className="underline" href={`/trading/stocktakes/${doc.id}`}>{doc.documentNumber}</Link>
-      {" · "}{doc.status} · Tổng chênh tuyệt đối {doc.totalVariance ?? "chưa confirm"}
-    </li>)}</ul>}
-    {selected && <section className="space-y-3">
-      <h2 className="text-xl font-medium">{selected.documentNumber} · {selected.status}</h2>
+    {!id && !creating && (items.length ? <div className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full min-w-[32rem] text-left text-sm">
+      <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2.5 font-semibold">Số phiếu</th><th className="px-3 py-2.5 font-semibold">Trạng thái</th><th className="px-3 py-2.5 font-semibold">Tổng chênh tuyệt đối</th></tr></thead>
+      <tbody>{items.map((doc) => <tr key={doc.id} className="border-b border-border/70 hover:bg-muted/20"><td className="px-3 py-2.5"><Link className="font-medium text-orange-700 hover:underline dark:text-orange-400" href={`/trading/stocktakes/${doc.id}`}>{doc.documentNumber}</Link></td><td className="px-3 py-2.5">{doc.status}</td><td className="px-3 py-2.5">{doc.totalVariance ?? "Chưa xác nhận"}</td></tr>)}</tbody>
+    </table></div> : <p className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">Chưa có phiếu kiểm kê.</p>)}
+    {selected && <section className="space-y-4">
+      <div className="rounded-lg border border-border bg-card p-5 text-sm"><span className="text-muted-foreground">Trạng thái: </span><strong>{selected.status}</strong></div>
       {selected.status === "draft" ? editor : <>
-        <p>Lý do: {selected.note || "Không chênh lệch"}</p>
-        <table className="w-full text-left"><thead><tr><th>Batch / kho</th><th>Hệ thống</th><th>Đã đếm</th><th>Delta</th><th>Movement ID</th></tr></thead>
-          <tbody>{selected.lines.map((line) => <tr key={line.id}>
-            <td>{line.batchId} / {line.warehouseId}</td><td>{line.systemQuantity ?? "—"}</td>
-            <td>{line.countedQuantity} {line.unit}</td><td>{line.delta ?? "—"}</td><td>{line.movementId ?? "Không điều chỉnh"}</td>
-          </tr>)}</tbody></table>
+        <p className="text-sm"><span className="text-muted-foreground">Lý do: </span>{selected.note || "Không chênh lệch"}</p>
+        <div className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full min-w-[48rem] text-left text-sm"><thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2.5 font-semibold">Lô / kho</th><th className="px-3 py-2.5 font-semibold">Hệ thống</th><th className="px-3 py-2.5 font-semibold">Đã đếm</th><th className="px-3 py-2.5 font-semibold">Chênh lệch</th><th className="px-3 py-2.5 font-semibold">Mã điều chỉnh</th></tr></thead>
+          <tbody>{selected.lines.map((line) => <tr key={line.id} className="border-b border-border/70">
+            <td className="break-all px-3 py-2.5">{line.batchId} / {line.warehouseId}</td><td className="px-3 py-2.5">{line.systemQuantity ?? "—"}</td>
+            <td className="px-3 py-2.5">{line.countedQuantity} {line.unit}</td><td className="px-3 py-2.5">{line.delta ?? "—"}</td><td className="break-all px-3 py-2.5">{line.movementId ?? "Không điều chỉnh"}</td>
+          </tr>)}</tbody></table></div>
       </>}
-      {selected.status === "draft" && <div className="flex gap-4">
-        <button disabled={busy || note !== (selected.note ?? "") || (varianceLikely && !selected.note?.trim())}
-          onClick={() => void act("confirm")}>Xác nhận kiểm kê</button>
-        <button disabled={busy} onClick={() => void act("cancel")}>Huỷ bản nháp</button>
+      {selected.status === "draft" && <div className="flex flex-wrap gap-2">
+        <Button disabled={busy || note !== (selected.note ?? "") || (varianceLikely && !selected.note?.trim())}
+          onClick={() => void act("confirm")}>Xác nhận kiểm kê</Button>
+        <Button variant="outline" disabled={busy} onClick={() => void act("cancel")}>Huỷ bản nháp</Button>
       </div>}
     </section>}
-  </main>;
+  </section>;
 }
