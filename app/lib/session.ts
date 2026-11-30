@@ -82,9 +82,9 @@ export async function fetchMe(options?: { force?: boolean }): Promise<MeResponse
       const res = await adminApi("/api/v1/me");
       if (!res.ok) {
         clearMeCache();
-        // 401 after adminApi refresh = auth dead. Other statuses (5xx / HMR
-        // blips) must not wipe tokens — callers should keep the session.
-        if (res.status === 401) return null;
+        // 401 after refresh, or membership/auth reject (403): treat as dead session.
+        // 5xx / transient blips must not wipe tokens — callers keep retrying.
+        if (res.status === 401 || res.status === 403) return null;
         throw new Error(`ME_UNAVAILABLE_${res.status}`);
       }
       const me = (await res.json()) as MeResponse;

@@ -32,6 +32,8 @@ export type ProductListItem = ProductRecord & {
   priceWholesale: string | null;
   /** Primary (or first) product image attachment for list thumbnails. */
   primaryImageAttachmentId: string | null;
+  /** Sum of on-hand stock across warehouses/batches (stock UOM). */
+  stockOnHand?: string | null;
 };
 
 export type ProductVariantRecord = {

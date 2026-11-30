@@ -25,6 +25,8 @@ type ProductRow = {
   priceRetail?: string | null;
   priceWholesale?: string | null;
   primaryImageAttachmentId?: string | null;
+  /** On-hand quantity in stock UOM (all warehouses in scope). */
+  stockOnHand?: string | null;
 };
 
 type Category = { id: string; name: string; code: string };
@@ -33,6 +35,20 @@ const EMPTY_FILTERS: Record<string, string> = { q: "", categoryId: "" };
 
 function formatMoney(value: string | null | undefined): string {
   if (value == null || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value;
+  try {
+    return new Intl.NumberFormat(undefined, {
+      maximumFractionDigits: 3,
+      minimumFractionDigits: 0,
+    }).format(n);
+  } catch {
+    return value;
+  }
+}
+
+function formatQty(value: string | null | undefined): string {
+  if (value == null || value === "") return "0";
   const n = Number(value);
   if (!Number.isFinite(n)) return value;
   try {
@@ -191,6 +207,7 @@ export function ProductsIndexClient() {
                     <th className="px-3 py-2.5 font-medium">{t("catalog.colCategory")}</th>
                     <th className="px-3 py-2.5 font-medium">{t("catalog.colPrimarySku")}</th>
                     <th className="px-3 py-2.5 font-medium">{t("catalog.colUom")}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{t("catalog.colStock")}</th>
                     <th className="px-3 py-2.5 text-right font-medium">{t("catalog.pricePurchase")}</th>
                     <th className="px-3 py-2.5 text-right font-medium">{t("catalog.priceRetail")}</th>
                     <th className="px-3 py-2.5 text-right font-medium">{t("catalog.priceWholesale")}</th>
@@ -224,6 +241,12 @@ export function ProductsIndexClient() {
                         {row.primarySku || row.primaryBarcode || "—"}
                       </td>
                       <td className="px-3 py-2.5 align-middle">{row.baseUomName || "—"}</td>
+                      <td className="px-3 py-2.5 align-middle text-right tabular-nums">
+                        {formatQty(row.stockOnHand)}
+                        {row.baseUomName ? (
+                          <span className="ml-1 text-xs text-muted-foreground">{row.baseUomName}</span>
+                        ) : null}
+                      </td>
                       <td className="px-3 py-2.5 align-middle text-right tabular-nums">
                         {formatMoney(row.pricePurchase)}
                       </td>

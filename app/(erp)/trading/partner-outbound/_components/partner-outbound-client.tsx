@@ -3,15 +3,22 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
+import {
+  displayNote,
+  embedDestinationPartner,
+  parseDestinationPartner,
+} from "../_lib/destination-partner-note";
 
 type Document = {
   id: string;
   documentNumber: string;
   status: string;
   version: number;
+  note?: string | null;
   purpose?: "other" | "sale" | "partner_transfer" | null;
   createdAt: string;
   approval?: { state: string } | null;
@@ -41,16 +48,47 @@ type TransferOptions = {
   partners: { id: string; displayName: string; issuerInstanceId: string }[];
 };
 
-async function responseError(response: Response) {
+function mapDomainError(
+  t: (key: string) => string,
+  body: { error?: string; details?: { requested: string; available: string } },
+  status: number,
+): Error {
+  const code = body.error ?? "";
+  if (code === "APPROVAL_NOT_CONFIRMED" || code === "APPROVAL_NOT_YET_APPROVED") {
+    return new Error(t("trading.errApprovalNotReady"));
+  }
+  if (code === "APPROVAL_LINE_MISMATCH" || code === "APPROVAL_LINES_CHANGED") {
+    return new Error(t("trading.errApprovalLinesChanged"));
+  }
+  if (status === 409 || code === "VERSION_CONFLICT") {
+    return new Error(t("trading.errDocumentChanged"));
+  }
+  if (code === "INSUFFICIENT_STOCK" && body.details) {
+    return new Error(
+      `${t("trading.lotAutoInsufficient")} (${body.details.requested}/${body.details.available})`,
+    );
+  }
+  if (code === "ISSUE_SOURCE_INCOMPLETE") {
+    return new Error(t("trading.partnerOutboundMissingSources"));
+  }
+  return new Error(code || `HTTP ${status}`);
+}
+
+async function responseError(response: Response, t: (key: string) => string) {
   const body = (await response.json()) as {
     error?: string;
     details?: { requested: string; available: string };
   };
-  if (response.status === 409) return new Error("Document changed — reload. " + (body.error ?? ""));
-  if (body.error === "INSUFFICIENT_STOCK" && body.details) {
-    return new Error(`Insufficient stock: need ${body.details.requested}, have ${body.details.available}`);
-  }
-  return new Error(`${body.error ?? "Request failed"} (${response.status})`);
+  return mapDomainError(t, body, response.status);
+}
+
+function statusLabel(t: (key: string) => string, status: string): string {
+  if (status === "draft") return t("trading.statusDraft");
+  if (status === "pending_approval") return t("trading.statusPendingApproval");
+  if (status === "approved") return t("trading.statusApproved");
+  if (status === "confirmed") return t("trading.statusConfirmed");
+  if (status === "cancelled") return t("trading.statusCancelled");
+  return status;
 }
 
 function parseQty(value: string): number {
@@ -59,8 +97,53 @@ function parseQty(value: string): number {
   return Math.round(n * 1000) / 1000;
 }
 
+/** Greedy FEFO-friendly source lines for one issue line (stock UoM). */
+async function allocateIssueSources(
+  input: {
+    batchId: string;
+    warehouseId: string;
+    quantity: string;
+    stockUomId: string;
+  },
+  t: (key: string) => string,
+): Promise<{ sourceLineId: string; quantity: string }[]> {
+  const need = parseQty(input.quantity);
+  if (!Number.isFinite(need)) throw new Error(t("trading.lotAutoInsufficient"));
+  const sources: { sourceLineId: string; quantity: string }[] = [];
+  let remaining = need;
+  let cursor: string | null = null;
+  for (let page = 0; page < 20 && remaining > 0; page += 1) {
+    const url =
+      `/api/v1/lots/${input.batchId}/issue-sources?warehouseId=${input.warehouseId}&limit=100` +
+      (cursor ? `&cursor=${cursor}` : "");
+    const response = await adminApi(url);
+    if (!response.ok) throw await responseError(response, t);
+    const body = (await response.json()) as {
+      data: IssueSourceOption[];
+      page: { nextCursor: string | null };
+    };
+    for (const row of body.data) {
+      if (remaining <= 0) break;
+      if (row.uomId !== input.stockUomId) continue;
+      const available = parseQty(row.availableQuantity);
+      if (!Number.isFinite(available) || available <= 0) continue;
+      const take = Math.min(remaining, available);
+      sources.push({ sourceLineId: row.sourceLineId, quantity: take.toFixed(3) });
+      remaining = Math.round((remaining - take) * 1000) / 1000;
+    }
+    cursor = body.page.nextCursor;
+    if (!cursor) break;
+  }
+  if (remaining > 0 || !sources.length) {
+    throw new Error(t("trading.partnerOutboundMissingSources"));
+  }
+  return sources;
+}
+
 export function PartnerOutboundClient() {
   const t = useT();
+  const searchParams = useSearchParams();
+  const presetIssueId = searchParams.get("issueId")?.trim() || "";
   const [docs, setDocs] = useState<Document[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -79,6 +162,7 @@ export function PartnerOutboundClient() {
   const [selected, setSelected] = useState<Document | null>(null);
   const [transferEligible, setTransferEligible] = useState(false);
   const [transferPartners, setTransferPartners] = useState<TransferOptions["partners"]>([]);
+  const [createPartnerId, setCreatePartnerId] = useState("");
   const [destinationPartnerId, setDestinationPartnerId] = useState("");
   const [transferNote, setTransferNote] = useState("");
   const [error, setError] = useState("");
@@ -132,6 +216,24 @@ export function PartnerOutboundClient() {
   }, [load]);
 
   useEffect(() => {
+    let cancelled = false;
+    void adminApi("/api/v1/transfers?options=1")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json()) as { data: TransferOptions };
+        if (cancelled) return;
+        setTransferPartners(body.data.partners ?? []);
+        setCreatePartnerId((current) => current || body.data.partners?.[0]?.id || "");
+      })
+      .catch(() => {
+        /* partners stay empty — form shows guidance */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!variantId) return;
     void adminApi(`/api/v1/variants/${variantId}/uoms`)
       .then(async (response) => {
@@ -148,7 +250,7 @@ export function PartnerOutboundClient() {
     let cancelled = false;
     void adminApi(`/api/v1/lots/${batchId}/issue-sources?warehouseId=${warehouseId}`)
       .then(async (response) => {
-        if (!response.ok) throw await responseError(response);
+        if (!response.ok) throw await responseError(response, t);
         const body = (await response.json()) as {
           data: IssueSourceOption[];
           page: { nextCursor: string | null };
@@ -170,8 +272,6 @@ export function PartnerOutboundClient() {
     const ready = selected?.status === "confirmed" && selected.purpose === "partner_transfer";
     if (!ready || !selected) {
       setTransferEligible(false);
-      setTransferPartners([]);
-      setDestinationPartnerId("");
       return;
     }
     let cancelled = false;
@@ -182,7 +282,15 @@ export function PartnerOutboundClient() {
         if (!cancelled) {
           setTransferEligible(body.data.issues.some((row) => row.id === selected.id));
           setTransferPartners(body.data.partners ?? []);
-          setDestinationPartnerId((current) => current || body.data.partners?.[0]?.id || "");
+          const fromNote = parseDestinationPartner(selected.note);
+          setDestinationPartnerId(
+            (current) =>
+              current ||
+              (fromNote && body.data.partners.some((p) => p.id === fromNote) ? fromNote : "") ||
+              body.data.partners?.[0]?.id ||
+              "",
+          );
+          setTransferNote(displayNote(selected.note));
         }
       })
       .catch(() => {
@@ -199,7 +307,7 @@ export function PartnerOutboundClient() {
       const response = await adminApi(
         `/api/v1/lots/${batchId}/issue-sources?warehouseId=${warehouseId}&cursor=${nextSourceCursor}`,
       );
-      if (!response.ok) throw await responseError(response);
+      if (!response.ok) throw await responseError(response, t);
       const body = (await response.json()) as {
         data: IssueSourceOption[];
         page: { nextCursor: string | null };
@@ -216,8 +324,12 @@ export function PartnerOutboundClient() {
     setBusy(true);
     setError("");
     try {
+      if (!createPartnerId) throw new Error(t("trading.partnerOutboundRecipientRequired"));
+      if (!transferPartners.some((partner) => partner.id === createPartnerId)) {
+        throw new Error(t("trading.partnerOutboundNoPartners"));
+      }
       const qty = parseQty(quantity);
-      if (!Number.isFinite(qty)) throw new Error("Invalid quantity");
+      if (!Number.isFinite(qty)) throw new Error(t("trading.lotAutoInsufficient"));
       const variantBatches = batches
         .filter((row) => row.productVariantId === variantId)
         .map((row) => ({
@@ -228,54 +340,85 @@ export function PartnerOutboundClient() {
         }))
         .filter((row) => Number.isFinite(row.balance) && row.balance > 0)
         .sort((a, b) => (a.expiresOn ?? "9999-12-31").localeCompare(b.expiresOn ?? "9999-12-31"));
-      const lines = (() => {
-        if (batchId) {
-          return [
-            {
-              warehouseId,
-              productVariantId: variantId,
-              batchId,
-              quantity,
-              uomId,
-              ...(sourceRows.length ? { sources: sourceRows } : {}),
-            },
-          ];
-        }
-        // No manual lot selected: auto-split quantity by available lots (FEFO style).
-        const out: {
-          warehouseId: string;
-          productVariantId: string;
-          batchId: string;
-          quantity: string;
-          uomId: string;
-        }[] = [];
+      const stockUomId = uoms.find((unit) => unit.isStockKeeping)?.uomId ?? uomId;
+      type IssueLine = {
+        warehouseId: string;
+        productVariantId: string;
+        batchId: string;
+        quantity: string;
+        uomId: string;
+        sources: { sourceLineId: string; quantity: string }[];
+      };
+      let lines: IssueLine[];
+      if (batchId) {
+        const sources =
+          sourceRows.length > 0
+            ? sourceRows
+            : await allocateIssueSources(
+                {
+                  batchId,
+                  warehouseId,
+                  quantity,
+                  stockUomId,
+                },
+                t,
+              );
+        lines = [
+          {
+            warehouseId,
+            productVariantId: variantId,
+            batchId,
+            quantity,
+            uomId,
+            sources,
+          },
+        ];
+      } else {
+        // No manual lot: auto-split by available lots (FEFO) and declare receipt sources.
+        const out: IssueLine[] = [];
         let remaining = qty;
         for (const row of variantBatches) {
           if (remaining <= 0) break;
           const take = Math.min(remaining, row.balance);
           if (take <= 0) continue;
+          const quantityStr = take.toFixed(3);
+          const sources = await allocateIssueSources(
+            {
+              batchId: row.id,
+              warehouseId,
+              quantity: quantityStr,
+              stockUomId,
+            },
+            t,
+          );
           out.push({
             warehouseId,
             productVariantId: variantId,
             batchId: row.id,
-            quantity: take.toFixed(3),
+            quantity: quantityStr,
             uomId,
+            sources,
           });
           remaining = Math.round((remaining - take) * 1000) / 1000;
         }
         if (remaining > 0 || !out.length) {
           throw new Error(t("trading.lotAutoInsufficient"));
         }
-        return out;
-      })();
-      const input = { purpose: "partner_transfer" as const, lines };
+        lines = out;
+      }
+      const input = {
+        purpose: "partner_transfer" as const,
+        note: embedDestinationPartner(undefined, createPartnerId),
+        lines,
+      };
       const response = await adminApi("/api/v1/issues", {
         method: "POST",
         body: JSON.stringify(input),
       });
-      if (!response.ok) throw await responseError(response);
+      if (!response.ok) throw await responseError(response, t);
       const doc = (await response.json()).data as Document;
       setSelected(doc);
+      setDestinationPartnerId(createPartnerId);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.loadFailed"));
@@ -297,9 +440,9 @@ export function PartnerOutboundClient() {
         },
         body: "{}",
       });
-      if (!response.ok) throw await responseError(response);
+      if (!response.ok) throw await responseError(response, t);
       const detail = await adminApi(`/api/v1/issues/${selected.id}`);
-      if (!detail.ok) throw await responseError(detail);
+      if (!detail.ok) throw await responseError(detail, t);
       setSelected((await detail.json()).data as Document);
       await load();
     } catch (err) {
@@ -324,7 +467,7 @@ export function PartnerOutboundClient() {
           note: transferNote.trim() || undefined,
         }),
       });
-      if (!create.ok) throw await responseError(create);
+      if (!create.ok) throw await responseError(create, t);
       const transfer = (await create.json()).data as { id: string; version: number; status: string };
       if (transfer.status === "draft") {
         const confirm = await adminApi(`/api/v1/transfers/${transfer.id}/confirm`, {
@@ -335,9 +478,9 @@ export function PartnerOutboundClient() {
           },
           body: "{}",
         });
-        if (!confirm.ok) throw await responseError(confirm);
+        if (!confirm.ok) throw await responseError(confirm, t);
       }
-      setNoticeMessage(`Notice sent (${transfer.id.slice(0, 8)})`);
+      setNoticeMessage(t("trading.partnerOutboundNoticeSent"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.loadFailed"));
     } finally {
@@ -348,12 +491,28 @@ export function PartnerOutboundClient() {
   async function select(id: string) {
     try {
       const response = await adminApi(`/api/v1/issues/${id}`);
-      if (!response.ok) throw await responseError(response);
+      if (!response.ok) throw await responseError(response, t);
       setSelected((await response.json()).data as Document);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.loadFailed"));
     }
   }
+
+  useEffect(() => {
+    if (!presetIssueId) return;
+    let cancelled = false;
+    void adminApi(`/api/v1/issues/${presetIssueId}`)
+      .then(async (response) => {
+        if (!response.ok) throw await responseError(response, t);
+        if (!cancelled) setSelected((await response.json()).data as Document);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [presetIssueId, t]);
 
   const stockKeepingUom = uoms.find((unit) => unit.isStockKeeping)?.uomId ?? uomId;
 
@@ -380,6 +539,27 @@ export function PartnerOutboundClient() {
 
       <form onSubmit={createDraft} className="grid gap-3 rounded border p-4 sm:grid-cols-2">
         <h2 className="sm:col-span-2 font-semibold">{t("trading.partnerOutboundCreateIssue")}</h2>
+        <label className="text-sm sm:col-span-2">
+          {t("trading.partnerOutboundRecipient")}
+          <select
+            className="mt-1 w-full border p-2"
+            required
+            value={createPartnerId}
+            onChange={(event) => setCreatePartnerId(event.target.value)}
+          >
+            <option value="">—</option>
+            {transferPartners.map((partner) => (
+              <option key={partner.id} value={partner.id}>
+                {partner.displayName}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {transferPartners.length
+              ? t("trading.partnerOutboundRecipientHint")
+              : t("trading.partnerOutboundNoPartners")}
+          </span>
+        </label>
         <label className="text-sm">
           Product / variant
           <select
@@ -583,13 +763,53 @@ export function PartnerOutboundClient() {
       {selected && (
         <section className="space-y-3 rounded border p-4">
           <p>
-            <strong>{selected.documentNumber}</strong> · {selected.status} · approval:{" "}
-            {selected.approval?.state ?? "n/a"}
+            <strong>{selected.documentNumber}</strong> · {statusLabel(t, selected.status)}
           </p>
+          {(() => {
+            const partnerId =
+              parseDestinationPartner(selected.note) || destinationPartnerId || createPartnerId;
+            const partner = transferPartners.find((row) => row.id === partnerId);
+            return partner ? (
+              <p className="text-sm text-muted-foreground">
+                {t("trading.partnerOutboundRecipient")}: <strong>{partner.displayName}</strong>
+              </p>
+            ) : null;
+          })()}
+          {selected.status === "draft" ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("trading.partnerOutboundNextDraft")}
+            </p>
+          ) : null}
+          {selected.status === "pending_approval" ? (
+            <div className="space-y-1 text-sm text-muted-foreground" role="status">
+              <p>{t("trading.partnerOutboundNextPending")}</p>
+              <p>{t("trading.partnerOutboundApproveElsewhere")}</p>
+              {selected.lines.some((line) => !line.sources?.length) ? (
+                <p className="text-amber-700 dark:text-amber-400">
+                  {t("trading.partnerOutboundMissingSources")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {selected.status === "approved" ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("trading.partnerOutboundNextApproved")}
+            </p>
+          ) : null}
+          {selected.status === "confirmed" && !transferEligible ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("trading.partnerOutboundNextNotifyGate")}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {selected.status === "draft" && (
               <Button disabled={busy} onClick={() => void act("submit")}>
-                Submit for approval
+                {t("trading.partnerOutboundSubmit")}
+              </Button>
+            )}
+            {selected.status === "pending_approval" && (
+              <Button variant="outline" asChild>
+                <Link href="/trading/approvals">{t("trading.partnerOutboundApprovals")}</Link>
               </Button>
             )}
             {selected.status === "approved" && (
@@ -597,12 +817,12 @@ export function PartnerOutboundClient() {
                 disabled={busy || selected.approval?.state !== "approved"}
                 onClick={() => void act("confirm")}
               >
-                Confirm stock out
+                {t("trading.partnerOutboundConfirmIssue")}
               </Button>
             )}
             {["draft", "pending_approval", "approved"].includes(selected.status) && (
               <Button variant="outline" disabled={busy} onClick={() => void act("cancel")}>
-                Cancel
+                {t("trading.partnerOutboundCancel")}
               </Button>
             )}
             <Button variant="outline" asChild>
@@ -611,9 +831,9 @@ export function PartnerOutboundClient() {
           </div>
           {selected.status === "confirmed" && transferEligible && (
             <div className="rounded border border-primary/40 bg-muted/30 p-3 space-y-2">
-              <p className="text-sm">{t("trading.partnerOutboundStepNotify")}</p>
+              <p className="text-sm font-medium">{t("trading.partnerOutboundStepNotify")}</p>
               <label className="block text-sm">
-                Partner
+                {t("trading.partnerOutboundRecipient")}
                 <select
                   className="mt-1 w-full border p-2"
                   value={destinationPartnerId}
@@ -622,13 +842,16 @@ export function PartnerOutboundClient() {
                   <option value="">—</option>
                   {transferPartners.map((partner) => (
                     <option key={partner.id} value={partner.id}>
-                      {partner.displayName} ({partner.issuerInstanceId})
+                      {partner.displayName}
                     </option>
                   ))}
                 </select>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {t("trading.partnerOutboundRecipientHint")}
+                </span>
               </label>
               <label className="block text-sm">
-                Note
+                {t("inbound.note")}
                 <input
                   className="mt-1 w-full border p-2"
                   value={transferNote}
@@ -638,11 +861,6 @@ export function PartnerOutboundClient() {
               <div className="flex flex-wrap gap-2">
                 <Button disabled={busy || !destinationPartnerId} onClick={() => void createAndConfirmNotice()}>
                   {t("trading.partnerOutboundNotify")}
-                </Button>
-                <Button variant="outline" asChild>
-                  <Link href={`/trading/transfers/create?issueId=${encodeURIComponent(selected.id)}`}>
-                    Legacy transfer screen
-                  </Link>
                 </Button>
               </div>
             </div>
@@ -656,7 +874,7 @@ export function PartnerOutboundClient() {
           {partnerDocs.map((doc) => (
             <li key={doc.id} className="flex flex-wrap items-center gap-3">
               <button type="button" className="underline" onClick={() => void select(doc.id)}>
-                {doc.documentNumber} · {doc.status} ·{" "}
+                {doc.documentNumber} · {statusLabel(t, doc.status)} ·{" "}
                 {new Date(doc.createdAt).toLocaleDateString()}
               </button>
               <Link className="text-sm underline" href={`/trading/issues/${doc.id}`}>

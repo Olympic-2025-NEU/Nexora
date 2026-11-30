@@ -10,13 +10,14 @@ import { createSystemRepos } from "@/contexts/system/infrastructure/prisma-repos
 import { fail, mapRouteError, ok, projectConnectionView } from "@/contexts/system/application/http";
 import { resolveUserActor } from "@/composition/system";
 import { DomainError } from "@/platform/kernel/errors";
+import { processReachableUrl } from "@/platform/federation/partner-url-reachability";
 import { validatePartnerUrl } from "@/platform/security/ssrf";
 import { resolveFederationSecret } from "@/workers/federation-outbound";
 
 type Params = { params: Promise<{ id: string }> };
 
 function acceptCallbackUrl(endpointUrl: string): string {
-  return `${new URL(endpointUrl).origin}/api/v1/federation/link-requests/accept`;
+  return `${new URL(processReachableUrl(endpointUrl)).origin}/api/v1/federation/link-requests/accept`;
 }
 
 export async function POST(request: NextRequest, context: Params): Promise<Response> {
@@ -51,18 +52,13 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
       validatePartnerUrl(conn.endpointUrl);
       validatePartnerUrl(conn.outboundTokenUrl);
 
-      const now = new Date();
-      const activated = await repos.upsertConnection({
-        ...conn,
-        outboundSecretRef: secretRef,
-        status: "active",
-        pendingRole: null,
-        respondedAt: now,
-        rotatedAt: now,
-      });
-
-      // Notify initiator (their connection is pending; accept allows pending M2M).
-      const secret = await resolveFederationSecret(secretRef);
+      // Resolve secret + notify initiator *before* local active (avoid A pending / B active).
+      let secret: string;
+      try {
+        secret = await resolveFederationSecret(secretRef);
+      } catch {
+        throw new DomainError("OUTBOUND_SECRET_UNAVAILABLE", 422);
+      }
       const form = new URLSearchParams({
         grant_type: "client_credentials",
         client_id: conn.outboundClientId,
@@ -70,7 +66,7 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
         scope: "federation:write",
         audience: conn.outboundAudience,
       });
-      const tokenRes = await fetch(conn.outboundTokenUrl, {
+      const tokenRes = await fetch(processReachableUrl(conn.outboundTokenUrl), {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: form,
@@ -103,6 +99,16 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
         throw new DomainError(errBody?.error ?? "LINK_ACCEPT_CALLBACK_FAILED", 502);
       }
 
+      const now = new Date();
+      const activated = await repos.upsertConnection({
+        ...conn,
+        outboundSecretRef: secretRef,
+        status: "active",
+        pendingRole: null,
+        respondedAt: now,
+        rotatedAt: now,
+      });
+
       return ok(
         { status: "active", connection: projectConnectionView(activated) },
         requestId,
@@ -129,7 +135,7 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
           scope: "federation:write",
           audience: conn.outboundAudience,
         });
-        const tokenRes = await fetch(conn.outboundTokenUrl, {
+        const tokenRes = await fetch(processReachableUrl(conn.outboundTokenUrl), {
           method: "POST",
           headers: { "content-type": "application/x-www-form-urlencoded" },
           body: form,

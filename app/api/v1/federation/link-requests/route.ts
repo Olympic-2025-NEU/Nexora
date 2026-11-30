@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { getPrismaClient } from "@/platform/persistence/prisma";
 import { createSystemRepos } from "@/contexts/system/infrastructure/prisma-repos";
 import { clientIp, rateLimit } from "@/platform/security/rate-limit";
+import { storePartnerReachableUrl } from "@/platform/federation/partner-url-reachability";
 import { validatePartnerUrl } from "@/platform/security/ssrf";
 
 const UUID_RE =
@@ -83,7 +84,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const repos = createSystemRepos(db);
-  const endpointUrl = `${requesterPublicBaseUrl.replace(/\/$/, "")}/api/v1/federation/events`;
+  const endpointUrl = storePartnerReachableUrl(
+    `${requesterPublicBaseUrl.replace(/\/$/, "")}/api/v1/federation/events`,
+  );
+  const requesterTokenStored = storePartnerReachableUrl(requesterTokenUrl);
   const now = new Date();
 
   let partner = await repos.findPartnerByIssuer(requesterInstanceId);
@@ -127,7 +131,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     id: existing?.id ?? randomUUID(),
     partnerId: partner.id,
     endpointUrl,
-    outboundTokenUrl: requesterTokenUrl,
+    outboundTokenUrl: requesterTokenStored,
     outboundClientId: requesterInboundClientId,
     outboundSecretRef: existing?.outboundSecretRef?.startsWith("pending:")
       ? existing.outboundSecretRef

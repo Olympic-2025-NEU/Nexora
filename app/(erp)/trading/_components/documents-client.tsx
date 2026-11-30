@@ -265,8 +265,12 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
 
   return <main className="mx-auto max-w-5xl space-y-6">
     <h1 className="text-2xl font-semibold">{kind === "receipts" ? "Nhập kho" : "Xuất kho"}</h1>
-    <nav className="flex gap-4"><Link href="/trading/inbound">Nhập hàng</Link><Link href="/trading/issues">Xuất kho</Link>
-      {kind === "issues" && <Link href="/trading/approvals">Hộp duyệt</Link>}</nav>
+    <nav className="flex flex-wrap gap-4">
+      <Link href="/trading/inbound">Nhập hàng</Link>
+      <Link href="/trading/partner-outbound">Bán hàng xuất kho</Link>
+      <Link href="/trading/issues">Xuất kho</Link>
+      {kind === "issues" && <Link href="/trading/approvals">Việc chờ duyệt</Link>}
+    </nav>
     <form onSubmit={submit} className="grid gap-3 rounded border p-4 sm:grid-cols-2">
       <label>Sản phẩm / biến thể<select className="w-full border p-2" value={variantId} required
         onChange={(event) => { setVariantId(event.target.value); setBatchId("");
@@ -355,39 +359,61 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
       <button className="rounded bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={busy} type="submit">Tạo bản nháp</button>
     </form>
     {error && <p role="alert" className="text-red-600">{error}</p>}
-    {selected && <section className="space-x-3 rounded border p-4">
-      <strong>{selected.documentNumber}</strong> · {selected.status} · duyệt: {selected.approval?.state ?? "không yêu cầu"}
-      {kind === "issues" && <div className="mt-2 text-sm">{selected.lines.map((line, index) =>
-        <p key={index}>Dòng {index + 1}: {line.sources?.length
-          ? line.sources.map((source) => `${source.sourceLineId} (${source.quantity})`).join("; ")
-          : "chưa khai báo nguồn"}</p>)}</div>}
-      {selected.status === "draft" && kind === "receipts" && <button disabled={busy} onClick={() => void act("confirm")}>Xác nhận</button>}
-      {selected.status === "draft" && kind === "issues" && <button disabled={busy} onClick={() => void act("submit")}>Gửi duyệt</button>}
-      {selected.status === "approved" && kind === "issues" && <button disabled={busy || selected.approval?.state !== "approved"}
-        onClick={() => void act("confirm")}>Xác nhận xuất kho</button>}
-      {["draft", "pending_approval", "approved"].includes(selected.status) && <button disabled={busy} onClick={() => void act("cancel")}>Huỷ</button>}
-      <button onClick={() => void select(selected.id)}>Tải lại</button>
+    {selected && <section className="space-y-3 rounded border p-4">
+      <p>
+        <strong>{selected.documentNumber}</strong>
+        {" · "}
+        {selected.status === "draft" ? "Nháp"
+          : selected.status === "pending_approval" ? "Chờ duyệt"
+          : selected.status === "approved" ? "Đã duyệt"
+          : selected.status === "confirmed" ? "Đã xuất kho"
+          : selected.status === "cancelled" ? "Đã hủy"
+          : selected.status}
+      </p>
+      {kind === "issues" && selected.purpose === "partner_transfer" ? (
+        <p className="text-sm">
+          <Link
+            className="underline"
+            href={`/trading/partner-outbound?issueId=${encodeURIComponent(selected.id)}`}
+          >
+            Tiếp tục trên Bán hàng xuất kho
+          </Link>
+          {" — chọn doanh nghiệp nhận hàng và gửi thông báo sau khi đã xuất kho."}
+        </p>
+      ) : null}
+      {kind === "issues" && selected.lines.some((line) => !line.sources?.length) ? (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          Chưa gắn nguồn nhập — nên hủy và tạo lại từ Bán hàng xuất kho.
+        </p>
+      ) : null}
+      {kind === "issues" && selected.status === "pending_approval" && (
+        <p className="text-sm text-muted-foreground">
+          Duyệt tại{" "}
+          <Link className="underline" href="/trading/approvals">
+            Việc chờ duyệt
+          </Link>
+          {" "}(tài khoản người duyệt khác người tạo).
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {selected.status === "draft" && kind === "receipts" && <button disabled={busy} onClick={() => void act("confirm")}>Xác nhận</button>}
+        {selected.status === "draft" && kind === "issues" && <button disabled={busy} onClick={() => void act("submit")}>Gửi duyệt</button>}
+        {selected.status === "approved" && kind === "issues" && <button disabled={busy || selected.approval?.state !== "approved"}
+          onClick={() => void act("confirm")}>Xác nhận đã xuất kho</button>}
+        {["draft", "pending_approval", "approved"].includes(selected.status) && <button disabled={busy} onClick={() => void act("cancel")}>Hủy</button>}
+        <button type="button" onClick={() => void select(selected.id)}>Tải lại</button>
+      </div>
       {kind === "issues" && selected.status === "confirmed" && selected.purpose === "partner_transfer"
-        && transferEligible && <section className="mt-4 space-y-2 rounded border border-primary/40 bg-muted/30 p-3">
+        && transferEligible && <section className="space-y-2 rounded border border-primary/40 bg-muted/30 p-3">
           <h2 className="font-semibold">Bước tiếp theo</h2>
-          <p className="text-sm">Phiếu xuất đã trừ tồn. Gửi thông báo nhận hàng cho đối tác (không trừ tồn lần hai).</p>
-          <Link className="inline-flex rounded bg-primary px-3 py-2 text-primary-foreground"
-            href={`/trading/transfers/create?issueId=${encodeURIComponent(selected.id)}`}>
-            Gửi thông báo nhận hàng
+          <p className="text-sm">Đã xuất kho. Chọn doanh nghiệp nhận hàng và gửi thông báo (không trừ tồn lần hai).</p>
+          <Link
+            className="inline-flex rounded bg-primary px-3 py-2 text-primary-foreground"
+            href={`/trading/partner-outbound?issueId=${encodeURIComponent(selected.id)}`}
+          >
+            Chọn doanh nghiệp nhận hàng
           </Link>
         </section>}
-      {kind === "issues" && <section className="mt-4 space-y-2 border-t pt-3">
-        <h2 className="font-semibold">Phê duyệt</h2>
-        <p>Chứng từ: {selected.status} · Bridge: {selected.approval?.state ?? "chưa gửi"}</p>
-        {["requested", "starting", "decision_pending"].includes(selected.approval?.state ?? "") &&
-          <p role="status">Đang chờ workflow engine</p>}
-        <p>Process instance: {selected.approval?.processInstanceId ?? "chưa có"} · Definition version: {selected.approval?.processDefinitionVersion ?? "chưa có"}</p>
-        <p>Line hash: {selected.approval?.lineHash.slice(0, 12) ?? "—"}</p>
-        <ul>{selected.approval?.history.map((entry, index) => <li key={`${entry.at}-${index}`}>
-          {new Date(entry.at).toLocaleString("vi-VN")} · {entry.action === "workflow.approval.late_result_ignored"
-            ? "Late result ignored (anomaly)" : entry.action} · {JSON.stringify(entry.before)} · {JSON.stringify(entry.after)}
-        </li>)}</ul>
-      </section>}
     </section>}
     <section><h2 className="text-lg font-semibold">Chứng từ</h2><ul className="space-y-2">
        {docs.map((doc) => <li key={doc.id}><button onClick={() => void select(doc.id)}>
@@ -399,9 +425,17 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
 
 async function responseError(response: Response) {
   const body = await response.json() as { error?: string; details?: { requested: string; available: string } };
-  if (response.status === 409) return new Error("Chứng từ đã thay đổi — tải lại. " + (body.error ?? ""));
+  if (body.error === "APPROVAL_NOT_CONFIRMED" || body.error === "APPROVAL_NOT_YET_APPROVED") {
+    return new Error("Chưa đủ điều kiện xuất kho — tải lại phiếu rồi thử lại.");
+  }
+  if (body.error === "APPROVAL_LINE_MISMATCH" || body.error === "APPROVAL_LINES_CHANGED") {
+    return new Error("Nội dung phiếu đã đổi sau khi duyệt — cần duyệt lại.");
+  }
+  if (response.status === 409 || body.error === "VERSION_CONFLICT") {
+    return new Error("Phiếu đã thay đổi — tải lại rồi thử lại.");
+  }
   if (body.error === "INSUFFICIENT_STOCK" && body.details) {
     return new Error(`Thiếu tồn: cần ${body.details.requested}, có ${body.details.available}`);
   }
-  return new Error(`${body.error ?? "Lỗi kiểm tra dữ liệu"} (${response.status})`);
+  return new Error(body.error ?? `Lỗi (${response.status})`);
 }

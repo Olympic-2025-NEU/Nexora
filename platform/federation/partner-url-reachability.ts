@@ -26,13 +26,33 @@ export function peerReachableOrigin(publicBaseUrl: string): string {
 
 /**
  * Rewrite partner URL for *this* process to fetch.
- * Host Next often cannot reach host.docker.internal published ports; use 127.0.0.1.
+ * - Host Next: host.docker.internal → 127.0.0.1 (published ports).
+ * - Container worker/erp: 127.0.0.1/localhost → host.docker.internal (peer publish).
  */
-export function callerReachableUrl(url: string): string {
-  if (runningInContainer()) return url;
+export function processReachableUrl(url: string): string {
   const parsed = new URL(url);
-  if (parsed.hostname.toLowerCase() === "host.docker.internal") {
+  const host = parsed.hostname.toLowerCase();
+  if (runningInContainer()) {
+    if (host === "127.0.0.1" || host === "localhost") {
+      parsed.hostname = "host.docker.internal";
+    }
+  } else if (host === "host.docker.internal") {
     parsed.hostname = "127.0.0.1";
+  }
+  return parsed.toString();
+}
+
+/** @deprecated Prefer processReachableUrl — same behavior on host; containers now rewrite loopback. */
+export function callerReachableUrl(url: string): string {
+  return processReachableUrl(url);
+}
+
+/** Persist loopback partner URLs as host.docker.internal so Docker workers can dial peers. */
+export function storePartnerReachableUrl(url: string): string {
+  const parsed = new URL(String(url || "").trim());
+  const host = parsed.hostname.toLowerCase();
+  if (host === "127.0.0.1" || host === "localhost") {
+    parsed.hostname = "host.docker.internal";
   }
   return parsed.toString();
 }

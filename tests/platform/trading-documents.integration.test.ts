@@ -1020,15 +1020,15 @@ test("G07 seeded real announcement: receipt20, approved issue12, transfer, actua
     aggregateId: transfer.id, eventType: "transfer.announced.v1" } });
   const envelope = announced.payload as Record<string, unknown>;
   const sourceLot = (envelope.lots as { sourceLineId: string;
-    originLot: { issuerInstanceId: string; lotId: string } }[])[0]!;
+    originLot: { issuerInstanceId: string; lotId: string };
+    productSnapshot?: { name: string; sku?: string | null } }[])[0]!;
+  assert.ok(sourceLot.productSnapshot?.name);
   await db.$transaction((tx) => receiving.source({ tx, actor, requestId: randomUUID(), emit: () => {} })
     .seedInboundAnnouncement(envelope));
   assert.deepEqual((await db.inboundMessage.findUniqueOrThrow({ where: { messageId: envelope.messageId as string } })).payload, envelope);
-  // This legacy P07 fixture uses one DB for both sides. The origin pair is unique
-  // per instance, so reuse its batch; P09 G09 exercises truly separate databases.
-  const localBatch = { id: batchId };
+  // Client omits localBatchId — service resolves/creates the origin-mapped batch.
   const input = { inboundMessageId: envelope.messageId as string, actualLines: [{ sourceLineId: sourceLot.sourceLineId,
-    localBatchId: localBatch.id, warehouseId, actualQuantity: "10", unit: "EA" as const }],
+    warehouseId, actualQuantity: "10", unit: "EA" as const }],
     discrepancyReason: "Two units missing" };
   const before = (await db.stockBalance.findUniqueOrThrow({ where: {
     warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3);

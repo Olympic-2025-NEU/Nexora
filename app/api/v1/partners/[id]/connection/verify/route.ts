@@ -10,13 +10,14 @@ import { createSystemRepos } from "@/contexts/system/infrastructure/prisma-repos
 import { fail, mapRouteError, ok } from "@/contexts/system/application/http";
 import { resolveUserActor } from "@/composition/system";
 import { DomainError } from "@/platform/kernel/errors";
+import { processReachableUrl } from "@/platform/federation/partner-url-reachability";
 import { validatePartnerUrl } from "@/platform/security/ssrf";
 import { resolveFederationSecret } from "@/workers/federation-outbound";
 
 type Params = { params: Promise<{ id: string }> };
 
 function connectivityUrl(endpointUrl: string): string {
-  const parsed = new URL(endpointUrl);
+  const parsed = new URL(processReachableUrl(endpointUrl));
   return `${parsed.origin}/api/v1/federation/connectivity`;
 }
 
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
       scope: "federation:write",
       audience: conn.outboundAudience,
     });
-    const tokenRes = await fetch(conn.outboundTokenUrl, {
+    const tokenRes = await fetch(processReachableUrl(conn.outboundTokenUrl), {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: form,

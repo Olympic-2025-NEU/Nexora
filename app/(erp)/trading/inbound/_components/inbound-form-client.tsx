@@ -38,6 +38,13 @@ type NexoraLot = {
   quantity: string;
   unit: "EA" | "KG" | "L";
   product: { productId: string };
+  productSnapshot?: { name: string; sku?: string | null };
+  display?: {
+    name: string | null;
+    sku: string | null;
+    localProductId: string | null;
+    localBatchId: string | null;
+  };
   senderBatch: { batchId: string };
 };
 
@@ -54,7 +61,6 @@ type NexoraMessage = {
 type NexoraEntry = {
   sourceLineId: string;
   actualQuantity: string;
-  localBatchId: string;
   warehouseId: string;
   unit: NexoraLot["unit"];
 };
@@ -100,6 +106,8 @@ type ReceivingDoc = {
     batchId: string;
     warehouseId: string;
     productId: string;
+    productName?: string | null;
+    productSku?: string | null;
     sentQuantity: string;
     actualQuantity: string;
   }[];
@@ -162,7 +170,6 @@ export function InboundFormClient({
   // Nexora
   const [messages, setMessages] = useState<NexoraMessage[]>([]);
   const [messageId, setMessageId] = useState(resolvedMessageId ?? "");
-  const [nexoraBatches, setNexoraBatches] = useState<Record<string, BatchOption[]>>({});
   const [nexoraEntries, setNexoraEntries] = useState<NexoraEntry[]>([]);
   const [reason, setReason] = useState("");
   const [receiving, setReceiving] = useState<ReceivingDoc | null>(null);
@@ -277,7 +284,6 @@ export function InboundFormClient({
         doc.lines.map((line) => ({
           sourceLineId: line.sourceLineId,
           actualQuantity: line.actualQuantity,
-          localBatchId: line.batchId,
           warehouseId: line.warehouseId,
           unit: "EA",
         })),
@@ -308,28 +314,6 @@ export function InboundFormClient({
     };
   }, [id, loadCatalogs, loadExisting, loadNexoraOptions, t]);
 
-  useEffect(() => {
-    if (!messageId) return;
-    let active = true;
-    void adminApi(`/api/v1/receivings?batchesFor=${encodeURIComponent(messageId)}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(t("inbound.batchesFailed"));
-        const rows = (await response.json()).data as {
-          sourceLineId: string;
-          batches: BatchOption[];
-        }[];
-        if (active) {
-          setNexoraBatches(Object.fromEntries(rows.map((row) => [row.sourceLineId, row.batches])));
-        }
-      })
-      .catch((err: Error) => {
-        if (active) setError(err.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [messageId, t]);
-
   async function ensureUoms(variantId: string) {
     if (!variantId || uomsByVariant[variantId]) return;
     const res = await adminApi(`/api/v1/variants/${variantId}/uoms`);
@@ -347,13 +331,11 @@ export function InboundFormClient({
   function selectMessage(value: string) {
     setMessageId(value);
     setReason("");
-    setNexoraBatches({});
     const msg = messages.find((row) => row.messageId === value);
     setNexoraEntries(
       (msg?.lots ?? []).map((lot) => ({
         sourceLineId: lot.sourceLineId,
         actualQuantity: lot.quantity,
-        localBatchId: "",
         warehouseId: warehouses[0]?.id ?? "",
         unit: lot.unit,
       })),
@@ -368,12 +350,10 @@ export function InboundFormClient({
     setKindLocked(true);
     setMessageId(resolvedMessageId);
     setReason("");
-    setNexoraBatches({});
     setNexoraEntries(
       msg.lots.map((lot) => ({
         sourceLineId: lot.sourceLineId,
         actualQuantity: lot.quantity,
-        localBatchId: "",
         warehouseId: warehouses[0]?.id ?? "",
         unit: lot.unit,
       })),
@@ -537,7 +517,14 @@ export function InboundFormClient({
           headers: { "idempotency-key": crypto.randomUUID() },
           body: JSON.stringify({
             inboundMessageId: messageId,
-            actualLines: nexoraEntries,
+            actualLines: nexoraEntries.map(
+              ({ sourceLineId, actualQuantity, warehouseId, unit }) => ({
+                sourceLineId,
+                actualQuantity,
+                warehouseId,
+                unit,
+              }),
+            ),
             ...(reason.trim() ? { discrepancyReason: reason.trim() } : {}),
           }),
         });
@@ -557,10 +544,9 @@ export function InboundFormClient({
           headers: { "if-match": String(receiving.version) },
           body: JSON.stringify({
             actualLines: nexoraEntries.map(
-              ({ sourceLineId, actualQuantity, localBatchId, warehouseId }) => ({
+              ({ sourceLineId, actualQuantity, warehouseId }) => ({
                 sourceLineId,
                 actualQuantity,
-                localBatchId,
                 warehouseId,
               }),
             ),
@@ -934,19 +920,40 @@ export function InboundFormClient({
                 quantity: line.sentQuantity,
                 unit: "EA" as const,
                 product: { productId: line.productId },
+                productSnapshot: line.productName
+                  ? { name: line.productName, sku: line.productSku ?? null }
+                  : undefined,
+                display: {
+                  name: line.productName ?? null,
+                  sku: line.productSku ?? null,
+                  localProductId: line.productId,
+                  localBatchId: line.batchId,
+                },
                 senderBatch: { batchId: "—" },
               })) ??
               []).map((lot) => {
               const entry = nexoraEntries.find((row) => row.sourceLineId === lot.sourceLineId);
               if (!entry) return null;
+              const productName =
+                lot.display?.name
+                ?? lot.productSnapshot?.name
+                ?? t("inbound.productNameUnknown");
+              const productSku =
+                lot.display?.sku
+                ?? lot.productSnapshot?.sku
+                ?? null;
               return (
                 <div
                   key={lot.sourceLineId}
                   className="grid gap-3 rounded-md border border-border/70 p-3 md:grid-cols-4"
                 >
-                  <div className="md:col-span-4 text-sm text-muted-foreground">
-                    {t("inbound.sentQty")}: {lot.quantity} {lot.unit} · {t("inbound.colProduct")}:{" "}
-                    {lot.product.productId.slice(0, 8)}
+                  <div className="md:col-span-4 space-y-1">
+                    <div className="font-medium text-foreground">{productName}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {t("inbound.colSku")}: {productSku || "—"} · {t("inbound.sentQty")}:{" "}
+                      {lot.quantity} {lot.unit}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("inbound.lotAutoBackendHint")}</p>
                   </div>
                   <div className="space-y-1">
                     <Label>{t("inbound.actualQty")}</Label>
@@ -961,41 +968,7 @@ export function InboundFormClient({
                       }
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label>{t("inbound.colBatch")}</Label>
-                    <Select
-                      value={entry.localBatchId || "__none__"}
-                      disabled={readOnly}
-                      onValueChange={(v) =>
-                        changeNexora(
-                          lot.sourceLineId,
-                          "localBatchId",
-                          v === "__none__" ? "" : v,
-                        )
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("inbound.pickBatch")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{t("inbound.pickBatch")}</SelectItem>
-                        {(nexoraBatches[lot.sourceLineId] ?? []).map((b) => (
-                          <SelectItem key={b.id} value={b.id}>
-                            {b.localCode}
-                          </SelectItem>
-                        ))}
-                        {entry.localBatchId &&
-                        !(nexoraBatches[lot.sourceLineId] ?? []).some(
-                          (b) => b.id === entry.localBatchId,
-                        ) ? (
-                          <SelectItem value={entry.localBatchId}>
-                            {entry.localBatchId.slice(0, 8)}
-                          </SelectItem>
-                        ) : null}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 md:col-span-2">
                     <Label>{t("inbound.colWarehouse")}</Label>
                     <Select
                       value={entry.warehouseId || "__none__"}

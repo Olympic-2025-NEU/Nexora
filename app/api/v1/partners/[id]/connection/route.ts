@@ -13,6 +13,7 @@ import {
 } from "@/contexts/system/application/http";
 import { resolveUserActor, systemAuditRecorder } from "@/composition/system";
 import { DomainError } from "@/platform/kernel/errors";
+import { storePartnerReachableUrl } from "@/platform/federation/partner-url-reachability";
 import { validatePartnerUrl } from "@/platform/security/ssrf";
 
 type Params = { params: Promise<{ id: string }> };
@@ -55,8 +56,10 @@ export async function PUT(request: NextRequest, context: Params): Promise<Respon
       }
     }
 
-    validatePartnerUrl(String(body.endpointUrl));
-    validatePartnerUrl(String(body.outboundTokenUrl));
+    const endpointUrl = storePartnerReachableUrl(String(body.endpointUrl));
+    const outboundTokenUrl = storePartnerReachableUrl(String(body.outboundTokenUrl));
+    validatePartnerUrl(endpointUrl);
+    validatePartnerUrl(outboundTokenUrl);
 
     // Never accept plaintext secret masquerading as a value that looks like a bearer token.
     const secretRef = String(body.outboundSecretRef).trim();
@@ -103,8 +106,8 @@ export async function PUT(request: NextRequest, context: Params): Promise<Respon
           const saved = await repos.upsertConnection({
             id: before?.id ?? randomUUID(),
             partnerId: id,
-            endpointUrl: String(body.endpointUrl).trim(),
-            outboundTokenUrl: String(body.outboundTokenUrl).trim(),
+            endpointUrl,
+            outboundTokenUrl,
             outboundClientId: String(body.outboundClientId).trim(),
             outboundSecretRef: secretRef,
             outboundAudience: String(body.outboundAudience).trim(),

@@ -135,6 +135,7 @@ export function projectProduct(product: ProductRecord | ProductListItem) {
           priceRetail: list.priceRetail,
           priceWholesale: list.priceWholesale,
           primaryImageAttachmentId: list.primaryImageAttachmentId ?? null,
+          stockOnHand: list.stockOnHand ?? null,
         }
       : {}),
   };

@@ -60,36 +60,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       const token = getAccessToken();
-      // #region agent log
-      fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
-        body: JSON.stringify({
-          sessionId: "b304ce",
-          runId: "post-fix",
-          hypothesisId: "A,C",
-          location: "AppShell.tsx:session-effect",
-          message: "session load start",
-          data: {
-            pathname,
-            hasToken: Boolean(token),
-            tokenIss: (() => {
-              try {
-                if (!token) return null;
-                const p = token.split(".")[1];
-                if (!p) return null;
-                const b64 = p.replace(/-/g, "+").replace(/_/g, "/");
-                const pad = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-                return (JSON.parse(atob(pad)) as { iss?: string }).iss ?? null;
-              } catch {
-                return "decode_failed";
-              }
-            })(),
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-      // #endregion
       if (!token) {
         await Promise.resolve();
         if (!cancelled) redirectToLogin(pathname, window.location.search);
@@ -103,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       // Retry through HMR / gateway compile blips instead of wiping the session.
       const delays = [0, 400, 1000];
+      let lastUnavailable = false;
       for (let i = 0; i < delays.length; i++) {
         if (delays[i] > 0) {
           await new Promise((r) => setTimeout(r, delays[i]));
@@ -111,39 +82,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         try {
           const next = await fetchMe({ force: i > 0 });
           if (cancelled) return;
-          // #region agent log
-          fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
-            body: JSON.stringify({
-              sessionId: "b304ce",
-              runId: "post-fix",
-              hypothesisId: "A,B",
-              location: "AppShell.tsx:fetchMe-result",
-              message: "fetchMe returned",
-              data: { attempt: i, ok: Boolean(next), hasUserId: Boolean(next?.userId) },
-              timestamp: Date.now(),
-            }),
-          }).catch(() => {});
-          // #endregion
           if (!next) {
-            // Only definitive auth loss (401 after refresh) returns null.
+            // Only definitive auth loss (401/403 after refresh) returns null.
             clearSession();
-            // #region agent log
-            fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
-              body: JSON.stringify({
-                sessionId: "b304ce",
-                runId: "post-fix",
-                hypothesisId: "A,B",
-                location: "AppShell.tsx:logout-redirect",
-                message: "clearSession + redirectToLogin after fetchMe null",
-                data: { pathname, attempt: i },
-                timestamp: Date.now(),
-              }),
-            }).catch(() => {});
-            // #endregion
             redirectToLogin(pathname, window.location.search);
             return;
           }
@@ -151,6 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           setLoading(false);
           return;
         } catch {
+          lastUnavailable = true;
           if (cancelled) return;
           // Keep trying while the Bearer token is still present.
           if (!getAccessToken()) {
@@ -160,15 +102,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         }
       }
 
-      // Still no /me after retries: keep tokens (do not clear). Use cache if any.
+      // Still no /me after retries: prefer cache; otherwise force login (do not hang).
       if (cancelled) return;
       const fallback = getCachedMe();
       if (fallback) {
         setMe(fallback);
         setLoading(false);
+        return;
       }
-      // Token present but /me unreachable — stay on loading gate; next navigation
-      // or manual refresh will retry without forcing a login bounce.
+      if (lastUnavailable) {
+        clearSession();
+        redirectToLogin(pathname, window.location.search);
+      }
     })();
     return () => {
       cancelled = true;

@@ -249,6 +249,49 @@ export function createDocumentService(ports: TradingPorts) {
         lines = (await repo.getAggregate(id))!.lines;
       }
     }
+    const hash = () => ports.hash(lines.map((line) => {
+      if (line.quantity!.mul(1000).gt(Number.MAX_SAFE_INTEGER)) {
+        throw new DomainError("APPROVAL_QUANTITY_UNSAFE", 422);
+      }
+      return { lineNo: line.lineNo,
+      warehouseId: line.warehouseId, productId: line.productId, batchId: line.batchId,
+      quantity: Number(line.quantity!.toFixed()), unit: line.uomId };
+    }));
+    const isAdmin = ctx.actor.roles.includes("administrator");
+    let confirmApproval:
+      | {
+          state: "approved";
+          approvedLineSnapshotSha256: string;
+          currentLineSnapshotSha256: string;
+          actorHasWarehouseScope: boolean;
+          actorIsAdministrator: boolean;
+        }
+      | undefined;
+    if (kind === "goods_issue" && actionName === "confirm") {
+      if (!approval) throw new DomainError("APPROVAL_NOT_YET_APPROVED", 409);
+      if (approval.state === "rejected") throw new DomainError("APPROVAL_REJECTED", 409);
+      if (approval.state !== "approved" || approval.haltReason) {
+        throw new DomainError("APPROVAL_NOT_YET_APPROVED", 409);
+      }
+      const currentHash = hash();
+      if (approval.lineSnapshotSha256 !== currentHash) {
+        throw new DomainError("APPROVAL_LINE_MISMATCH", 409);
+      }
+      const approvedWarehouses = Array.isArray(approval.warehouseIds)
+        ? (approval.warehouseIds as string[])
+        : [];
+      const actorHasWarehouseScope =
+        isAdmin ||
+        (approvedWarehouses.length > 0 &&
+          approvedWarehouses.every((warehouseId) => ctx.actor.unitIds.includes(warehouseId)));
+      confirmApproval = {
+        state: "approved",
+        approvedLineSnapshotSha256: approval.lineSnapshotSha256,
+        currentLineSnapshotSha256: currentHash,
+        actorHasWarehouseScope,
+        actorIsAdministrator: isAdmin,
+      };
+    }
     const next = applyDocumentAction({
       type: kind,
       status: doc.status as DocumentStatus,
@@ -258,26 +301,18 @@ export function createDocumentService(ports: TradingPorts) {
         ? {
           state: "approved",
           actorSub: ctx.actor.userId,
-          actorIsAdministrator: ctx.actor.roles.includes("administrator"),
+          actorIsAdministrator: isAdmin,
         }
         : actionName === "reject"
           ? {
             state: "rejected",
             actorSub: ctx.actor.userId,
-            actorIsAdministrator: ctx.actor.roles.includes("administrator"),
+            actorIsAdministrator: isAdmin,
           }
-          : undefined,
+          : confirmApproval,
     });
     const updated = await repo.transition(id, doc.status, version, next, ctx.actor.userId);
     if (!updated) throw new DomainError("VERSION_CONFLICT", 409);
-    const hash = () => ports.hash(lines.map((line) => {
-      if (line.quantity!.mul(1000).gt(Number.MAX_SAFE_INTEGER)) {
-        throw new DomainError("APPROVAL_QUANTITY_UNSAFE", 422);
-      }
-      return { lineNo: line.lineNo,
-      warehouseId: line.warehouseId, productId: line.productId, batchId: line.batchId,
-      quantity: Number(line.quantity!.toFixed()), unit: line.uomId };
-    }));
     if (kind === "goods_issue" && actionName === "submit") {
       await ports.submit(ctx.tx, { documentId: id, submittedDocumentVersion: updated.version,
         creatorSub: doc.createdBySub, warehouseIds: [...new Set(lines.map((line) => line.warehouseId))].sort(),
@@ -286,12 +321,9 @@ export function createDocumentService(ports: TradingPorts) {
     const movementIds: string[] = [];
     if (actionName === "confirm") {
       if (kind === "goods_issue") {
-        if (!approval) throw new DomainError("APPROVAL_NOT_YET_APPROVED", 409);
-        if (approval.state === "rejected") throw new DomainError("APPROVAL_REJECTED", 409);
-        if (approval.state !== "approved" || approval.haltReason) throw new DomainError("APPROVAL_NOT_YET_APPROVED", 409);
-        if (approval.lineSnapshotSha256 !== hash()) throw new DomainError("APPROVAL_LINE_MISMATCH", 409);
+        if (!approval || !confirmApproval) throw new DomainError("APPROVAL_NOT_YET_APPROVED", 409);
         await ports.confirmApproval(ctx.tx, { approvalRequestId: approval.id,
-          actorSub: ctx.actor.userId, currentLineSnapshotSha256: hash() });
+          actorSub: ctx.actor.userId, currentLineSnapshotSha256: confirmApproval.currentLineSnapshotSha256 });
         const keys = aggregateDemand(lines.map((line) => ({ warehouseId: line.warehouseId,
           batchId: line.batchId, quantity: line.quantity! })));
         const balances = await repo.lockBalances(keys);

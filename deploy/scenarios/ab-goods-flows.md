@@ -99,9 +99,9 @@ flowchart LR
 
 ### Thao tác B (bên nhận)
 
-1. `/trading/inbound` (lọc Nexora) hoặc `/trading/receivings` — thấy announcement từ A.
-2. Tạo receiving: map **lô local B**, kho B, **actual = 10** (hoặc = sent nếu muốn `received` đủ).
-3. Confirm → tồn B +actual.
+1. `/trading/inbound` (lọc Nexora) — thấy announcement từ A với **tên SP / mã / SL gửi**.
+2. Tạo receiving: chọn **kho nhận** + **actual** (mặc định = sent). **Không chọn lô** — backend tự tạo sản phẩm/lô nếu B chưa có.
+3. Confirm → tồn B +actual (A đã − lúc xuất).
 4. (Tuỳ) đánh dấu lô nhận `available` nếu còn `inspect`.
 
 ### Kiểm A sau nhận
@@ -164,7 +164,7 @@ Lặp G2 với B xuất (`partner_transfer`), A nhận.
 | Case | Cách tạo | Kỳ vọng |
 | --- | --- | --- |
 | B tắt khi A transfer | `docker compose … -p nexora-b stop gateway worker` | A vẫn confirm transfer; outbox retry/dead-letter; A bán nội bộ vẫn OK |
-| Mapping gap | Receiving thiếu lô local | Inbox pending_dependency; `/partners` → Xử lý lại sau khi bind/tạo lô |
+| Mapping gap (cũ) | Receiving thiếu lô local trước auto-catalog | Inbox có thể `pending_dependency` đến khi tạo receiving (auto bind) |
 | Sai purpose | Issue `sale` rồi cố gắn transfer | API/UI từ chối — transfer chỉ link issue `partner_transfer` |
 
 ---
