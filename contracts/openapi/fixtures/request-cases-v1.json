@@ -246,16 +246,16 @@
       "valid": {
         "username": "staff.a",
         "displayName": "Staff A",
-        "role": "staff"
+        "roles": ["warehouse_staff"]
       },
       "invalid": {
         "displayName": "Staff A",
-        "role": "staff"
+        "roles": ["warehouse_staff"]
       }
     },
     "MemberPatch": {
       "valid": {
-        "role": "viewer"
+        "roles": ["auditor"]
       },
       "invalid": {}
     },
@@ -512,6 +512,28 @@
       },
       "invalid": {
         "name": "Main warehouse"
+      }
+    },
+    "PublicLotIncidentCreate": {
+      "valid": {
+        "lineKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "issueType": "damaged",
+        "affectedQuantity": "1",
+        "description": "Torn packaging on delivery",
+        "reporterName": "Customer A",
+        "reporterContact": "customer-a@example.com"
+      },
+      "invalid": {
+        "lineKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "issueType": "damaged"
+      }
+    },
+    "LotIncidentPatch": {
+      "valid": {
+        "status": "investigating"
+      },
+      "invalid": {
+        "status": "submitted"
       }
     }
   }

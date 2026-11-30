@@ -291,8 +291,8 @@ add("post", "/api/v1/public/orders/trace/{token}/incidents", "M04", "Submit cust
   description: "Anonymous draft incident for one invoice line-lot. Qty 1…purchased; max 3 submits per line; optional ≤5 evidence files (JPEG/PNG/WebP/MP4) with magic-byte validation. Does not reuse QualityIssue." });
 list("/api/v1/trace/incidents", "M04", "List customer lot incidents", "LotIncident", APPROVER, ["status", "batchId"]);
 detail("/api/v1/trace/incidents/{id}", "M04", "Get customer lot incident", "LotIncident", APPROVER);
-add("patch", "/api/v1/trace/incidents/{id}", "M04", "Update lot incident status / quarantine", "LotIncidentUpdated", {
-  body: "LotIncidentPatch", roles: APPROVER,
+  add("patch", "/api/v1/trace/incidents/{id}", "M04", "Update lot incident status / quarantine", "LotIncidentUpdated", {
+  body: "LotIncidentPatch", roles: APPROVER, ifMatch: true,
   description: "QA/manager updates status; optional quarantineBatch/recallBatch appends lot_status_audit and blocks further issue of that batch." });
 add("post", "/api/v1/federation/events", "M04", "Accept federation event", "FederationAck", { auth: "m2m", body: "FederationEnvelope", raw: true, status: 202, errors: [401, 403, 409, 413, 422, 503], description: "Technical ACK after inbox commit; never confirms physical receiving or changes stock. Client ID and issuer must match partner mapping." });
 list("/api/v1/federation/deliveries", "M04", "List outbound delivery status", "FederationDelivery", ADMIN, ["status", "partnerId"]);

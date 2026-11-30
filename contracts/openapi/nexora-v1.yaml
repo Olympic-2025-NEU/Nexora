@@ -5311,6 +5311,7 @@ paths:
           schema:
             type: string
             format: uuid
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
