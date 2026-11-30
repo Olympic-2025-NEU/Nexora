@@ -104,19 +104,26 @@ Building `--profile apps` is slow because it runs `npm ci` and `next build` insi
 
 1. **Day-to-day coding:** infra in Docker + app on the host (no apps image build):
    ```powershell
-   ./deploy/scripts/dev-up.ps1 a
+   ./deploy/scripts/dev-up.ps1 --instance-a --project nexora
    # then set DATABASE_URL to 127.0.0.1:$POSTGRES_HOST_PORT and:
    npm run db:migrate
    npm run dev
    ```
-   Bash: `bash deploy/scripts/dev-up.sh a`. Script starts Compose with `compose.local-admin.yml` (Postgres + Keycloak on loopback) and prints the host URL hint.
-2. **After the first successful image build:** omit `--build` unless `package-lock.json` / Dockerfile / Prisma schema changed:
+   Bash: `bash deploy/scripts/dev-up.sh --instance-a --project nexora`. Starts Compose with `compose.local-admin.yml`, renders APISIX with `ERP_UPSTREAM=host.docker.internal:3000`.
+2. **Two enterprises at once (A host + B Docker ERP):** one host Next cannot serve both Keycloak/DBs — give B its own ERP containers:
+   ```powershell
+   ./deploy/scripts/dev-up.ps1 --instance-a --project nexora   # + npm run dev on :3000
+   ./deploy/scripts/dev-up.ps1 --instance-b --apps             # ERP inside nexora-b
+   # optional MFA clear: $env:DEMO_ONLY='true'; node deploy/scripts/fix-local-demo-users.mjs deploy/instances/b.env
+   ```
+   Gateways: A `http://127.0.0.1:19080`, B `http://127.0.0.1:19081`.
+3. **After the first successful image build:** omit `--build` unless `package-lock.json` / Dockerfile / Prisma schema changed:
    ```sh
    docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora --profile apps up -d
    ```
-3. Rebuild images only when needed: `docker compose ... --profile apps build`. Dockerfiles use BuildKit npm/apt caches to speed repeat builds (Docker Desktop BuildKit on by default).
-4. First boot of ClamAV is slow (signature download); later starts reuse `nexora_clamav_data`.
-5. Optional overlay `compose.dev-db-publish.yml` publishes Postgres only; prefer `compose.local-admin.yml` for day-to-day host Next.js.
+4. Rebuild images only when needed: `docker compose ... --profile apps build`. Dockerfiles use BuildKit npm/apt caches to speed repeat builds (Docker Desktop BuildKit on by default).
+5. First boot of ClamAV is slow (signature download); later starts reuse `nexora_clamav_data`.
+6. Optional overlay `compose.dev-db-publish.yml` publishes Postgres only; prefer `compose.local-admin.yml` for day-to-day host Next.js.
 
 ## P01-T04 runtime bootstrap
 

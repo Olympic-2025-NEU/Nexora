@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { DomainError } from "@/platform/kernel/errors";
 import { Decimal } from "@prisma/client/runtime/library";
-import { applyDocumentAction, assertCorrection, type DocumentType, type DocumentStatus } from "../domain/document";
+import {
+  assertCorrection,
+  DOCUMENT_RULES,
+  InvalidTransitionError,
+  type DocumentType,
+  type DocumentStatus,
+} from "../domain/document";
 
-export function checkTransition(type: "goods_receipt" | "goods_issue", status: string, action: "edit" | "submit" | "confirm" | "cancel") {
-  if (type === "goods_issue" && action === "confirm" && status === "pending_approval") return;
-  applyDocumentAction({ type, status: status as DocumentStatus, action });
+/** Existence-only transition check. Actor/approval snapshots are enforced by applyDocumentAction later. */
+export function checkTransition(
+  type: "goods_receipt" | "goods_issue",
+  status: string,
+  action: "edit" | "submit" | "approve" | "reject" | "confirm" | "cancel",
+) {
+  const rule = DOCUMENT_RULES[type].transitions.find(
+    (item) => item.from === (status as DocumentStatus) && item.action === action,
+  );
+  if (!rule) throw new InvalidTransitionError("WRONG_STATE");
 }
 
 export function checkCorrection(input: { documentId: string; documentType: DocumentType;

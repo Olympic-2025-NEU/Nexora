@@ -5,6 +5,7 @@
  *
  * Env: DATABASE_URL, INSTANCE_ID
  * Optional: SEED_OPENING_QTY, SEED_PRODUCT_SKU, SEED_STAFF_SUBS
+ * Always scopes warehouse_manager / staff memberships to the seed warehouse (approval inbox).
  */
 import { randomUUID, createHash } from "node:crypto";
 import { PrismaClient, Prisma } from "@prisma/client";
@@ -216,10 +217,34 @@ async function main() {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  let staffScoped = 0;
+  const byId = new Map();
   for (const sub of staffSubs) {
     const m = await prisma.membership.findUnique({ where: { keycloakSub: sub } });
-    if (!m || m.role === "administrator") continue;
+    if (m) byId.set(m.id, m);
+  }
+  // Non-admin staff/approvers need membership_warehouse or GET /warehouses returns [].
+  const scopedRoles = await prisma.membership.findMany({
+    where: {
+      status: "active",
+      NOT: { role: "administrator" },
+      OR: [
+        ...(staffSubs.length ? [{ keycloakSub: { in: staffSubs } }] : []),
+        { role: { in: ["warehouse_staff", "warehouse_manager", "cashier", "issue_approver", "approver", "catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"] } },
+        { roles: { some: { role: { in: ["warehouse_staff", "warehouse_manager", "cashier", "issue_approver", "catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"] } } } },
+      ],
+    },
+  });
+  for (const m of scopedRoles) byId.set(m.id, m);
+  if (byId.size === 0) {
+    const fallback = await prisma.membership.findMany({
+      where: { status: "active", NOT: { role: "administrator" } },
+    });
+    for (const m of fallback) byId.set(m.id, m);
+  }
+
+  let staffScoped = 0;
+  for (const m of byId.values()) {
+    if (m.role === "administrator") continue;
     await prisma.membershipWarehouse.upsert({
       where: {
         membershipId_warehouseId: { membershipId: m.id, warehouseId: warehouse.id },

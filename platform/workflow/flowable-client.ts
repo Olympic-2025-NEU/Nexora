@@ -41,9 +41,17 @@ export class FlowableClient {
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): FlowableClient {
     const base = env.FLOWABLE_BASE_URL || "http://flowable:8080/flowable-rest/service";
+    const user = env.FLOWABLE_ADMIN_USER ?? "";
+    const password = env.FLOWABLE_ADMIN_PASSWORD ?? "";
+    if (!user || !password) {
+      throw new Error(
+        "FLOWABLE_NOT_CONFIGURED: set FLOWABLE_ADMIN_USER and FLOWABLE_ADMIN_PASSWORD (host Next needs published FLOWABLE_HOST_PORT in FLOWABLE_BASE_URL)",
+      );
+    }
     return new FlowableClient({
       baseUrl: base.replace(/\/flowable-rest\/service\/?$/, ""),
-      user: env.FLOWABLE_ADMIN_USER ?? "", password: env.FLOWABLE_ADMIN_PASSWORD ?? "",
+      user,
+      password,
     });
   }
 

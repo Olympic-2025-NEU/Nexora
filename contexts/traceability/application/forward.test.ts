@@ -6,8 +6,10 @@ import type { Actor } from "../../../platform/identity/actor";
 import { forwardTrace, type ForwardEvent, type ForwardPort, type ImpactLine } from "./forward";
 
 const batchId = randomUUID();
-const actor = (role: string): Actor => ({ userId: "fixture", organizationId: "fixture",
-  unitIds: [randomUUID()], roles: [role] });
+const actor = (role: string): Actor => ({
+  userId: "fixture", organizationId: "fixture", unitIds: [randomUUID()],
+  roles: [role === "viewer" ? "auditor" : role === "staff" ? "warehouse_staff" : role],
+});
 const now = new Date("2026-11-24T00:00:00.000Z");
 function event(type: string, issuer = "A", batch = batchId): ForwardEvent {
   return { id: randomUUID(), issuerInstanceId: issuer, batchId: batch,

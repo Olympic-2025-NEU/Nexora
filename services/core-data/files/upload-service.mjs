@@ -23,7 +23,7 @@ async function authorizedRow(db, actor, id) {
 export function createFileService(db, store) {
   return {
     async upload({ actor, body, declaredType, fields = {}, idempotencyKey, requestId }) {
-      if (!['administrator', 'staff'].includes(actor.role)) throw new FileError('POLICY_DENIED', 403);
+      if (!['administrator', 'warehouse_staff', 'warehouse_manager'].includes(actor.role)) throw new FileError('POLICY_DENIED', 403);
       validateUploadFields(fields);
       const key = validateIdempotencyKey(idempotencyKey);
       const file = validateFile(body, declaredType);

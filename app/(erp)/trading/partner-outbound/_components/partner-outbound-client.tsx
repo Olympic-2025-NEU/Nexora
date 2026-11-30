@@ -1,0 +1,899 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use client";
+
+import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Button } from "@/app/components/ui/button";
+import { useT } from "@/app/i18n/LocaleProvider";
+import { adminApi } from "@/app/lib/admin-api";
+import {
+  displayNote,
+  embedDestinationPartner,
+  parseDestinationPartner,
+} from "../_lib/destination-partner-note";
+
+type Document = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  version: number;
+  note?: string | null;
+  purpose?: "other" | "sale" | "partner_transfer" | null;
+  createdAt: string;
+  approval?: { state: string } | null;
+  lines: {
+    stockQuantity?: string;
+    quantity: string;
+    warehouseId: string;
+    batchId: string;
+    productVariantId: string;
+    uomId: string;
+    sources?: { sourceLineId: string; quantity: string }[];
+  }[];
+};
+type Batch = { id: string; productVariantId: string; localCode: string; expiresOn?: string };
+type Variant = { id: string; label: string };
+type Balance = { warehouseId: string; batchId: string; quantity: string };
+type Uom = { uomId: string; factorToStockUom: string; isStockKeeping: boolean };
+type IssueSourceOption = {
+  sourceLineId: string;
+  documentNumber: string;
+  documentType: string;
+  availableQuantity: string;
+  uomId: string;
+};
+type TransferOptions = {
+  issues: { id: string; documentNumber: string }[];
+  partners: { id: string; displayName: string; issuerInstanceId: string }[];
+};
+
+function mapDomainError(
+  t: (key: string) => string,
+  body: { error?: string; details?: { requested: string; available: string } },
+  status: number,
+): Error {
+  const code = body.error ?? "";
+  if (code === "APPROVAL_NOT_CONFIRMED" || code === "APPROVAL_NOT_YET_APPROVED") {
+    return new Error(t("trading.errApprovalNotReady"));
+  }
+  if (code === "APPROVAL_LINE_MISMATCH" || code === "APPROVAL_LINES_CHANGED") {
+    return new Error(t("trading.errApprovalLinesChanged"));
+  }
+  if (status === 409 || code === "VERSION_CONFLICT") {
+    return new Error(t("trading.errDocumentChanged"));
+  }
+  if (code === "INSUFFICIENT_STOCK" && body.details) {
+    return new Error(
+      `${t("trading.lotAutoInsufficient")} (${body.details.requested}/${body.details.available})`,
+    );
+  }
+  if (code === "ISSUE_SOURCE_INCOMPLETE") {
+    return new Error(t("trading.partnerOutboundMissingSources"));
+  }
+  return new Error(code || `HTTP ${status}`);
+}
+
+async function responseError(response: Response, t: (key: string) => string) {
+  const body = (await response.json()) as {
+    error?: string;
+    details?: { requested: string; available: string };
+  };
+  return mapDomainError(t, body, response.status);
+}
+
+function statusLabel(t: (key: string) => string, status: string): string {
+  if (status === "draft") return t("trading.statusDraft");
+  if (status === "pending_approval") return t("trading.statusPendingApproval");
+  if (status === "approved") return t("trading.statusApproved");
+  if (status === "confirmed") return t("trading.statusConfirmed");
+  if (status === "cancelled") return t("trading.statusCancelled");
+  return status;
+}
+
+function parseQty(value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return NaN;
+  return Math.round(n * 1000) / 1000;
+}
+
+/** Greedy FEFO-friendly source lines for one issue line (stock UoM). */
+async function allocateIssueSources(
+  input: {
+    batchId: string;
+    warehouseId: string;
+    quantity: string;
+    stockUomId: string;
+  },
+  t: (key: string) => string,
+): Promise<{ sourceLineId: string; quantity: string }[]> {
+  const need = parseQty(input.quantity);
+  if (!Number.isFinite(need)) throw new Error(t("trading.lotAutoInsufficient"));
+  const sources: { sourceLineId: string; quantity: string }[] = [];
+  let remaining = need;
+  let cursor: string | null = null;
+  for (let page = 0; page < 20 && remaining > 0; page += 1) {
+    const url =
+      `/api/v1/lots/${input.batchId}/issue-sources?warehouseId=${input.warehouseId}&limit=100` +
+      (cursor ? `&cursor=${cursor}` : "");
+    const response = await adminApi(url);
+    if (!response.ok) throw await responseError(response, t);
+    const body = (await response.json()) as {
+      data: IssueSourceOption[];
+      page: { nextCursor: string | null };
+    };
+    for (const row of body.data) {
+      if (remaining <= 0) break;
+      if (row.uomId !== input.stockUomId) continue;
+      const available = parseQty(row.availableQuantity);
+      if (!Number.isFinite(available) || available <= 0) continue;
+      const take = Math.min(remaining, available);
+      sources.push({ sourceLineId: row.sourceLineId, quantity: take.toFixed(3) });
+      remaining = Math.round((remaining - take) * 1000) / 1000;
+    }
+    cursor = body.page.nextCursor;
+    if (!cursor) break;
+  }
+  if (remaining > 0 || !sources.length) {
+    throw new Error(t("trading.partnerOutboundMissingSources"));
+  }
+  return sources;
+}
+
+export function PartnerOutboundClient() {
+  const t = useT();
+  const searchParams = useSearchParams();
+  const presetIssueId = searchParams.get("issueId")?.trim() || "";
+  const [docs, setDocs] = useState<Document[]>([]);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
+  const [uoms, setUoms] = useState<Uom[]>([]);
+  const [balances, setBalances] = useState<Balance[]>([]);
+  const [issueSources, setIssueSources] = useState<IssueSourceOption[]>([]);
+  const [sourceRows, setSourceRows] = useState<{ sourceLineId: string; quantity: string }[]>([]);
+  const [nextSourceCursor, setNextSourceCursor] = useState<string | null>(null);
+  const [variantId, setVariantId] = useState("");
+  const [batchId, setBatchId] = useState("");
+  const [manualLot, setManualLot] = useState(false);
+  const [warehouseId, setWarehouseId] = useState("");
+  const [uomId, setUomId] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [selected, setSelected] = useState<Document | null>(null);
+  const [transferEligible, setTransferEligible] = useState(false);
+  const [transferPartners, setTransferPartners] = useState<TransferOptions["partners"]>([]);
+  const [createPartnerId, setCreatePartnerId] = useState("");
+  const [destinationPartnerId, setDestinationPartnerId] = useState("");
+  const [transferNote, setTransferNote] = useState("");
+  const [error, setError] = useState("");
+  const [noticeMessage, setNoticeMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const partnerDocs = useMemo(
+    () => docs.filter((d) => d.purpose === "partner_transfer"),
+    [docs],
+  );
+
+  const load = useCallback(async () => {
+    const [list, products, lots, warehousesResult, stocks] = await Promise.all([
+      adminApi("/api/v1/issues"),
+      adminApi("/api/v1/products?limit=50"),
+      adminApi("/api/v1/batches?limit=100"),
+      adminApi("/api/v1/warehouses?limit=100"),
+      adminApi("/api/v1/inventory/balances?limit=100"),
+    ]);
+    if (![list, products, lots, warehousesResult, stocks].every((res) => res.ok)) {
+      throw new Error(t("admin.loadFailed"));
+    }
+    setDocs(((await list.json()).data ?? []) as Document[]);
+    const productsData = (await products.json()).data as { id: string; name: string }[];
+    const variantPages = await Promise.all(
+      productsData.map(async (product) => {
+        const response = await adminApi(`/api/v1/products/${product.id}/variants`);
+        if (!response.ok) return [];
+        return ((await response.json()).data as { id: string; sku: string | null }[]).map(
+          (variant) => ({
+            id: variant.id,
+            label: `${product.name} · ${variant.sku ?? variant.id.slice(0, 8)}`,
+          }),
+        );
+      }),
+    );
+    setVariants(variantPages.flat());
+    setBatches(((await lots.json()).data ?? []) as Batch[]);
+    setWarehouses(((await warehousesResult.json()).data ?? []) as { id: string; name: string }[]);
+    setBalances(((await stocks.json()).data ?? []) as Balance[]);
+  }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void load().catch((err: Error) => setError(err.message));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void adminApi("/api/v1/transfers?options=1")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json()) as { data: TransferOptions };
+        if (cancelled) return;
+        setTransferPartners(body.data.partners ?? []);
+        setCreatePartnerId((current) => current || body.data.partners?.[0]?.id || "");
+      })
+      .catch(() => {
+        /* partners stay empty — form shows guidance */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!variantId) return;
+    void adminApi(`/api/v1/variants/${variantId}/uoms`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t("admin.loadFailed"));
+        const rows = ((await response.json()).data ?? []) as Uom[];
+        setUoms(rows);
+        setUomId(rows.find((row) => row.isStockKeeping)?.uomId ?? "");
+      })
+      .catch((err: Error) => setError(err.message));
+  }, [variantId, t]);
+
+  useEffect(() => {
+    if (!batchId || !warehouseId) return;
+    let cancelled = false;
+    void adminApi(`/api/v1/lots/${batchId}/issue-sources?warehouseId=${warehouseId}`)
+      .then(async (response) => {
+        if (!response.ok) throw await responseError(response, t);
+        const body = (await response.json()) as {
+          data: IssueSourceOption[];
+          page: { nextCursor: string | null };
+        };
+        if (!cancelled) {
+          setIssueSources(body.data);
+          setNextSourceCursor(body.page.nextCursor);
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [batchId, warehouseId, t]);
+
+  useEffect(() => {
+    const ready = selected?.status === "confirmed" && selected.purpose === "partner_transfer";
+    if (!ready || !selected) {
+      startTransition(() => { setTransferEligible(false); });
+      return;
+    }
+    let cancelled = false;
+    void adminApi("/api/v1/transfers?options=1")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json()) as { data: TransferOptions };
+        if (!cancelled) {
+          setTransferEligible(body.data.issues.some((row) => row.id === selected.id));
+          setTransferPartners(body.data.partners ?? []);
+          const fromNote = parseDestinationPartner(selected.note);
+          setDestinationPartnerId(
+            (current) =>
+              current ||
+              (fromNote && body.data.partners.some((p) => p.id === fromNote) ? fromNote : "") ||
+              body.data.partners?.[0]?.id ||
+              "",
+          );
+          setTransferNote(displayNote(selected.note));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTransferEligible(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected]);
+
+  async function moreSources() {
+    if (!nextSourceCursor) return;
+    try {
+      const response = await adminApi(
+        `/api/v1/lots/${batchId}/issue-sources?warehouseId=${warehouseId}&cursor=${nextSourceCursor}`,
+      );
+      if (!response.ok) throw await responseError(response, t);
+      const body = (await response.json()) as {
+        data: IssueSourceOption[];
+        page: { nextCursor: string | null };
+      };
+      setIssueSources((previous) => [...previous, ...body.data]);
+      setNextSourceCursor(body.page.nextCursor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("admin.loadFailed"));
+    }
+  }
+
+  async function createDraft(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (!createPartnerId) throw new Error(t("trading.partnerOutboundRecipientRequired"));
+      if (!transferPartners.some((partner) => partner.id === createPartnerId)) {
+        throw new Error(t("trading.partnerOutboundNoPartners"));
+      }
+      const qty = parseQty(quantity);
+      if (!Number.isFinite(qty)) throw new Error(t("trading.lotAutoInsufficient"));
+      const variantBatches = batches
+        .filter((row) => row.productVariantId === variantId)
+        .map((row) => ({
+          ...row,
+          balance: parseQty(
+            balances.find((b) => b.batchId === row.id && b.warehouseId === warehouseId)?.quantity ?? "0",
+          ),
+        }))
+        .filter((row) => Number.isFinite(row.balance) && row.balance > 0)
+        .sort((a, b) => (a.expiresOn ?? "9999-12-31").localeCompare(b.expiresOn ?? "9999-12-31"));
+      const stockUomId = uoms.find((unit) => unit.isStockKeeping)?.uomId ?? uomId;
+      type IssueLine = {
+        warehouseId: string;
+        productVariantId: string;
+        batchId: string;
+        quantity: string;
+        uomId: string;
+        sources: { sourceLineId: string; quantity: string }[];
+      };
+      let lines: IssueLine[];
+      if (batchId) {
+        const sources =
+          sourceRows.length > 0
+            ? sourceRows
+            : await allocateIssueSources(
+                {
+                  batchId,
+                  warehouseId,
+                  quantity,
+                  stockUomId,
+                },
+                t,
+              );
+        lines = [
+          {
+            warehouseId,
+            productVariantId: variantId,
+            batchId,
+            quantity,
+            uomId,
+            sources,
+          },
+        ];
+      } else {
+        // No manual lot: auto-split by available lots (FEFO) and declare receipt sources.
+        const out: IssueLine[] = [];
+        let remaining = qty;
+        for (const row of variantBatches) {
+          if (remaining <= 0) break;
+          const take = Math.min(remaining, row.balance);
+          if (take <= 0) continue;
+          const quantityStr = take.toFixed(3);
+          const sources = await allocateIssueSources(
+            {
+              batchId: row.id,
+              warehouseId,
+              quantity: quantityStr,
+              stockUomId,
+            },
+            t,
+          );
+          out.push({
+            warehouseId,
+            productVariantId: variantId,
+            batchId: row.id,
+            quantity: quantityStr,
+            uomId,
+            sources,
+          });
+          remaining = Math.round((remaining - take) * 1000) / 1000;
+        }
+        if (remaining > 0 || !out.length) {
+          throw new Error(t("trading.lotAutoInsufficient"));
+        }
+        lines = out;
+      }
+      const input = {
+        purpose: "partner_transfer" as const,
+        note: embedDestinationPartner(undefined, createPartnerId),
+        lines,
+      };
+      const response = await adminApi("/api/v1/issues", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (!response.ok) throw await responseError(response, t);
+      const doc = (await response.json()).data as Document;
+      setSelected(doc);
+      setDestinationPartnerId(createPartnerId);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("admin.loadFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function act(action: "submit" | "confirm" | "cancel") {
+    if (!selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await adminApi(`/api/v1/issues/${selected.id}/${action}`, {
+        method: "POST",
+        headers: {
+          "if-match": String(selected.version),
+          ...(action === "confirm" ? { "idempotency-key": crypto.randomUUID() } : {}),
+        },
+        body: "{}",
+      });
+      if (!response.ok) throw await responseError(response, t);
+      const detail = await adminApi(`/api/v1/issues/${selected.id}`);
+      if (!detail.ok) throw await responseError(detail, t);
+      setSelected((await detail.json()).data as Document);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("admin.loadFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createAndConfirmNotice() {
+    if (!selected || !destinationPartnerId) return;
+    setBusy(true);
+    setError("");
+    setNoticeMessage("");
+    try {
+      const create = await adminApi("/api/v1/transfers", {
+        method: "POST",
+        headers: { "idempotency-key": crypto.randomUUID() },
+        body: JSON.stringify({
+          linkedIssueId: selected.id,
+          destinationPartnerId,
+          note: transferNote.trim() || undefined,
+        }),
+      });
+      if (!create.ok) throw await responseError(create, t);
+      const transfer = (await create.json()).data as { id: string; version: number; status: string };
+      if (transfer.status === "draft") {
+        const confirm = await adminApi(`/api/v1/transfers/${transfer.id}/confirm`, {
+          method: "POST",
+          headers: {
+            "if-match": String(transfer.version),
+            "idempotency-key": crypto.randomUUID(),
+          },
+          body: "{}",
+        });
+        if (!confirm.ok) throw await responseError(confirm, t);
+      }
+      setNoticeMessage(t("trading.partnerOutboundNoticeSent"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("admin.loadFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function select(id: string) {
+    try {
+      const response = await adminApi(`/api/v1/issues/${id}`);
+      if (!response.ok) throw await responseError(response, t);
+      setSelected((await response.json()).data as Document);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("admin.loadFailed"));
+    }
+  }
+
+  useEffect(() => {
+    if (!presetIssueId) return;
+    let cancelled = false;
+    void adminApi(`/api/v1/issues/${presetIssueId}`)
+      .then(async (response) => {
+        if (!response.ok) throw await responseError(response, t);
+        if (!cancelled) setSelected((await response.json()).data as Document);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [presetIssueId, t]);
+
+  const stockKeepingUom = uoms.find((unit) => unit.isStockKeeping)?.uomId ?? uomId;
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-semibold">{t("trading.partnerOutboundTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{t("trading.partnerOutboundHint")}</p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>{t("trading.partnerOutboundStepCreate")}</li>
+          <li>{t("trading.partnerOutboundStepApprove")}</li>
+          <li>{t("trading.partnerOutboundStepConfirm")}</li>
+          <li>{t("trading.partnerOutboundStepNotify")}</li>
+        </ol>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Button type="button" variant="outline" asChild>
+            <Link href="/trading/approvals">{t("trading.partnerOutboundApprovals")}</Link>
+          </Button>
+          <Button type="button" variant="outline" asChild>
+            <Link href="/pos">{t("nav.pos")}</Link>
+          </Button>
+        </div>
+      </header>
+
+      <form onSubmit={createDraft} className="grid gap-3 rounded border p-4 sm:grid-cols-2">
+        <h2 className="sm:col-span-2 font-semibold">{t("trading.partnerOutboundCreateIssue")}</h2>
+        <label className="text-sm sm:col-span-2">
+          {t("trading.partnerOutboundRecipient")}
+          <select
+            className="mt-1 w-full border p-2"
+            required
+            value={createPartnerId}
+            onChange={(event) => setCreatePartnerId(event.target.value)}
+          >
+            <option value="">—</option>
+            {transferPartners.map((partner) => (
+              <option key={partner.id} value={partner.id}>
+                {partner.displayName}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {transferPartners.length
+              ? t("trading.partnerOutboundRecipientHint")
+              : t("trading.partnerOutboundNoPartners")}
+          </span>
+        </label>
+        <label className="text-sm">
+          Product / variant
+          <select
+            className="mt-1 w-full border p-2"
+            value={variantId}
+            required
+            onChange={(event) => {
+              setVariantId(event.target.value);
+              setBatchId("");
+              setIssueSources([]);
+              setSourceRows([]);
+              setNextSourceCursor(null);
+            }}
+          >
+            <option value="">—</option>
+            {variants.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Warehouse
+          <select
+            className="mt-1 w-full border p-2"
+            value={warehouseId}
+            required
+            onChange={(event) => {
+              setWarehouseId(event.target.value);
+              setIssueSources([]);
+              setSourceRows([]);
+              setNextSourceCursor(null);
+            }}
+          >
+            <option value="">—</option>
+            {warehouses.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+          {warehouses.length === 0 && (
+            <p className="mt-1 text-sm text-destructive" role="status">
+              No warehouse in scope. Admin must assign membership warehouse, then re-login.
+            </p>
+          )}
+        </label>
+        <label className="text-sm">
+          Quantity
+          <input
+            className="mt-1 w-full border p-2"
+            required
+            type="text"
+            inputMode="decimal"
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+          />
+        </label>
+        <label className="text-sm sm:col-span-2">
+          UoM
+          <select
+            className="mt-1 w-full border p-2"
+            value={uomId}
+            required
+            onChange={(event) => setUomId(event.target.value)}
+          >
+            {uoms.map((row) => (
+              <option key={row.uomId} value={row.uomId}>
+                {row.isStockKeeping ? "Stock UoM" : "Pack UoM"} · {row.factorToStockUom}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="sm:col-span-2 text-sm text-muted-foreground">
+          {t("trading.purposePartnerTransfer")} — purpose locked for this wizard.
+        </p>
+        <p className="sm:col-span-2 text-xs text-muted-foreground">{t("trading.lotAutoHint")}</p>
+        <label className="sm:col-span-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={manualLot}
+            onChange={(event) => {
+              const on = event.target.checked;
+              setManualLot(on);
+              if (!on) {
+                setBatchId("");
+                setIssueSources([]);
+                setSourceRows([]);
+                setNextSourceCursor(null);
+              }
+            }}
+          />
+          {t("trading.lotManualToggle")}
+        </label>
+        {manualLot ? (
+          <>
+            <label className="text-sm sm:col-span-2">
+              {t("trading.lotManualLabel")}
+              <select
+                className="mt-1 w-full border p-2"
+                value={batchId}
+                required
+                onChange={(event) => {
+                  setBatchId(event.target.value);
+                  setIssueSources([]);
+                  setSourceRows([]);
+                  setNextSourceCursor(null);
+                }}
+              >
+                <option value="">—</option>
+                {batches
+                  .filter((row) => row.productVariantId === variantId)
+                  .map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.localCode}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <section className="space-y-2 rounded border p-3 sm:col-span-2">
+              <h3 className="font-semibold">{t("trading.issueSourcesTitle")}</h3>
+              {sourceRows.map((row, index) => (
+                <div key={index} className="flex flex-wrap gap-2">
+                  <select
+                    className="min-w-56 flex-1 border p-2"
+                    required
+                    value={row.sourceLineId}
+                    onChange={(event) =>
+                      setSourceRows((previous) =>
+                        previous.map((item, i) =>
+                          i === index ? { ...item, sourceLineId: event.target.value } : item,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="">—</option>
+                    {issueSources
+                      .filter((source) => source.uomId === stockKeepingUom)
+                      .map((source) => (
+                        <option key={source.sourceLineId} value={source.sourceLineId}>
+                          {source.documentNumber} · {source.availableQuantity}
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    className="w-36 border p-2"
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={row.quantity}
+                    onChange={(event) =>
+                      setSourceRows((previous) =>
+                        previous.map((item, i) =>
+                          i === index ? { ...item, quantity: event.target.value } : item,
+                        ),
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSourceRows((previous) => previous.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!batchId || !warehouseId}
+                  onClick={() =>
+                    setSourceRows((previous) => [...previous, { sourceLineId: "", quantity: "" }])
+                  }
+                >
+                  Add source
+                </Button>
+                {nextSourceCursor && (
+                  <Button type="button" variant="outline" onClick={() => void moreSources()}>
+                    Load more
+                  </Button>
+                )}
+              </div>
+            </section>
+          </>
+        ) : null}
+        <Button className="sm:col-span-2" disabled={busy} type="submit">
+          {t("trading.partnerOutboundCreateIssue")}
+        </Button>
+      </form>
+
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      {noticeMessage && <p className="text-sm text-muted-foreground">{noticeMessage}</p>}
+
+      {selected && (
+        <section className="space-y-3 rounded border p-4">
+          <p>
+            <strong>{selected.documentNumber}</strong> · {statusLabel(t, selected.status)}
+          </p>
+          {(() => {
+            const partnerId =
+              parseDestinationPartner(selected.note) || destinationPartnerId || createPartnerId;
+            const partner = transferPartners.find((row) => row.id === partnerId);
+            return partner ? (
+              <p className="text-sm text-muted-foreground">
+                {t("trading.partnerOutboundRecipient")}: <strong>{partner.displayName}</strong>
+              </p>
+            ) : null;
+          })()}
+          {selected.status === "draft" ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("trading.partnerOutboundNextDraft")}
+            </p>
+          ) : null}
+          {selected.status === "pending_approval" ? (
+            <div className="space-y-1 text-sm text-muted-foreground" role="status">
+              <p>{t("trading.partnerOutboundNextPending")}</p>
+              <p>{t("trading.partnerOutboundApproveElsewhere")}</p>
+              {selected.lines.some((line) => !line.sources?.length) ? (
+                <p className="text-amber-700 dark:text-amber-400">
+                  {t("trading.partnerOutboundMissingSources")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {selected.status === "approved" ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("trading.partnerOutboundNextApproved")}
+            </p>
+          ) : null}
+          {selected.status === "confirmed" && !transferEligible ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("trading.partnerOutboundNextNotifyGate")}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {selected.status === "draft" && (
+              <Button disabled={busy} onClick={() => void act("submit")}>
+                {t("trading.partnerOutboundSubmit")}
+              </Button>
+            )}
+            {selected.status === "pending_approval" && (
+              <Button variant="outline" asChild>
+                <Link href="/trading/approvals">{t("trading.partnerOutboundApprovals")}</Link>
+              </Button>
+            )}
+            {selected.status === "approved" && (
+              <Button
+                disabled={busy || selected.approval?.state !== "approved"}
+                onClick={() => void act("confirm")}
+              >
+                {t("trading.partnerOutboundConfirmIssue")}
+              </Button>
+            )}
+            {["draft", "pending_approval", "approved"].includes(selected.status) && (
+              <Button variant="outline" disabled={busy} onClick={() => void act("cancel")}>
+                {t("trading.partnerOutboundCancel")}
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link href={`/trading/issues/${selected.id}`}>{t("trading.partnerOutboundOpenIssue")}</Link>
+            </Button>
+          </div>
+          {selected.status === "confirmed" && transferEligible && (
+            <div className="rounded border border-primary/40 bg-muted/30 p-3 space-y-2">
+              <p className="text-sm font-medium">{t("trading.partnerOutboundStepNotify")}</p>
+              <label className="block text-sm">
+                {t("trading.partnerOutboundRecipient")}
+                <select
+                  className="mt-1 w-full border p-2"
+                  value={destinationPartnerId}
+                  onChange={(event) => setDestinationPartnerId(event.target.value)}
+                >
+                  <option value="">—</option>
+                  {transferPartners.map((partner) => (
+                    <option key={partner.id} value={partner.id}>
+                      {partner.displayName}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {t("trading.partnerOutboundRecipientHint")}
+                </span>
+              </label>
+              <label className="block text-sm">
+                {t("inbound.note")}
+                <input
+                  className="mt-1 w-full border p-2"
+                  value={transferNote}
+                  onChange={(event) => setTransferNote(event.target.value)}
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={busy || !destinationPartnerId} onClick={() => void createAndConfirmNotice()}>
+                  {t("trading.partnerOutboundNotify")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">{t("trading.partnerOutboundListHint")}</h2>
+        <ul className="space-y-2">
+          {partnerDocs.map((doc) => (
+            <li key={doc.id} className="flex flex-wrap items-center gap-3">
+              <button type="button" className="underline" onClick={() => void select(doc.id)}>
+                {doc.documentNumber} · {statusLabel(t, doc.status)} ·{" "}
+                {new Date(doc.createdAt).toLocaleDateString()}
+              </button>
+              <Link className="text-sm underline" href={`/trading/issues/${doc.id}`}>
+                {t("trading.partnerOutboundOpenIssue")}
+              </Link>
+            </li>
+          ))}
+          {partnerDocs.length === 0 && (
+            <li className="text-sm text-muted-foreground">{t("trading.emptyHistory")}</li>
+          )}
+        </ul>
+        {manualLot && batchId ? (
+          <p className="text-xs text-muted-foreground">
+            On-hand:{" "}
+            {balances.find((row) => row.batchId === batchId && row.warehouseId === warehouseId)
+              ?.quantity ?? "—"}
+          </p>
+        ) : null}
+      </section>
+    </main>
+  );
+}

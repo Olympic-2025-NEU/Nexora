@@ -1,23 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/app/i18n/LocaleProvider";
 import {
   clearSession,
   fetchMe,
   getAccessToken,
+  getCachedMe,
   type MeResponse,
 } from "@/app/lib/session";
-import { Button } from "@/app/components/ui/button";
-import { AppNav } from "./AppNav";
+import {
+  AppSidebar,
+  readSidebarPinned,
+  writeSidebarPinned,
+} from "./AppSidebar";
 import { MobileDrawer } from "./MobileDrawer";
-import { UserMenu } from "./UserMenu";
+import { SystemHeader } from "./SystemHeader";
 import { APP_NAV, filterNavByRoles } from "./nav-config";
+
+function WorkspaceLoading() {
+  const t = useT();
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
+      {t("shell.loadingSession")}
+    </div>
+  );
+}
 
 function redirectToLogin(pathname: string, search: string): void {
   const next = `${pathname}${search}`;
@@ -25,18 +35,27 @@ function redirectToLogin(pathname: string, search: string): void {
   window.location.replace(`/login${qs}`);
 }
 
-/** One shared ERP shell; system admin is reached via user menu. */
+/** One shared ERP shell; system admin is reached via user menu / settings flyout. */
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
   const pathname = usePathname();
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [me, setMe] = useState<MeResponse | null>(() => getCachedMe());
+  const [loading, setLoading] = useState(() => !getCachedMe());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Read pin state synchronously so remounts never flash collapsed → expanded.
+  const [pinned, setPinned] = useState(() => readSidebarPinned());
 
-  const isLoginPassthrough = pathname === "/admin/login";
+  const isPublicPassthrough =
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/logout" ||
+    pathname === "/reset-password" ||
+    pathname === "/admin/login" ||
+    pathname.startsWith("/passport");
 
+  // Load / refresh session once per shell mount (cached across soft navigations).
   useEffect(() => {
-    if (isLoginPassthrough) return;
+    if (isPublicPassthrough) return;
 
     let cancelled = false;
     void (async () => {
@@ -46,32 +65,94 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (!cancelled) redirectToLogin(pathname, window.location.search);
         return;
       }
-      const next = await fetchMe();
+      const cached = getCachedMe();
+      if (cached) {
+        setMe(cached);
+        setLoading(false);
+      }
+
+      // Retry through HMR / gateway compile blips instead of wiping the session.
+      const delays = [0, 400, 1000];
+      let lastUnavailable = false;
+      for (let i = 0; i < delays.length; i++) {
+        if (delays[i] > 0) {
+          await new Promise((r) => setTimeout(r, delays[i]));
+        }
+        if (cancelled) return;
+        try {
+          const next = await fetchMe({ force: i > 0 });
+          if (cancelled) return;
+          if (!next) {
+            // Only definitive auth loss (401/403 after refresh) returns null.
+            clearSession();
+            redirectToLogin(pathname, window.location.search);
+            return;
+          }
+          setMe(next);
+          setLoading(false);
+          return;
+        } catch {
+          lastUnavailable = true;
+          if (cancelled) return;
+          // Keep trying while the Bearer token is still present.
+          if (!getAccessToken()) {
+            redirectToLogin(pathname, window.location.search);
+            return;
+          }
+        }
+      }
+
+      // Still no /me after retries: prefer cache; otherwise force login (do not hang).
       if (cancelled) return;
-      if (!next) {
-        clearSession();
-        redirectToLogin(pathname, window.location.search);
+      const fallback = getCachedMe();
+      if (fallback) {
+        setMe(fallback);
+        setLoading(false);
         return;
       }
-      setMe(next);
-      setLoading(false);
+      if (lastUnavailable) {
+        clearSession();
+        redirectToLogin(pathname, window.location.search);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [isLoginPassthrough, pathname]);
+    // Intentionally omit pathname — avoid /me on every soft navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount / public-gate only
+  }, [isPublicPassthrough]);
 
-  if (isLoginPassthrough) {
+  // Soft navigations: only ensure the token is still present.
+  useEffect(() => {
+    if (isPublicPassthrough) return;
+    if (!getAccessToken()) {
+      redirectToLogin(pathname, window.location.search);
+    }
+  }, [isPublicPassthrough, pathname]);
+
+  const navGroups = useMemo(
+    () => (me ? filterNavByRoles(APP_NAV, me.roles) : []),
+    [me],
+  );
+
+  if (isPublicPassthrough) {
     return <>{children}</>;
   }
 
   // Always keep `{children}` in the tree so Instant Navigation can validate
   // page segments (Next.js drops validation when a Client shell omits children).
+  // Prefer chrome + content loader over a blank full-screen gate when possible.
   if (loading || !me) {
     return (
-      <div className="flex min-h-full flex-col bg-background text-foreground">
-        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-          {t("shell.redirectLogin")}
+      <div className="flex min-h-full bg-background text-foreground">
+        <div className="sticky top-0 hidden h-screen w-16 shrink-0 border-r border-border bg-card md:block" />
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+          <div className="h-14 shrink-0 border-b border-border" />
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            {/* Always the same on SSR + first client paint: getAccessToken() is
+                sessionStorage-only and would hydrate as "redirectLogin" vs "loadingSession". */}
+            {t("shell.loadingSession")}
+          </div>
         </div>
         <div className="hidden" aria-hidden>
           {children}
@@ -81,54 +162,45 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const roles = me.roles;
-  const navItems = filterNavByRoles(APP_NAV, roles);
+  const collapsed = !pinned;
 
   return (
-    <div className="flex min-h-full flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
-        <div className="mx-auto flex w-full items-center justify-between gap-3 px-4 py-3 lg:px-6">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="md:hidden"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={t("nav.menu")}
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
-            <Link href="/catalog/products" className="flex items-center gap-2">
-              <Image
-                src="/assets/Nexora.png"
-                alt={t("brand.name")}
-                width={32}
-                height={32}
-                className="h-8 w-8"
-                priority
-              />
-              <span className="font-semibold tracking-tight">{t("shell.appTitle")}</span>
-            </Link>
-          </div>
-          <UserMenu
-            userId={me.userId}
-            displayName={me.displayName}
-            roles={roles}
-          />
-        </div>
-        <nav className="mx-auto hidden w-full px-4 pb-3 md:block lg:px-6" aria-label={t("shell.appTitle")}>
-          <AppNav items={navItems} />
-        </nav>
-      </header>
+    <div className="flex min-h-full bg-background text-foreground" data-purpose="app-body-container">
+      <div className="sticky top-0 z-40 hidden h-screen md:flex">
+        <AppSidebar
+          groups={navGroups}
+          collapsed={collapsed}
+          pinned={pinned}
+          hoverFlyout
+          onPinnedChange={(next) => {
+            setPinned(next);
+            writeSidebarPinned(next);
+          }}
+        />
+      </div>
 
-      <MobileDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        items={navItems}
-        roles={roles}
-      />
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <SystemHeader
+          userId={me.userId}
+          displayName={me.displayName}
+          roles={roles}
+          onOpenMobileNav={() => setDrawerOpen(true)}
+        />
 
-      <main className="mx-auto w-full flex-1 px-4 py-6 lg:px-6">{children}</main>
+        <MobileDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          groups={navGroups}
+          roles={roles}
+        />
+
+        <main
+          className="w-full flex-1 px-4 py-6 lg:px-6"
+          data-purpose="workspace-content"
+        >
+          <Suspense fallback={<WorkspaceLoading />}>{children}</Suspense>
+        </main>
+      </div>
     </div>
   );
 }

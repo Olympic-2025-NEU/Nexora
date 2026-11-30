@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import type { PrismaClient } from "@prisma/client";
 import { FederationContractError, validateFederationEnvelope } from "../contracts/events/federation";
 import { PermanentDeliveryError, type OutboxHandler } from "../platform/outbox/message";
+import { processReachableUrl } from "../platform/federation/partner-url-reachability";
 import { validatePartnerUrl } from "../platform/security/ssrf";
 
 type Fetch = typeof fetch;
@@ -80,14 +81,16 @@ export function createFederationOutboundHandler(db: PrismaClient, issuerInstance
       }) as Connection | null;
       if (!connection || connection.status !== "active" || connection.partner.status !== "active")
         throw new PermanentDeliveryError("PARTNER_CONNECTION_INACTIVE");
-      endpointHost = validateUrl(connection.endpointUrl);
-      validateUrl(connection.outboundTokenUrl);
+      const endpointUrl = processReachableUrl(connection.endpointUrl);
+      const outboundTokenUrl = processReachableUrl(connection.outboundTokenUrl);
+      endpointHost = validateUrl(endpointUrl);
+      validateUrl(outboundTokenUrl);
       const secret = await resolveSecret(connection.outboundSecretRef);
       const token = async () => {
         const form = new URLSearchParams({ grant_type: "client_credentials",
           client_id: connection.outboundClientId, client_secret: secret,
           scope: "federation:write", audience: connection.outboundAudience });
-        const response = await fetcher(connection.outboundTokenUrl, { method: "POST",
+        const response = await fetcher(outboundTokenUrl, { method: "POST",
           headers: { "content-type": "application/x-www-form-urlencoded" }, body: form,
           signal: AbortSignal.timeout(5_000), redirect: "error" });
         if (response.status === 400 || response.status === 401 || response.status === 403)
@@ -101,7 +104,7 @@ export function createFederationOutboundHandler(db: PrismaClient, issuerInstance
       let bearer = await token();
       let response: Response | undefined;
       for (let index = 0; index < 2; index++) {
-        response = await fetcher(connection.endpointUrl, { method: "POST",
+        response = await fetcher(endpointUrl, { method: "POST",
           headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json",
             "x-correlation-id": checked.envelope.correlationId },
           body: raw, signal: AbortSignal.timeout(10_000), redirect: "error" });

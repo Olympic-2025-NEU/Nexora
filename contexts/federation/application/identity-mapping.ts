@@ -21,7 +21,8 @@ function traceId(envelope: Payload, lot: Lot): string {
   return `${envelope.eventId}:${lot.sourceLineId}`;
 }
 function summary(envelope: Payload, lot: Lot) {
-  // Explicit partner allowlist. Never copy remote product master data or raw document.
+  // Explicit partner allowlist. Trace summary never copies raw documents/pricing/images.
+  // Receiving may materialize a minimal local catalog row from lots[].productSnapshot (name/sku only).
   return { schemaVersion: envelope.schemaVersion, sharingPolicyVersion: envelope.sharingPolicyVersion,
     assertedBy: envelope.issuerInstanceId, originLot: lot.originLot,
     senderBatch: lot.senderBatch, sourceLineId: lot.sourceLineId,
@@ -195,7 +196,7 @@ export async function resolveInbox(tx: Tx, inboxId: string): Promise<"validated"
 /** Staff binding uses the issuer-qualified identifiers in a verified inbox, never SKU/name. */
 export async function bindExternalLotInTx(tx: Tx, input: { inboxId: string; sourceLineId: string;
   localBatchId: string }, roles: readonly string[]): Promise<string> {
-  if (!roles.some((role) => ["administrator", "staff"].includes(role.toLowerCase())))
+  if (!roles.some((role) => ["administrator", "warehouse_staff", "warehouse_manager"].includes(role.toLowerCase())))
     throw new MappingError("MAPPING_FORBIDDEN", 403);
   await tx.$queryRaw`SELECT id FROM federation.inbox_message WHERE id = ${input.inboxId}::uuid FOR UPDATE`;
   const inbox = await tx.inboxMessage.findUnique({ where: { id: input.inboxId } });

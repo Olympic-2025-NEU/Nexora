@@ -20,7 +20,9 @@ import {
   requireText,
 } from "@/contexts/catalog/application/http";
 import { catalogAuditRecorder, catalogRepos } from "@/composition/catalog";
+import { warehouseScope } from "@/composition/inventory";
 import { resolveUserActor } from "@/composition/system";
+import { getPrismaClient } from "@/platform/persistence/prisma";
 
 export async function GET(request: NextRequest): Promise<Response> {
   const requestId = request.headers.get("x-request-id");
@@ -57,8 +59,29 @@ export async function GET(request: NextRequest): Promise<Response> {
       ...(cursor ? { cursorId: decodeIdCursor(cursor) } : {}),
       limit,
     });
+    const productIds = page.items.map((item) => item.id);
+    const scopeIds = warehouseScope(actor);
+    const stockByProduct = new Map<string, string>();
+    if (productIds.length > 0 && (scopeIds === undefined || scopeIds.length > 0)) {
+      const sums = await getPrismaClient().stockBalance.groupBy({
+        by: ["productId"],
+        where: {
+          productId: { in: productIds },
+          ...(scopeIds ? { warehouseId: { in: [...scopeIds] } } : {}),
+        },
+        _sum: { quantity: true },
+      });
+      for (const row of sums) {
+        stockByProduct.set(row.productId, row._sum.quantity?.toFixed() ?? "0");
+      }
+    }
     return okList(
-      page.items.map(projectProduct),
+      page.items.map((item) =>
+        projectProduct({
+          ...item,
+          stockOnHand: stockByProduct.get(item.id) ?? "0",
+        }),
+      ),
       {
         limit,
         nextCursor: page.nextCursorId ? encodeCursor(page.nextCursorId) : null,
@@ -118,12 +141,17 @@ export async function POST(request: NextRequest): Promise<Response> {
             createdBySub: sub,
           });
           if (sku || barcode) {
+            const baseUomId =
+              typeof attributes.baseUomId === "string" && isUuid(attributes.baseUomId)
+                ? attributes.baseUomId
+                : undefined;
             await repos.createVariant({
               id: randomUUID(),
               productId,
               sku: sku || null,
               barcode: barcode || null,
               createdBySub: sub,
+              ...(baseUomId ? { stockUomId: baseUomId } : {}),
             });
           }
           await catalogAuditRecorder().record(ctx.tx, {

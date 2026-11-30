@@ -7,14 +7,17 @@
  */
 export {
   adminApi,
-  clearAdminSession as clearSession,
   getAdminAccessToken as getAccessToken,
   getAdminRefreshToken as getRefreshToken,
   setAdminAccessToken,
   setAdminSession as setSession,
 } from "./admin-api";
 
-import { adminApi, clearAdminSession, getAdminAccessToken } from "./admin-api";
+import {
+  adminApi,
+  clearAdminSession,
+  getAdminAccessToken,
+} from "./admin-api";
 
 export type MeResponse = {
   userId: string;
@@ -24,29 +27,85 @@ export type MeResponse = {
   displayName: string;
 };
 
+const ME_TTL_MS = 5 * 60_000;
+let meCache: { me: MeResponse; at: number } | null = null;
+
+export function getCachedMe(): MeResponse | null {
+  if (!getAdminAccessToken()) {
+    meCache = null;
+    return null;
+  }
+  if (!meCache) return null;
+  if (Date.now() - meCache.at > ME_TTL_MS) {
+    meCache = null;
+    return null;
+  }
+  return meCache.me;
+}
+
+export function clearMeCache(): void {
+  meCache = null;
+}
+
+export function clearSession(): void {
+  clearMeCache();
+  clearAdminSession();
+}
+
 export function hasSession(): boolean {
   return Boolean(getAdminAccessToken());
 }
 
 export function logoutAndRedirect(to = "/"): void {
-  clearAdminSession();
+  clearSession();
   if (typeof window !== "undefined") {
     window.location.replace(to);
   }
 }
 
-export async function fetchMe(): Promise<MeResponse | null> {
-  if (!getAdminAccessToken()) return null;
-  const res = await adminApi("/api/v1/me");
-  if (!res.ok) return null;
-  return (await res.json()) as MeResponse;
+let meInFlight: Promise<MeResponse | null> | null = null;
+
+export async function fetchMe(options?: { force?: boolean }): Promise<MeResponse | null> {
+  if (!getAdminAccessToken()) {
+    clearMeCache();
+    meInFlight = null;
+    return null;
+  }
+  if (!options?.force) {
+    const cached = getCachedMe();
+    if (cached) return cached;
+  }
+  // Deduplicate concurrent /me calls (StrictMode remounts + flaky gateway HMR).
+  if (meInFlight) return meInFlight;
+  meInFlight = (async () => {
+    try {
+      const res = await adminApi("/api/v1/me");
+      if (!res.ok) {
+        clearMeCache();
+        // 401 after refresh, or membership/auth reject (403): treat as dead session.
+        // 5xx / transient blips must not wipe tokens — callers keep retrying.
+        if (res.status === 401 || res.status === 403) return null;
+        throw new Error(`ME_UNAVAILABLE_${res.status}`);
+      }
+      const me = (await res.json()) as MeResponse;
+      meCache = { me, at: Date.now() };
+      return me;
+    } finally {
+      meInFlight = null;
+    }
+  })();
+  return meInFlight;
 }
 
 export async function loginWithPassword(input: {
   username: string;
   password: string;
   totp?: string;
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<
+  | { ok: true }
+  | { ok: false; code: "MFA_REQUIRED"; message: string }
+  | { ok: false; code?: string; message: string }
+> {
   const res = await fetch("/auth/dev-token", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -59,15 +118,22 @@ export async function loginWithPassword(input: {
   const json = (await res.json()) as {
     error?: string;
     message?: string;
+    detail?: string;
     data?: { accessToken?: string; refreshToken?: string | null };
   };
   if (!res.ok || !json.data?.accessToken) {
+    const message = json.message ?? json.detail ?? json.error ?? `HTTP ${res.status}`;
+    if (json.error === "MFA_REQUIRED") {
+      return { ok: false, code: "MFA_REQUIRED", message };
+    }
     return {
       ok: false,
-      message: json.message ?? json.error ?? `HTTP ${res.status}`,
+      code: json.error,
+      message,
     };
   }
   const { setAdminSession } = await import("./admin-api");
+  clearMeCache();
   setAdminSession({
     accessToken: json.data.accessToken,
     refreshToken: json.data.refreshToken,

@@ -14,14 +14,15 @@ function parseLines(raw: unknown, edit: boolean): ActualInput[] {
   return raw.map((value) => {
     const line = assertBody(value, edit
       ? ["sourceLineId", "actualQuantity", "localBatchId", "warehouseId", "discrepancyReason"]
-      : ["sourceLineId", "localBatchId", "warehouseId", "actualQuantity", "unit"]);
-    for (const key of edit ? ["sourceLineId"] : ["sourceLineId", "localBatchId", "warehouseId"]) {
-      if (!isUuid(line[key])) throw new DomainError(`${key.toUpperCase()}_INVALID`, 422);
-    }
+      : ["sourceLineId", "warehouseId", "actualQuantity", "unit", "localBatchId"]);
+    if (!isUuid(line.sourceLineId)) throw new DomainError("SOURCELINEID_INVALID", 422);
+    if (!edit && !isUuid(line.warehouseId)) throw new DomainError("WAREHOUSEID_INVALID", 422);
     if (edit) {
-      for (const key of ["localBatchId", "warehouseId"]) {
+      for (const key of ["localBatchId", "warehouseId"] as const) {
         if (line[key] !== undefined && !isUuid(line[key])) throw new DomainError(`${key.toUpperCase()}_INVALID`, 422);
       }
+    } else if (line.localBatchId !== undefined && !isUuid(line.localBatchId)) {
+      throw new DomainError("LOCALBATCHID_INVALID", 422);
     }
     if ((!edit || line.actualQuantity !== undefined) && typeof line.actualQuantity !== "string") {
       throw new DomainError("QUANTITY_INVALID", 422);

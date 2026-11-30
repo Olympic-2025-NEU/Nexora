@@ -5,7 +5,9 @@ import { serializeDomainEvent, WORKFLOW_EVENT_TYPES } from "../../contracts/even
 import { appendOutbox } from "../outbox/writer";
 import { auditApproval, getApproval, transition } from "./approval-repository";
 import { ApprovalNotReadyError, ApprovalScopeError, DecisionConflictError, SelfApprovalError,
-  SnapshotMismatchError, VersionConflictError, hasScope, type ActorResolver, type Decision } from "./approval-request";
+  SnapshotMismatchError, VersionConflictError, canDecideApproval, canDecideApprovals,
+  hasScope, isAdministrator,
+  type ActorResolver, type Decision } from "./approval-request";
 
 export async function createRequest(tx: Prisma.TransactionClient, input: {
   documentId: string; submittedDocumentVersion: number; creatorSub: string;
@@ -40,17 +42,23 @@ export async function recordDecisionIntent(tx: Prisma.TransactionClient, resolve
   flowableTaskId: string; expectedVersion: number;
 }) {
   const actor = await resolver(input.actorSub);
-  if (!actor?.active || actor.role !== "approver") throw new ApprovalScopeError("Approver membership inactive or missing");
+  if (!canDecideApprovals(actor)) {
+    throw new ApprovalScopeError("Approver membership inactive or missing");
+  }
   const row = await getApproval(tx, input.approvalRequestId);
   if (!row) throw new ApprovalNotReadyError("Approval request missing");
-  if (!hasScope(actor, row.warehouseIds, "approver")) throw new ApprovalScopeError("Warehouse scope incomplete");
+  if (!canDecideApproval(actor, row.warehouseIds)) {
+    throw new ApprovalScopeError("Warehouse scope incomplete");
+  }
   if (row.state === "decision_pending") {
     if (row.decisionRequestedBySub === actor.sub && row.decisionIntent === input.decision &&
         row.flowableTaskId === input.flowableTaskId && row.decisionIntentReason === (input.reason?.trim() || null)) return row;
     throw new DecisionConflictError("Another decision is pending");
   }
   if (row.state !== "pending") throw new ApprovalNotReadyError("Approval not pending");
-  if (actor.sub === row.creatorSub) throw new SelfApprovalError("Creator cannot approve own request");
+  if (actor.sub === row.creatorSub && !isAdministrator(actor)) {
+    throw new SelfApprovalError("Creator cannot approve own request");
+  }
   if (row.version !== input.expectedVersion) throw new VersionConflictError("Approval version changed");
   if (!["approved", "rejected"].includes(input.decision) || !input.flowableTaskId ||
       (input.decision === "rejected" && !input.reason?.trim())) throw new Error("Invalid approval decision");

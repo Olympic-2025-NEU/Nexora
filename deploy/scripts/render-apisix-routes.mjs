@@ -4,16 +4,22 @@
  * substituted from an instance env file. APISIX standalone YAML does not expand ${VAR}.
  * When deploy/certs/local.pem + local-key.pem exist, append an ssls entry for HTTPS.
  *
- * Usage: node deploy/scripts/render-apisix-routes.mjs deploy/instances/a.env
+ * Usage:
+ *   node deploy/scripts/render-apisix-routes.mjs deploy/instances/a.env
+ *   node deploy/scripts/render-apisix-routes.mjs deploy/instances/a.env --erp-upstream=host.docker.internal:3000
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 
-const envFile = process.argv[2];
+const args = process.argv.slice(2);
+const envFile = args.find((a) => !a.startsWith("--"));
+const erpUpstreamArg = args.find((a) => a.startsWith("--erp-upstream="))?.slice("--erp-upstream=".length);
 if (!envFile) {
-  console.error("Usage: node deploy/scripts/render-apisix-routes.mjs <instance.env>");
+  console.error(
+    "Usage: node deploy/scripts/render-apisix-routes.mjs <instance.env> [--erp-upstream=host:port]",
+  );
   process.exit(1);
 }
 
@@ -27,7 +33,7 @@ for (const key of required) {
   }
 }
 
-const erpUpstream = (env.ERP_UPSTREAM || "erp:3000").trim();
+const erpUpstream = (erpUpstreamArg || env.ERP_UPSTREAM || "erp:3000").trim();
 const template = readFileSync(resolve(root, "apisix/routes.yaml"), "utf8");
 let rendered = template
   .replaceAll("${OIDC_BASE_URL}", env.OIDC_BASE_URL)

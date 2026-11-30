@@ -15,9 +15,10 @@
   "roles": {
     "realm": [
       { "name": "administrator" },
-      { "name": "staff" },
-      { "name": "approver" },
-      { "name": "viewer" }
+      { "name": "warehouse_staff" },
+      { "name": "warehouse_manager" },
+      { "name": "cashier" },
+      { "name": "auditor" }
     ]
   },
 

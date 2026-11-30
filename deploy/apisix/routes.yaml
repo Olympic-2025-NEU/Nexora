@@ -146,6 +146,23 @@ routes:
         key: remote_addr
         rejected_code: 429
 
+  # P14 — public invoice trace + incident submit (anonymous)
+  - id: public-invoice-trace-v1
+    uri: /api/v1/public/orders/trace/*
+    methods: [GET, HEAD, POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
   - id: public-evidence-v1
     uri: /api/v1/public/evidence/*
     methods: [GET, HEAD]
@@ -231,6 +248,74 @@ routes:
   # -------------------------------------------------------------------------
   - id: federation-connectivity-v1
     uri: /api/v1/federation/connectivity
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+        scope_claim_name: scope
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5c. Partner link hello — public identity health-check (no M2M)
+  # -------------------------------------------------------------------------
+  - id: federation-hello-v1
+    uri: /api/v1/federation/hello
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 30
+        burst: 15
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5d. Partner link-requests — public invite ingest (admin must accept)
+  # -------------------------------------------------------------------------
+  - id: federation-link-requests-v1
+    uri: /api/v1/federation/link-requests
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5e. Partner link accept/reject callback — M2M (pending initiator allowed)
+  # -------------------------------------------------------------------------
+  - id: federation-link-accept-v1
+    uri: /api/v1/federation/link-requests/accept
     methods: [POST]
     upstream:
       type: roundrobin
@@ -359,7 +444,9 @@ routes:
 
   - id: erp-next-static
     uri: /_next/*
+    # GET/HEAD for assets; enable_websocket for Turbopack/Webpack HMR when ERP_UPSTREAM is host Next.
     methods: [GET, HEAD]
+    enable_websocket: true
     upstream:
       type: roundrobin
       nodes:
@@ -372,6 +459,7 @@ routes:
         burst: 100
         key: remote_addr
         rejected_code: 429
+
 
   - id: erp-admin-ui
     uri: /admin*
@@ -483,6 +571,35 @@ routes:
       limit-req:
         rate: 30
         burst: 15
+        key: remote_addr
+        rejected_code: 429
+
+  # Featured ERP shell routes (login redirects to /dashboard; nav uses flat paths).
+  - id: erp-featured-ui
+    uris:
+      - /dashboard*
+      - /products*
+      - /categories*
+      - /uom*
+      - /batches*
+      - /pricing*
+      - /orders*
+      - /pos*
+      - /assistant*
+      - /ai*
+      - /theme*
+      - /auth*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
         key: remote_addr
         rejected_code: 429
 

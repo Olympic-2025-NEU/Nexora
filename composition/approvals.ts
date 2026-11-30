@@ -3,15 +3,32 @@ import type { Prisma } from "@prisma/client";
 import type { Actor } from "@/platform/identity/actor";
 import { getPrismaClient } from "@/platform/persistence/prisma";
 import { FlowableClient } from "@/platform/workflow/flowable-client";
-import { hasScope, type Decision } from "@/platform/workflow/approval-request";
+import {
+  canDecideApproval,
+  isAdministrator,
+  WAREHOUSE_MANAGER_ROLE,
+  type Decision,
+} from "@/platform/workflow/approval-request";
 import { recordDecisionIntent } from "@/platform/workflow/approval-service";
 import { DomainError } from "@/platform/kernel/errors";
 import { membershipRepository } from "@/composition/system";
 
+function asApprovalActor(actor: Actor) {
+  return {
+    sub: actor.userId,
+    roles: [...actor.roles],
+    active: true,
+    warehouseIds: [...actor.unitIds],
+  };
+}
+
 export async function approvalInbox(actor: Actor) {
-  if (!actor.roles.includes("approver")) return [];
+  const approvalActor = asApprovalActor(actor);
+  if (!approvalActor.roles.includes(WAREHOUSE_MANAGER_ROLE) && !isAdministrator(approvalActor)) {
+    return [];
+  }
   const engine = FlowableClient.fromEnv();
-  const tasks = await engine.queryTasks({ candidateGroup: "approver" });
+  const tasks = await engine.queryTasks({ candidateGroup: WAREHOUSE_MANAGER_ROLE });
   const db = getPrismaClient();
   const rows = await db.approvalRequest.findMany({
     where: {
@@ -40,15 +57,12 @@ export async function approvalInbox(actor: Actor) {
     evidenceByDocument.set(evidence.documentId, list);
   }
   const now = Date.now();
+  const admin = isAdministrator(approvalActor);
   return rows
     .filter((row) =>
-      row.creatorSub !== actor.userId &&
+      (admin || row.creatorSub !== actor.userId) &&
       row.document.status === "pending_approval" &&
-      hasScope(
-        { sub: actor.userId, role: "approver", active: true, warehouseIds: [...actor.unitIds] },
-        row.warehouseIds,
-        "approver",
-      ) &&
+      canDecideApproval(approvalActor, row.warehouseIds) &&
       tasks.some((task) =>
         task.id === row.flowableTaskId &&
         task.processInstanceId === row.flowableProcessId &&
@@ -80,10 +94,7 @@ export async function decideApproval(
 ) {
   const row = await tx.approvalRequest.findUnique({ where: { id }, include: { document: true } });
   if (!row) throw new DomainError("APPROVAL_NOT_FOUND", 404);
-  if (
-    !Array.isArray(row.warehouseIds) ||
-    row.warehouseIds.some((warehouseId) => !actor.unitIds.includes(String(warehouseId)))
-  ) {
+  if (!canDecideApproval(asApprovalActor(actor), row.warehouseIds)) {
     throw new DomainError("APPROVAL_SCOPE", 403);
   }
   if (row.document.status !== "pending_approval" || row.state !== "pending" || !row.flowableTaskId) {
@@ -99,7 +110,7 @@ export async function decideApproval(
         ? {
           sub,
           active: current.status === "active",
-          role: current.role,
+          roles: current.roles?.length ? [...current.roles] : [current.role],
           warehouseIds: current.warehouseIds,
         }
         : null;

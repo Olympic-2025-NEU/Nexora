@@ -10,7 +10,7 @@ import { resolveUserActor } from "@/composition/system";
 import { StockShortage, type TradingKind, type LineInput, type DocumentInput } from "./documents";
 import type { DocumentStatus } from "../domain/document";
 
-const actions = ["submit", "confirm", "cancel"] as const;
+const actions = ["submit", "approve", "reject", "confirm", "cancel"] as const;
 const statuses = ["draft", "pending_approval", "approved", "confirmed", "cancelled", "rejected"];
 
 function parseLines(raw: unknown, kind: TradingKind): LineInput[] {
@@ -37,11 +37,17 @@ function parseLines(raw: unknown, kind: TradingKind): LineInput[] {
 }
 
 function parseInput(raw: unknown, kind: TradingKind, edit = false) {
-  const body = assertBody(raw, edit ? ["lines", "note"] :
-    ["lines", "note", "purpose", "correctionOfDocumentId", "correctionReason"]);
+  const body = assertBody(raw, edit ? ["lines", "note", "localSupplierId"] :
+    ["lines", "note", "purpose", "correctionOfDocumentId", "correctionReason", "localSupplierId"]);
   if (!edit && body.lines === undefined) throw new DomainError("LINES_INVALID", 422);
   if (body.note !== undefined && (typeof body.note !== "string" || body.note.length > 2000)) {
     throw new DomainError("NOTE_INVALID", 422);
+  }
+  if (body.localSupplierId !== undefined && body.localSupplierId !== null) {
+    if (typeof body.localSupplierId !== "string" || !isUuid(body.localSupplierId)) {
+      throw new DomainError("LOCAL_SUPPLIER_ID_INVALID", 422);
+    }
+    if (kind === "goods_issue") throw new DomainError("FIELD_NOT_ALLOWED", 422);
   }
   if (!edit) {
     for (const key of ["correctionOfDocumentId", "correctionReason"]) {
@@ -77,8 +83,12 @@ export async function tradingRoute(request: NextRequest, kind: TradingKind,
   try {
     if (id && !isUuid(id)) throw new DomainError("DOCUMENT_ID_INVALID", 422);
     const verb = request.method === "GET" ? "read" : action ?? (id ? "edit" : "create");
-    if (action && (!actions.includes(action as typeof actions[number]) ||
-      (kind === "goods_receipt" && action === "submit"))) throw new DomainError("ACTION_NOT_FOUND", 404);
+    if (action && !actions.includes(action as typeof actions[number])) {
+      throw new DomainError("ACTION_NOT_FOUND", 404);
+    }
+    if (action && kind === "goods_issue" && (action === "approve" || action === "reject")) {
+      throw new DomainError("ACTION_NOT_FOUND", 404);
+    }
     const policy = `trading:${kind === "goods_receipt" ? "receipt" : "issue"}:${verb}`;
     if (request.method === "GET") {
       const actor = await resolveUserActor(request);
@@ -114,7 +124,7 @@ export async function tradingRoute(request: NextRequest, kind: TradingKind,
         if (action && id && version !== null) return tradingService.action(args, kind, id,
           action as typeof actions[number], version);
         if (request.method === "PATCH" && id && version !== null) return tradingService.edit(args, kind, id,
-          version, body as { lines?: LineInput[]; note?: string });
+          version, body as { lines?: LineInput[]; note?: string; localSupplierId?: string | null });
         return tradingService.create(args, kind, body as DocumentInput);
       },
     });

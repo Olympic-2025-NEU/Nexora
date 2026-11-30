@@ -56,6 +56,17 @@ const directTransitions = Object.freeze([
   transition("draft", "confirm", "confirmed"),
   transition("draft", "cancel", "cancelled"),
 ]);
+const receiptTransitions = Object.freeze([
+  transition("draft", "edit", "draft"),
+  transition("draft", "submit", "pending_approval"),
+  transition("pending_approval", "approve", "approved", "approver_not_creator", "SELF_DECISION"),
+  transition("pending_approval", "reject", "rejected", "approver_not_creator", "SELF_DECISION"),
+  transition("approved", "confirm", "confirmed"),
+  transition("draft", "confirm", "confirmed"),
+  transition("draft", "cancel", "cancelled"),
+  transition("pending_approval", "cancel", "cancelled"),
+  transition("approved", "cancel", "cancelled"),
+]);
 const issueTransitions = Object.freeze([
   transition("draft", "edit", "draft"),
   transition("draft", "submit", "pending_approval"),
@@ -77,8 +88,8 @@ function fields(extraHeader: readonly string[], extraLine: readonly string[], de
 
 export const DOCUMENT_RULES: Readonly<Record<DocumentType, DocumentRule>> = Object.freeze({
   goods_receipt: Object.freeze({
-    stockEffect: "receipt", requiresApproval: false, reachableStatuses: directStatuses,
-    fields: fields([], ["quantity"]), transitions: directTransitions,
+    stockEffect: "receipt", requiresApproval: true, reachableStatuses: issueStatuses,
+    fields: fields([], ["quantity"]), transitions: receiptTransitions,
   }),
   goods_issue: Object.freeze({
     stockEffect: "issue", requiresApproval: true, reachableStatuses: issueStatuses,
@@ -137,6 +148,8 @@ export type ApprovalSnapshot = Readonly<{
   approvedLineSnapshotSha256?: string;
   currentLineSnapshotSha256?: string;
   actorHasWarehouseScope?: boolean;
+  /** Administrator may self-approve (full operational rights). */
+  actorIsAdministrator?: boolean;
 }>;
 
 export function applyDocumentAction(input: Readonly<{
@@ -158,7 +171,10 @@ export function applyDocumentAction(input: Readonly<{
     if (!input.createdBySub || !input.approval.actorSub) {
       throw new InvalidTransitionError("APPROVAL_NOT_CONFIRMED");
     }
-    if (input.createdBySub === input.approval.actorSub) {
+    if (
+      input.createdBySub === input.approval.actorSub &&
+      !input.approval.actorIsAdministrator
+    ) {
       throw new InvalidTransitionError(rule.errorCode);
     }
   }
@@ -170,7 +186,10 @@ export function applyDocumentAction(input: Readonly<{
         input.approval.approvedLineSnapshotSha256 !== input.approval.currentLineSnapshotSha256) {
       throw new InvalidTransitionError("APPROVAL_LINES_CHANGED");
     }
-    if (input.approval.actorHasWarehouseScope !== true) {
+    if (
+      input.approval.actorHasWarehouseScope !== true &&
+      !input.approval.actorIsAdministrator
+    ) {
       throw new InvalidTransitionError("WAREHOUSE_SCOPE_REQUIRED");
     }
   }

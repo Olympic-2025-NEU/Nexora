@@ -1,5 +1,7 @@
 # P09-T01 — three independent demo instances
 
+**Two-enterprise (A↔B) manual / UI scenario:** see [`scenarios/two-enterprise-ab.md`](./scenarios/two-enterprise-ab.md) (orders, issues, partner transfer, receiving).
+
 This local topology uses three Compose projects: `nexora-a`, `nexora-b`,
 `nexora-c`. Each project owns its PostgreSQL cluster (app, Keycloak and
 Flowable databases), Keycloak realm state, ERP, gateway, internal network and
@@ -40,7 +42,8 @@ administrator/staff/approver memberships, A-P1/B-P1/C-P1 products, local
 batches, warehouses and adjacent partner stubs. The stock remains zero and
 the batches remain `inspect`; no receipt or movement is fabricated.
 The three local batch IDs differ, while the fixture origin is the same
-`(nexora-a, A-L1)` UUID recorded in each ignored fixture manifest. P09-T05
+origin lot UUID from instance A; trust ids are **UUIDs**
+(`organization.instanceId` / ADR 0021), not short `nexora-a|b|c`. P09-T05
 will replace fixture knowledge with validated inbound lot mapping.
 
 ## Failure drill and evidence
@@ -71,15 +74,26 @@ admin to an external interface.
 
 ## Local Phase 9 federation transport (A↔B↔C)
 
-The optional `compose.federation-demo.yml` adds one Docker network shared by
-**gateways and workers only**. Each gateway has a distinct HTTPS DNS name on
-that network. PostgreSQL and Keycloak stay on their own instance's internal
-network. The receiving gateway exposes only the exact Keycloak client-token
-POST route needed for M2M; no Keycloak admin route is exposed. This is a local
-demo topology with a mkcert CA, not a production trust or secret deployment.
+**Canonical path (ADR 0021):** partner `endpointUrl` = host-published
+`PUBLIC_BASE_URL` (e.g. `http://127.0.0.1:19081`), rewritten for in-container
+workers to `host.docker.internal`. Trust id = peer UUID. Same outbound code
+path as production HTTPS — do **not** depend on `gateway-*.nexora.test`.
 
-Run these commands from the repository root in PowerShell. They require the
-three ignored env files prepared above, `mkcert` installed, and Docker Desktop.
+`configure-abc-federation.mjs` writes those host URLs + UUID partners.
+Smoke from the host (preferred):
+
+```powershell
+$env:DEMO_ONLY = "true"
+node deploy/scripts/smoke-abc-federation.mjs a b 1
+node deploy/scripts/smoke-abc-federation.mjs b a 1
+```
+
+The optional `compose.federation-demo.yml` adds a shared Docker network and
+mkcert aliases for convenience only — **not required for correctness**.
+PostgreSQL and Keycloak stay on each instance's internal network.
+
+Run the optional overlay commands below only if you want the extra network.
+They require the three ignored env files, `mkcert`, and Docker Desktop.
 The federation secret preparer writes matching sender/receiver credentials to
 those ignored files and can be rerun without rotating them. Keep the generated
 CA private key and instance env files off Git and out of logs.
@@ -121,22 +135,22 @@ Check `docker compose ... logs db-migrate` for its exit code and compare the
 image's migration list with `prisma/migrations/` if the ERP reports a missing
 table. Re-run the migrator against each existing instance before testing a new
 inbound contract. `configure-abc-federation.mjs` verifies project and database
-identity, then upserts only adjacent partner connections with HTTPS endpoint,
-token URL, M2M client ID, audience and `env:` secret reference. It never writes
-the secret value to PostgreSQL.
+UUID identity, then upserts adjacent partner connections with
+**host-published** event/token URLs (worker-reachable via
+`host.docker.internal`), M2M client ID, audience and `env:` secret reference.
+It never writes the secret value to PostgreSQL.
 
-To verify all four directions from the actual sending worker, copy the
-disposable smoke script into the containers and run it with `DEMO_ONLY=true`.
-It requests a receiver-issued token, sends a unique synthetic envelope, and
-replays the same envelope to check ACK idempotency. Each test leaves one
-`pending_dependency` inbox record and no stock movement.
+Host smoke (ADR 0021) hits `127.0.0.1:1908x` directly. Optional in-worker
+smoke uses the same script with `FEDERATION_SMOKE_IN_CONTAINER=1` and
+`host.docker.internal`. Each run leaves one `pending_dependency` inbox
+record and no stock movement.
 
 ```powershell
-foreach ($i in @("a", "b", "c")) { docker cp deploy/scripts/smoke-abc-federation.mjs "nexora-$i-worker-1:/tmp/smoke-abc-federation.mjs" }
-docker exec -e DEMO_ONLY=true nexora-a-worker-1 node /tmp/smoke-abc-federation.mjs a b 1
-docker exec -e DEMO_ONLY=true nexora-b-worker-1 node /tmp/smoke-abc-federation.mjs b a 1
-docker exec -e DEMO_ONLY=true nexora-b-worker-1 node /tmp/smoke-abc-federation.mjs b c 2
-docker exec -e DEMO_ONLY=true nexora-c-worker-1 node /tmp/smoke-abc-federation.mjs c b 1
+$env:DEMO_ONLY = "true"
+node deploy/scripts/smoke-abc-federation.mjs a b 1
+node deploy/scripts/smoke-abc-federation.mjs b a 1
+node deploy/scripts/smoke-abc-federation.mjs b c 2
+node deploy/scripts/smoke-abc-federation.mjs c b 1
 ```
 
 This checks federation transport and technical ACK. It does not complete a

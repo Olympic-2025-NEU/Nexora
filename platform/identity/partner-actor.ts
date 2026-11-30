@@ -52,7 +52,7 @@ export interface PartnerConnectionRow {
   partnerStatus?: "active" | "suspended";
   inboundClientId: string;
   allowedInboundScope: string;
-  status: "active" | "rotating" | "disabled";
+  status: "pending" | "active" | "rotating" | "disabled";
 }
 
 /** Port: implement against PrismaClient in infrastructure layer. */
@@ -92,6 +92,7 @@ export class PartnerActorError extends Error {
 export async function resolvePartnerActor(
   claims: NexoraClaims & { azp?: string; client_id?: string; scope?: string },
   repo: PartnerConnectionRepository,
+  options?: { allowPending?: boolean },
 ): Promise<PartnerActor> {
   // Extract client_id from azp claim (Keycloak sets azp for service accounts).
   const clientId = claims.azp ?? claims.client_id;
@@ -124,7 +125,10 @@ export async function resolvePartnerActor(
     );
   }
 
-  if (connection.status !== "active") {
+  const allowed =
+    connection.status === "active" ||
+    (options?.allowPending === true && connection.status === "pending");
+  if (!allowed) {
     throw new PartnerActorError(
       "PARTNER_CONNECTION_INACTIVE",
       `PartnerConnection status is '${connection.status}' for client_id '${clientId}'`,

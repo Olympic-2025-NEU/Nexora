@@ -17,6 +17,12 @@ const directExpected: Partial<Record<DocumentStatus, Partial<Record<DocumentActi
   draft: { edit: "draft", confirm: "confirmed", cancel: "cancelled" },
   pending_approval: {}, approved: {}, confirmed: {}, cancelled: {}, rejected: {},
 };
+const receiptExpected: Partial<Record<DocumentStatus, Partial<Record<DocumentAction, DocumentStatus>>>> = {
+  draft: { edit: "draft", submit: "pending_approval", confirm: "confirmed", cancel: "cancelled" },
+  pending_approval: { approve: "approved", reject: "rejected", cancel: "cancelled" },
+  approved: { confirm: "confirmed", cancel: "cancelled" },
+  confirmed: {}, cancelled: {}, rejected: {},
+};
 const issueExpected: Partial<Record<DocumentStatus, Partial<Record<DocumentAction, DocumentStatus>>>> = {
   draft: { edit: "draft", submit: "pending_approval", cancel: "cancelled" },
   pending_approval: { approve: "approved", reject: "rejected", cancel: "cancelled" },
@@ -24,7 +30,7 @@ const issueExpected: Partial<Record<DocumentStatus, Partial<Record<DocumentActio
   confirmed: {}, cancelled: {}, rejected: {},
 };
 const expectedByType: Record<DocumentType, typeof directExpected> = {
-  goods_receipt: directExpected,
+  goods_receipt: receiptExpected,
   goods_issue: issueExpected,
   partner_transfer: directExpected,
   receiving_confirmation: directExpected,
@@ -40,9 +46,11 @@ test("full 6 type × 6 status × 7 action matrix matches independent expectation
   let cells = 0;
   for (const type of DOCUMENT_TYPES) {
     const rule = DOCUMENT_RULES[type];
-    assert.equal(rule.requiresApproval, type === "goods_issue");
+    assert.equal(rule.requiresApproval, type === "goods_issue" || type === "goods_receipt");
     assert.deepEqual(rule.reachableStatuses,
-      type === "goods_issue" ? [...DOCUMENT_STATUSES] : ["draft", "confirmed", "cancelled"]);
+      type === "goods_issue" || type === "goods_receipt"
+        ? [...DOCUMENT_STATUSES]
+        : ["draft", "confirmed", "cancelled"]);
     assert.equal(new Set(rule.transitions.map(({ from, action }) => `${from}:${action}`)).size,
       rule.transitions.length);
     for (const status of DOCUMENT_STATUSES) {
@@ -123,6 +131,22 @@ test("approver == creator returns 422; late decision after cancel has no effect"
   }));
 });
 
+test("administrator may self-approve", () => {
+  for (const action of ["approve", "reject"] as const) {
+    assert.equal(applyDocumentAction({
+      type: "goods_issue",
+      status: "pending_approval",
+      action,
+      createdBySub: "admin",
+      approval: {
+        state: action === "approve" ? "approved" : "rejected",
+        actorSub: "admin",
+        actorIsAdministrator: true,
+      },
+    }), action === "approve" ? "approved" : "rejected");
+  }
+});
+
 test("goods_issue confirm from draft or unapproved bridge returns 409", () => {
   fails("WRONG_STATE", 409, () => applyDocumentAction({ type: "goods_issue", status: "draft", action: "confirm" }));
   fails("APPROVAL_NOT_CONFIRMED", 409, () => applyDocumentAction({ type: "goods_issue",
@@ -136,8 +160,9 @@ test("goods_issue confirm from draft or unapproved bridge returns 409", () => {
   }));
 });
 
-test("five non-issue types cannot enter pending_approval", () => {
-  for (const type of DOCUMENT_TYPES.filter((value) => value !== "goods_issue")) {
+test("four direct-only types cannot enter pending_approval", () => {
+  for (const type of DOCUMENT_TYPES.filter((value) =>
+    value !== "goods_issue" && value !== "goods_receipt")) {
     fails("WRONG_STATE", 409, () => applyDocumentAction({ type, status: "draft", action: "submit" }));
     fails("WRONG_STATE", 409, () => applyDocumentAction({ type, status: "pending_approval", action: "approve" }));
   }

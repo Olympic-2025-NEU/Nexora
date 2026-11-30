@@ -114,7 +114,7 @@ test("versioned schema contains platform tables, expected constraints and migrat
   const trading = await migrator.$queryRaw`
     SELECT table_name FROM information_schema.tables WHERE table_schema = 'trading' ORDER BY table_name`;
   assert.deepEqual(trading.map((row) => row.table_name),
-    ["document", "document_line", "issue_source_allocation", "receiving_detail", "sale_detail", "transfer_detail"]);
+    ["document", "document_line", "issue_source_allocation", "receipt_detail", "receiving_detail", "sale_detail", "transfer_detail"]);
   assert.ok(migrations.some((row) => row.migration_name === "20261124040000_issue_source_allocation"));
   const allocation = await migrator.$queryRaw`
     SELECT column_name FROM information_schema.columns

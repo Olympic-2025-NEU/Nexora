@@ -29,6 +29,10 @@
         "instanceId": "B",
         "productId": "ffffffff-ffff-4fff-8fff-ffffffffffff"
       },
+      "productSnapshot": {
+        "name": "Demo Product via B",
+        "sku": "SKU-B-RELAY"
+      },
       "quantity": "5",
       "unit": "EA"
     }

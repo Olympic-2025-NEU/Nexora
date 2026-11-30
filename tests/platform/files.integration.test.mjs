@@ -56,12 +56,12 @@ test('Core File API: OIDC, quarantine, idempotency, privacy, compensation and re
   const organizationId = randomUUID();
   await admin.organization.create({ data: { id: organizationId, instanceId: 'a',
     code: 'T04', name: 'File test organization' } });
-  for (const [sub, role] of [['t04-staff', 'staff'], ['t04-other', 'staff'], ['t04-viewer', 'viewer']]) {
+  for (const [sub, role] of [['t04-staff', 'warehouse_staff'], ['t04-other', 'warehouse_staff'], ['t04-viewer', 'auditor']]) {
     await admin.membership.create({ data: { id: randomUUID(), organizationId,
       keycloakSub: sub, displayName: sub, role, status: 'active' } });
   }
   await assert.rejects(core.membership.create({ data: { id: randomUUID(), organizationId,
-    keycloakSub: 'forbidden-core-write', displayName: 'forbidden', role: 'staff', status: 'active',
+    keycloakSub: 'forbidden-core-write', displayName: 'forbidden', role: 'warehouse_staff', status: 'active',
   } }));
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...await exportJWK(publicKey), kid: 't04-test-key', alg: 'RS256', use: 'sig' };
@@ -150,7 +150,7 @@ test('Core File API: OIDC, quarantine, idempotency, privacy, compensation and re
   assert.deepEqual(await objectKeys(), beforeFailure);
   assert.equal(await core.attachment.count(), 1);
   const brokenStore = createS3FileStore({ ...process.env, S3_SECRET_KEY: 'wrong-test-secret' });
-  await assert.rejects(createFileService(core, brokenStore).upload({ actor: { sub: 't04-staff', role: 'staff' },
+  await assert.rejects(createFileService(core, brokenStore).upload({ actor: { sub: 't04-staff', role: 'warehouse_staff' },
     body: Buffer.from('S3 must fail'), declaredType: 'text/plain',
     idempotencyKey: randomUUID(), requestId: randomUUID() }));
   assert.equal(await core.attachment.count(), 1);

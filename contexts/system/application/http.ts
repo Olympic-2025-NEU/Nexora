@@ -72,6 +72,7 @@ export function projectMember(member: MembershipRecord) {
     displayName: member.displayName,
     ...(member.email ? { email: member.email } : {}),
     role: member.role,
+    roles: member.roles,
     status: member.status,
     version: member.version,
     warehouseIds: member.warehouseIds ?? [],
@@ -88,6 +89,9 @@ export function projectPartner(partner: PartnerRecord, includeContact: boolean) 
     version: partner.version,
     ...(includeContact && partner.contactEmail ? { contactEmail: partner.contactEmail } : {}),
     ...(partner.connectionStatus ? { connectionStatus: partner.connectionStatus } : {}),
+    ...(partner.connectionPendingRole
+      ? { connectionPendingRole: partner.connectionPendingRole }
+      : {}),
   };
 }
 
@@ -102,6 +106,10 @@ export function projectConnectionView(conn: PartnerConnectionRecord) {
     partnerId: conn.partnerId,
     endpointHost,
     status: conn.status,
+    pendingRole: conn.pendingRole,
+    ...(conn.requestedAt ? { requestedAt: conn.requestedAt.toISOString() } : {}),
+    ...(conn.respondedAt ? { respondedAt: conn.respondedAt.toISOString() } : {}),
+    ...(conn.lastVerifiedAt ? { lastVerifiedAt: conn.lastVerifiedAt.toISOString() } : {}),
     ...(conn.rotatedAt ? { rotatedAt: conn.rotatedAt.toISOString() } : {}),
   };
 }

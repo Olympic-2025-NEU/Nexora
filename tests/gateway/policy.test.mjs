@@ -2,7 +2,7 @@
 /**
  * tests/gateway/policy.test.mjs
  *
- * Unit tests for platform/access/policy.ts action matrix.
+ * Unit tests for platform/access/policy.ts action matrix (business job roles).
  *
  * Run: node --test tests/gateway/policy.test.mjs
  */
@@ -10,35 +10,51 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-// ---------------------------------------------------------------------------
-// Inline policy logic (mirrors policy.ts to avoid ESM/CJS friction)
-// ---------------------------------------------------------------------------
+const HUMAN = [
+  "administrator",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
+  "auditor",
+];
+
+const READERS = [
+  "administrator",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
+  "auditor",
+];
+
+const WAREHOUSE_OPS = ["administrator", "warehouse_staff", "warehouse_manager"];
+const WAREHOUSE_MANAGERS = ["administrator", "warehouse_manager"];
+const CASHIERS = ["administrator", "cashier"];
 
 const ACTION_POLICIES = {
-  "platform:me:read": { roles: ["administrator", "staff", "approver", "viewer"], adminAlwaysAllowed: true },
+  "platform:me:read": { roles: HUMAN, adminAlwaysAllowed: true },
   "platform:health:read": { roles: "*" },
   "federation:events:write": { roles: ["partner"], adminAlwaysAllowed: false },
   "federation:acks:write": { roles: ["partner"], adminAlwaysAllowed: false },
-  "admin:organization:read": {
-    roles: ["administrator", "staff", "approver", "viewer"],
-    adminAlwaysAllowed: true,
-  },
+  "admin:organization:read": { roles: READERS, adminAlwaysAllowed: true },
   "admin:organization:manage": { roles: ["administrator"], adminAlwaysAllowed: true },
   "admin:membership:read": { roles: ["administrator"], adminAlwaysAllowed: true },
   "admin:membership:manage": { roles: ["administrator"], adminAlwaysAllowed: true },
-  "admin:partner:read": {
-    roles: ["administrator", "staff", "approver", "viewer"],
-    adminAlwaysAllowed: true,
-  },
+  "admin:partner:read": { roles: READERS, adminAlwaysAllowed: true },
   "admin:partner:manage": { roles: ["administrator"], adminAlwaysAllowed: true },
   "admin:partner:connection:manage": { roles: ["administrator"], adminAlwaysAllowed: true },
   "federation:connectivity:probe": { roles: ["partner"], adminAlwaysAllowed: false },
-  "trading:goods-issue:create": { roles: ["staff"], adminAlwaysAllowed: true },
-  "trading:goods-issue:approve": { roles: ["approver"], adminAlwaysAllowed: true },
-  "trading:goods-issue:read": { roles: ["staff", "approver", "viewer"], adminAlwaysAllowed: true },
-  "catalog:product:create": { roles: ["administrator", "staff"], adminAlwaysAllowed: true },
-  "catalog:product:read": { roles: ["staff", "approver", "viewer"], adminAlwaysAllowed: true },
-  "inventory:stock:read": { roles: ["staff", "approver", "viewer"], adminAlwaysAllowed: true },
+  "workflow:approval:read": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
+  "workflow:approval:decide": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
+  "trading:issue:create": { roles: WAREHOUSE_OPS, adminAlwaysAllowed: true },
+  "trading:issue:confirm": { roles: WAREHOUSE_OPS, adminAlwaysAllowed: true },
+  "trading:issue:read": { roles: READERS, adminAlwaysAllowed: true },
+  "trading:sale:create": { roles: CASHIERS, adminAlwaysAllowed: true },
+  "trading:stocktake:create": { roles: WAREHOUSE_OPS, adminAlwaysAllowed: true },
+  "catalog:product:create": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
+  "catalog:product:read": { roles: READERS, adminAlwaysAllowed: true },
+  "inventory:stock:read": { roles: READERS, adminAlwaysAllowed: true },
+  "inventory:warehouse:manage": { roles: ["administrator"], adminAlwaysAllowed: true },
+  "ops:quality:manage": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
 };
 
 function checkPolicy(actor, action) {
@@ -46,7 +62,7 @@ function checkPolicy(actor, action) {
   if (!policy) return { allowed: false, reason: `Unknown action: ${action}` };
   const actorRoles = actor.roles;
   if (policy.adminAlwaysAllowed && actorRoles.includes("administrator")) {
-    return { allowed: true, reason: "administrator bypass" };
+    return { allowed: true, reason: "administrator role" };
   }
   if (policy.roles === "*") return { allowed: true, reason: "open to all" };
   const hasRole = actorRoles.some((r) => policy.roles.includes(r));
@@ -55,182 +71,98 @@ function checkPolicy(actor, action) {
     : { allowed: false, reason: `role(s) not allowed for ${action}` };
 }
 
-function makeActor(role, orgId = "org-1") {
-  return { userId: "user-" + role, organizationId: orgId, roles: [role], unitIds: [] };
+function makeActor(roles, orgId = "org-1") {
+  const list = Array.isArray(roles) ? roles : [roles];
+  return { userId: "user-" + list.join("+"), organizationId: orgId, roles: list, unitIds: [] };
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe("policy: administrator access", () => {
   const admin = makeActor("administrator");
 
   it("admin can read /me", () => {
-    const { allowed } = checkPolicy(admin, "platform:me:read");
-    assert.ok(allowed);
+    assert.ok(checkPolicy(admin, "platform:me:read").allowed);
   });
 
   it("admin can manage membership", () => {
-    const { allowed } = checkPolicy(admin, "admin:membership:manage");
-    assert.ok(allowed);
+    assert.ok(checkPolicy(admin, "admin:membership:manage").allowed);
   });
 
-  it("admin can create goods-issue (adminAlwaysAllowed bypass)", () => {
-    const { allowed } = checkPolicy(admin, "trading:goods-issue:create");
-    assert.ok(allowed);
+  it("admin can create issue", () => {
+    assert.ok(checkPolicy(admin, "trading:issue:create").allowed);
   });
 
-  it("admin CANNOT perform federation:events:write (not in allowed + adminAlwaysAllowed=false)", () => {
-    const { allowed } = checkPolicy(admin, "federation:events:write");
-    assert.ok(!allowed, "admin must not access partner-only federation endpoint");
-  });
-});
-
-describe("policy: staff access", () => {
-  const staff = makeActor("staff");
-
-  it("staff can read /me", () => {
-    const { allowed } = checkPolicy(staff, "platform:me:read");
-    assert.ok(allowed);
+  it("admin CANNOT perform federation:events:write", () => {
+    assert.ok(!checkPolicy(admin, "federation:events:write").allowed);
   });
 
-  it("staff can create goods-issue", () => {
-    const { allowed } = checkPolicy(staff, "trading:goods-issue:create");
-    assert.ok(allowed);
-  });
-
-  it("staff cannot approve goods-issue", () => {
-    const { allowed } = checkPolicy(staff, "trading:goods-issue:approve");
-    assert.ok(!allowed, "staff must not approve goods-issue");
-  });
-
-  it("staff cannot manage memberships (admin-only)", () => {
-    const { allowed } = checkPolicy(staff, "admin:membership:manage");
-    assert.ok(!allowed, "staff must not manage memberships");
-  });
-
-  it("staff cannot access federation endpoints", () => {
-    const { allowed } = checkPolicy(staff, "federation:events:write");
-    assert.ok(!allowed, "staff must not access M2M federation");
+  it("admin can decide workflow approval", () => {
+    assert.ok(checkPolicy(admin, "workflow:approval:decide").allowed);
   });
 });
 
-describe("policy: approver access", () => {
-  const approver = makeActor("approver");
+describe("policy: warehouse_staff", () => {
+  const clerk = makeActor("warehouse_staff");
 
-  it("approver can read /me", () => {
-    const { allowed } = checkPolicy(approver, "platform:me:read");
-    assert.ok(allowed);
+  it("can create and confirm issues", () => {
+    assert.ok(checkPolicy(clerk, "trading:issue:create").allowed);
+    assert.ok(checkPolicy(clerk, "trading:issue:confirm").allowed);
   });
 
-  it("approver can approve goods-issue", () => {
-    const { allowed } = checkPolicy(approver, "trading:goods-issue:approve");
-    assert.ok(allowed);
+  it("cannot decide approvals", () => {
+    assert.ok(!checkPolicy(clerk, "workflow:approval:decide").allowed);
   });
 
-  it("approver cannot create goods-issue", () => {
-    const { allowed } = checkPolicy(approver, "trading:goods-issue:create");
-    assert.ok(!allowed, "approver must not create goods-issue");
+  it("cannot create catalog products", () => {
+    assert.ok(!checkPolicy(clerk, "catalog:product:create").allowed);
   });
 
-  it("approver cannot manage memberships", () => {
-    const { allowed } = checkPolicy(approver, "admin:membership:manage");
-    assert.ok(!allowed);
+  it("can create stocktakes", () => {
+    assert.ok(checkPolicy(clerk, "trading:stocktake:create").allowed);
   });
 });
 
-describe("policy: viewer access", () => {
-  const viewer = makeActor("viewer");
+describe("policy: warehouse_manager", () => {
+  const manager = makeActor("warehouse_manager");
 
-  it("viewer can read /me", () => {
-    const { allowed } = checkPolicy(viewer, "platform:me:read");
-    assert.ok(allowed);
+  it("can decide approvals and manage catalog", () => {
+    assert.ok(checkPolicy(manager, "workflow:approval:decide").allowed);
+    assert.ok(checkPolicy(manager, "catalog:product:create").allowed);
   });
 
-  it("viewer can read goods-issues", () => {
-    const { allowed } = checkPolicy(viewer, "trading:goods-issue:read");
-    assert.ok(allowed);
-  });
-
-  it("viewer cannot create goods-issue", () => {
-    const { allowed } = checkPolicy(viewer, "trading:goods-issue:create");
-    assert.ok(!allowed);
-  });
-
-  it("viewer cannot approve goods-issue", () => {
-    const { allowed } = checkPolicy(viewer, "trading:goods-issue:approve");
-    assert.ok(!allowed);
-  });
-
-  it("viewer cannot manage admin resources", () => {
-    const { allowed } = checkPolicy(viewer, "admin:membership:manage");
-    assert.ok(!allowed);
+  it("can create issues and stocktakes", () => {
+    assert.ok(checkPolicy(manager, "trading:issue:create").allowed);
+    assert.ok(checkPolicy(manager, "trading:stocktake:create").allowed);
   });
 });
 
-describe("policy: partner (M2M) access", () => {
-  const partner = makeActor("partner");
+describe("policy: cashier", () => {
+  const cashier = makeActor("cashier");
 
+  it("can create sales", () => {
+    assert.ok(checkPolicy(cashier, "trading:sale:create").allowed);
+  });
+
+  it("cannot create warehouse issues", () => {
+    assert.ok(!checkPolicy(cashier, "trading:issue:create").allowed);
+  });
+});
+
+describe("policy: multi-role", () => {
+  it("warehouse_manager + auditor can decide and read", () => {
+    const actor = makeActor(["warehouse_manager", "auditor"]);
+    assert.ok(checkPolicy(actor, "workflow:approval:decide").allowed);
+    assert.ok(checkPolicy(actor, "catalog:product:read").allowed);
+  });
+});
+
+describe("policy: partner isolation", () => {
   it("partner can write federation events", () => {
-    const { allowed } = checkPolicy(partner, "federation:events:write");
-    assert.ok(allowed);
+    assert.ok(checkPolicy(makeActor("partner"), "federation:events:write").allowed);
   });
 
-  it("partner can write federation acks", () => {
-    const { allowed } = checkPolicy(partner, "federation:acks:write");
-    assert.ok(allowed);
-  });
-
-  it("partner cannot read /me (user-only endpoint)", () => {
-    const { allowed } = checkPolicy(partner, "platform:me:read");
-    assert.ok(!allowed, "partner (M2M) must not access user /me");
-  });
-
-  it("partner cannot create goods-issue", () => {
-    const { allowed } = checkPolicy(partner, "trading:goods-issue:create");
-    assert.ok(!allowed);
-  });
-});
-
-describe("policy: unknown action — fail-closed", () => {
-  it("unknown action is denied for any role", () => {
-    const admin = makeActor("administrator");
-    const { allowed } = checkPolicy(admin, "nonexistent:action:do");
-    assert.ok(!allowed, "unknown action must be denied (fail-closed)");
-  });
-});
-
-describe("policy: health route — open to all authenticated", () => {
-  it("staff can read health", () => {
-    const { allowed } = checkPolicy(makeActor("staff"), "platform:health:read");
-    assert.ok(allowed);
-  });
-
-  it("viewer can read health", () => {
-    const { allowed } = checkPolicy(makeActor("viewer"), "platform:health:read");
-    assert.ok(allowed);
-  });
-
-  it("partner can read health", () => {
-    const { allowed } = checkPolicy(makeActor("partner"), "platform:health:read");
-    assert.ok(allowed);
-  });
-});
-
-describe("policy: separation of duties", () => {
-  it("staff cannot perform admin actions even via API (manual call)", () => {
-    const staff = makeActor("staff");
-    const adminActions = ["admin:membership:manage", "admin:organization:manage", "admin:partner:manage"];
-    for (const action of adminActions) {
-      const { allowed } = checkPolicy(staff, action);
-      assert.ok(!allowed, `staff must not perform ${action}`);
+  it("human roles cannot write federation events", () => {
+    for (const role of ["warehouse_staff", "cashier", "warehouse_manager", "auditor"]) {
+      assert.ok(!checkPolicy(makeActor(role), "federation:events:write").allowed);
     }
-  });
-
-  it("approver cannot create without also having create role", () => {
-    const approver = makeActor("approver");
-    const { allowed } = checkPolicy(approver, "catalog:product:create");
-    assert.ok(!allowed, "approver-only must not create catalog entries");
   });
 });

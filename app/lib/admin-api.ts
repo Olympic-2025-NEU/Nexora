@@ -57,7 +57,9 @@ async function refreshAdminSession(): Promise<boolean> {
           data?: { accessToken?: string; refreshToken?: string | null };
         };
         if (!res.ok || !json.data?.accessToken) {
-          clearAdminSession();
+          // Only wipe when Keycloak rejected the refresh (auth dead).
+          // Network / HMR failures must leave tokens for a later retry.
+          if (res.status === 400 || res.status === 401) clearAdminSession();
           return false;
         }
         setAdminSession({
@@ -100,7 +102,8 @@ export async function adminApi(
 
   const refreshed = await refreshAdminSession();
   if (!refreshed) {
-    redirectToLogin();
+    // Refresh may have failed transiently (HMR); only bounce when tokens gone.
+    if (!getAdminAccessToken() && !getAdminRefreshToken()) redirectToLogin();
     return res;
   }
 

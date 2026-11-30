@@ -10,6 +10,7 @@ import { bindExternalLotInTx, MappingError } from "@/contexts/federation/applica
 import { createTradingRepos } from "../infrastructure/prisma-repos";
 import { createAnnouncementService, type Announcement } from "./inbound-announcements";
 import { createPrismaAnnouncementSource } from "../infrastructure/inbound-announcements";
+import { ensureLocalBatchForPartnerLot } from "./partner-inbound-catalog";
 
 type Context = { tx: Prisma.TransactionClient; actor: Actor; requestId: string; emit(event: OutboxEventInput): void };
 export type ReceivingPorts = { audit(tx: Prisma.TransactionClient, input: { actorSub: string; action: string; id: string;
@@ -23,8 +24,9 @@ export type ReceivingPorts = { audit(tx: Prisma.TransactionClient, input: { acto
       sentQuantity: string; unit: "EA" | "KG" | "L" }[];
     actualLines: { sourceLineId: string; localBatchId: string; actualQuantity: string;
       unit: "EA" | "KG" | "L" }[]; discrepancyReason?: string }): OutboxEventInput[] };
-export type ActualInput = { sourceLineId: string; localBatchId: string; warehouseId: string;
-  actualQuantity: string; unit: "EA" | "KG" | "L" };
+/** Client may omit localBatchId — backend resolves/creates the origin-mapped batch. */
+export type ActualInput = { sourceLineId: string; warehouseId: string;
+  actualQuantity: string; unit: "EA" | "KG" | "L"; localBatchId?: string };
 export type ReceivingEdit = { actualLines?: { sourceLineId: string; actualQuantity?: string;
   localBatchId?: string; warehouseId?: string; discrepancyReason?: string }[]; discrepancyReason?: string };
 
@@ -44,15 +46,25 @@ function scope(ctx: Context, warehouseId: string) {
 export function createReceivingService(ports: ReceivingPorts, instanceId: string) {
   const source = (ctx: Context) => createAnnouncementService(createPrismaAnnouncementSource(ctx.tx), instanceId);
   const repo = (ctx: Context) => createTradingRepos(ctx.tx);
-  async function mapping(ctx: Context, lot: Announcement["lots"][number], batchId: string, warehouseId: string, unit: string) {
+  async function mapping(ctx: Context, lot: Announcement["lots"][number], warehouseId: string, unit: string,
+    preferredBatchId?: string) {
     scope(ctx, warehouseId);
-    const [batch, warehouse] = await Promise.all([repo(ctx).findBatch(batchId), repo(ctx).findWarehouse(warehouseId)]);
-    if (!batch) throw new DomainError("BATCH_NOT_FOUND", 422);
-    if (batch.originIssuerInstanceId !== lot.originLot.issuerInstanceId ||
-        batch.originLotId !== lot.originLot.lotId) {
-      throw new DomainError("ORIGIN_MISMATCH", 422);
-    }
+    const warehouse = await repo(ctx).findWarehouse(warehouseId);
     if (!warehouse || warehouse.status !== "active") throw new DomainError("WAREHOUSE_NOT_ACTIVE", 422);
+    let batchId = preferredBatchId;
+    if (batchId) {
+      const preferred = await repo(ctx).findBatch(batchId);
+      if (!preferred) throw new DomainError("BATCH_NOT_FOUND", 422);
+      if (preferred.originIssuerInstanceId !== lot.originLot.issuerInstanceId ||
+          preferred.originLotId !== lot.originLot.lotId) {
+        throw new DomainError("ORIGIN_MISMATCH", 422);
+      }
+    } else {
+      const ensured = await ensureLocalBatchForPartnerLot(ctx.tx, lot, ctx.actor.userId);
+      batchId = ensured.id;
+    }
+    const batch = await repo(ctx).findBatch(batchId);
+    if (!batch) throw new DomainError("BATCH_NOT_FOUND", 422);
     const variant = await repo(ctx).findVariant(batch.productVariantId);
     const stockUom = variant?.uoms.find((row) => row.isStockKeeping);
     const stockUnit = stockUom && ({ count: "EA", mass: "KG", volume: "L" } as const)
@@ -61,6 +73,35 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
       throw new DomainError("QUANTITY_UNIT_MISMATCH", 422);
     }
     return { batch, uomId: stockUom.uomId };
+  }
+  async function enrichLots(ctx: Context, message: Announcement) {
+    return Promise.all(message.lots.map(async (lot) => {
+      const local = await ctx.tx.batch.findUnique({
+        where: {
+          originIssuerInstanceId_originLotId: {
+            originIssuerInstanceId: lot.originLot.issuerInstanceId,
+            originLotId: lot.originLot.lotId,
+          },
+        },
+        include: { product: { select: { id: true, name: true } }, variant: { select: { id: true, sku: true } } },
+      });
+      return {
+        ...lot,
+        productSnapshot: lot.productSnapshot ?? (local
+          ? { name: local.product.name, sku: local.variant.sku }
+          : undefined),
+        display: {
+          name: lot.productSnapshot?.name?.trim()
+            || local?.product.name
+            || null,
+          sku: lot.productSnapshot?.sku?.trim()
+            || local?.variant.sku
+            || null,
+          localProductId: local?.productId ?? null,
+          localBatchId: local?.id ?? null,
+        },
+      };
+    }));
   }
   function coverage(message: Announcement, inputs: readonly { sourceLineId: string }[]) {
     const sources = new Set(message.lots.map((lot) => lot.sourceLineId));
@@ -85,6 +126,16 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
       ctx.tx.outboxMessage.findFirst({ where: { aggregateId: id, eventType: "trading.receipt.confirmed.v1" } }),
       ctx.tx.outboxMessage.findFirst({ where: { aggregateId: id, eventType: "receipt.confirmed.v1" } }),
     ]) : [null, null];
+    const products = await ctx.tx.product.findMany({
+      where: { id: { in: [...new Set(doc.lines.map((line) => line.productId))] } },
+      select: { id: true, name: true },
+    });
+    const variants = await ctx.tx.productVariant.findMany({
+      where: { id: { in: [...new Set(doc.lines.map((line) => line.productVariantId))] } },
+      select: { id: true, sku: true },
+    });
+    const productName = new Map(products.map((row) => [row.id, row.name]));
+    const variantSku = new Map(variants.map((row) => [row.id, row.sku]));
     return { id, documentNumber: doc.documentNumber, status: doc.status, version: doc.version,
       createdAt: doc.createdAt.toISOString(), confirmedAt: doc.confirmedAt?.toISOString() ?? null,
       inboundMessageId: doc.receivingDetail.inboundMessageId,
@@ -100,6 +151,8 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
           messageId: (reply.payload as { messageId: string }).messageId } : null },
       lines: doc.lines.map((line) => ({ id: line.id, lineNo: line.lineNo, sourceLineId: line.sourceLineRef,
         batchId: line.batchId, productId: line.productId, productVariantId: line.productVariantId,
+        productName: productName.get(line.productId) ?? null,
+        productSku: variantSku.get(line.productVariantId) ?? null,
         warehouseId: line.warehouseId, uomId: line.uomId, sentQuantity: line.quantity!.toFixed(3),
         actualQuantity: line.actualQuantity!.toFixed(3) })) };
   }
@@ -123,13 +176,29 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         source(ctx).listInboundAnnouncements(), ctx.tx.warehouse.findMany({ where: { status: "active" },
           select: { id: true, name: true }, take: 100 }),
       ]);
+      const issuers = [...new Set(messages.map((m) => m.issuerInstanceId))];
+      const partners = issuers.length
+        ? await ctx.tx.partner.findMany({
+            where: { issuerInstanceId: { in: issuers } },
+            select: { issuerInstanceId: true, displayName: true, code: true },
+          })
+        : [];
+      const partnerByIssuer = new Map(partners.map((p) => [p.issuerInstanceId, p]));
       const notifications = await Promise.all(messages.map(async (message) => {
         const receipt = await ctx.tx.receivingDetail.findFirst({ where: {
           sourceIssuerInstanceId: message.issuerInstanceId,
           sourceTransferId: message.sourceDocument.id,
           document: { status: { not: "cancelled" } },
         }, select: { document: { select: { status: true } } } });
-        return { ...message, receivingStatus: receipt?.document.status ?? "pending_receipt" };
+        const partner = partnerByIssuer.get(message.issuerInstanceId);
+        const lots = await enrichLots(ctx, message);
+        return {
+          ...message,
+          lots,
+          receivingStatus: receipt?.document.status ?? "pending_receipt",
+          partnerDisplayName: partner?.displayName ?? null,
+          partnerCode: partner?.code ?? null,
+        };
       }));
       return { source: "verified_inbox_or_seeded_fixture", messages: notifications, warehouses: warehouses.filter((row) =>
         ctx.actor.roles.includes("administrator") || ctx.actor.unitIds.includes(row.id)) };
@@ -158,7 +227,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         const inputLine = input.actualLines.find((line) => line.sourceLineId === lot.sourceLineId)!;
         const actual = quantity(inputLine.actualQuantity, lot.unit);
         if (actual.gt(new Decimal(lot.quantity))) throw new DomainError("OVER_RECEIPT", 422);
-        return { ...await mapping(ctx, lot, inputLine.localBatchId, inputLine.warehouseId, inputLine.unit),
+        return { ...await mapping(ctx, lot, inputLine.warehouseId, inputLine.unit, inputLine.localBatchId),
           actual, inputLine };
       }));
       const id = randomUUID();
@@ -210,7 +279,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         const actual = quantity(patch?.actualQuantity ?? line.actualQuantity!.toFixed(), lot.unit);
         if (actual.gt(line.quantity)) throw new DomainError("OVER_RECEIPT", 422);
         const warehouseId = patch?.warehouseId ?? line.warehouseId;
-        const valid = await mapping(ctx, lot, patch?.localBatchId ?? line.batchId, warehouseId, lot.unit);
+        const valid = await mapping(ctx, lot, warehouseId, lot.unit, patch?.localBatchId ?? line.batchId);
         return { line, actual, warehouseId, ...valid };
       }));
       if (!await repo(ctx).updateDraft(id, version, {})) throw new DomainError("VERSION_CONFLICT", 409);
@@ -247,7 +316,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         const lot = message.lots.find((item) => item.sourceLineId === line.sourceLineRef)!;
         if (!line.quantity || !line.quantity.eq(lot.quantity) || !line.actualQuantity ||
           line.actualQuantity.lt(0) || line.actualQuantity.gt(line.quantity)) throw new DomainError("OVER_RECEIPT", 422);
-        const valid = await mapping(ctx, lot, line.batchId, line.warehouseId, lot.unit);
+        const valid = await mapping(ctx, lot, line.warehouseId, lot.unit, line.batchId);
         if (line.productId !== valid.batch.productId || line.productVariantId !== valid.batch.productVariantId ||
           line.uomId !== valid.uomId) throw new DomainError("BATCH_PRODUCT_MISMATCH", 422);
         return { line, lot, batch: valid.batch };

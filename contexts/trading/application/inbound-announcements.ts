@@ -14,7 +14,9 @@ export type Announcement = {
   schemaVersion: "1.0"; messageId: string; eventId: string; eventType: "transfer.announced.v1";
   issuerInstanceId: string; recipientInstanceId: string; sourceDocument: { type: "partner_transfer"; id: string; version: number };
   lots: { sourceLineId: string; senderBatch: { instanceId: string; batchId: string };
-    product: { instanceId: string; productId: string }; originLot: { issuerInstanceId: string; lotId: string };
+    product: { instanceId: string; productId: string };
+    productSnapshot?: { name: string; sku?: string | null };
+    originLot: { issuerInstanceId: string; lotId: string };
     quantity: string; unit: "EA" | "KG" | "L" }[];
   sentQuantity: string; linkedIssueId: string;
 };

@@ -1,6 +1,6 @@
 # Plan: M03 — Trading & Distribution
 
-> Plan tổng quan. DevOps bổ sung chi tiết hệ thống, giao diện, kiểm thử, kết nối trước khi code sâu.
+> Plan tổng quan module. IA bán/kho: [`BRD-partner-link.md`](../requirements/BRD-partner-link.md) §1.2; Phase C nhập NCC lẻ: [`PHASE-C-local-receipt-approval.md`](./PHASE-C-local-receipt-approval.md).
 
 ## 1. Mục tiêu / phạm vi MVP
 

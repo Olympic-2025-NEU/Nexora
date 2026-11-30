@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { isUuid, resolveInstanceTrustId } from "./instance-trust-id.mjs";
 
 if (process.env.DEMO_ONLY !== "true") throw new Error("DEMO_ONLY=true required");
 const root = resolve(import.meta.dirname, "../..");
@@ -11,8 +12,10 @@ const instances = Object.fromEntries("abc".split("").map((name) => {
   const env = parseEnv(readFileSync(resolve(root, "deploy/instances", `${name}.env`), "utf8"));
   const fixture = JSON.parse(readFileSync(resolve(root, "deploy/instances", name,
     "fixture-manifest.json"), "utf8"));
-  assert.equal(fixture.instanceId, `nexora-${name}`);
-  return [name, { env, fixture, base: env.PUBLIC_BASE_URL }];
+  const trustId = resolveInstanceTrustId(env);
+  assert.ok(isUuid(fixture.instanceId));
+  assert.equal(fixture.instanceId, trustId);
+  return [name, { env, fixture, trustId, base: env.PUBLIC_BASE_URL }];
 }));
 const tokens = new Map();
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -78,11 +81,14 @@ if (mode === "inspect" || mode === "verify" || mode === "verify-offline") {
     : until("cross-instance trace", async () => {
       const current = await Promise.all([...names].map(snapshot));
       const byName = Object.fromEntries(current.map((row) => [row.instance, row]));
-      const cReady = ["nexora-a", "nexora-b", "nexora-c"]
+      const trustA = instances.a.trustId;
+      const trustB = instances.b.trustId;
+      const trustC = instances.c.trustId;
+      const cReady = [trustA, trustB, trustC]
         .every((issuer) => byName.c.trace.issuers.includes(issuer));
-      const bReady = byName.b.trace.issuers.includes("nexora-a");
+      const bReady = byName.b.trace.issuers.includes(trustA);
       const aReady = mode === "verify-offline" ||
-        byName.a.forward.partnerIssuers.includes("nexora-c");
+        byName.a.forward.partnerIssuers.includes(trustC);
       const balancesReady = current.every((row) => row.balance ===
         ({ a: 8, b: 4, c: 4 })[row.instance]);
       return cReady && bReady && aReady && balancesReady ? current : null;

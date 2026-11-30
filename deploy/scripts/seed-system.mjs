@@ -8,6 +8,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { isUuid, resolveInstanceTrustId } from "./instance-trust-id.mjs";
 
 const required = (name) => {
   if (!process.env[name]) throw new Error(`Missing ${name}`);
@@ -15,6 +16,109 @@ const required = (name) => {
 };
 
 const kcBase = (process.env.OIDC_BASE_URL || "http://keycloak:8080").replace(/\/$/, "");
+
+function stableUuid(instanceId, label) {
+  const hex = createHash("sha256").update(`${instanceId}:${label}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Default WH + membership_warehouse for non-admin job roles (RBAC warehouse scope). */
+async function ensureDefaultWarehouse(prisma, instanceId, createdBySub) {
+  const warehouseCode = `WH-${instanceId.toUpperCase()}`;
+  const warehouseId = stableUuid(instanceId, "warehouse");
+  let warehouse = await prisma.warehouse.findUnique({ where: { code: warehouseCode } });
+  if (!warehouse) {
+    warehouse = await prisma.warehouse.create({
+      data: {
+        id: warehouseId,
+        code: warehouseCode,
+        name: `Main warehouse ${instanceId.toUpperCase()}`,
+        status: "active",
+        createdBySub,
+      },
+    });
+  }
+
+  const scoped = await prisma.membership.findMany({
+    where: {
+      status: "active",
+      NOT: { role: "administrator" },
+      OR: [
+        {
+          role: {
+            in: [
+              "warehouse_staff",
+              "warehouse_manager",
+              "cashier",
+              "approver",
+              "issue_approver",
+              "catalog_manager",
+              "inventory_clerk",
+              "sales_clerk",
+              "stocktake_clerk",
+            ],
+          },
+        },
+        {
+          roles: {
+            some: {
+              role: {
+                in: [
+                  "warehouse_staff",
+                  "warehouse_manager",
+                  "cashier",
+                  "issue_approver",
+                  "catalog_manager",
+                  "inventory_clerk",
+                  "sales_clerk",
+                  "stocktake_clerk",
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
+  });
+
+  let staffScoped = 0;
+  for (const m of scoped) {
+    await prisma.membershipWarehouse.upsert({
+      where: {
+        membershipId_warehouseId: { membershipId: m.id, warehouseId: warehouse.id },
+      },
+      create: { membershipId: m.id, warehouseId: warehouse.id },
+      update: {},
+    });
+    staffScoped += 1;
+  }
+  return { warehouseId: warehouse.id, warehouseCode: warehouse.code, staffScoped };
+}
+
+/** Legacy seed labels → business job-role bundles. */
+function expandSeedRoles(label) {
+  switch (label) {
+    case "administrator":
+      return ["administrator"];
+    case "staff":
+      return ["warehouse_staff"];
+    case "approver":
+      return ["warehouse_manager", "auditor"];
+    case "viewer":
+      return ["auditor"];
+    case "catalog_manager":
+    case "issue_approver":
+    case "quality_officer":
+      return ["warehouse_manager"];
+    case "inventory_clerk":
+    case "stocktake_clerk":
+      return ["warehouse_staff"];
+    case "sales_clerk":
+      return ["cashier"];
+    default:
+      return [label];
+  }
+}
 
 async function adminToken() {
   const response = await fetch(`${kcBase}/realms/master/protocol/openid-connect/token`, {
@@ -42,25 +146,31 @@ async function userSub(token, username) {
   return users[0].id;
 }
 
-async function upsertMembership(prisma, organizationId, sub, displayName, role) {
-  await prisma.membership.upsert({
+async function upsertMembership(prisma, organizationId, sub, displayName, roleLabel) {
+  const roles = expandSeedRoles(roleLabel);
+  const primary = roles[0];
+  const row = await prisma.membership.upsert({
     where: { keycloakSub: sub },
     create: {
       id: randomUUID(),
       organizationId,
       keycloakSub: sub,
       displayName,
-      role,
+      role: primary,
       status: "active",
       lastSyncedAt: new Date(),
     },
     update: {
       organizationId,
       displayName,
-      role,
+      role: primary,
       status: "active",
       lastSyncedAt: new Date(),
     },
+  });
+  await prisma.membershipRoleRow.deleteMany({ where: { membershipId: row.id } });
+  await prisma.membershipRoleRow.createMany({
+    data: roles.map((role) => ({ membershipId: row.id, role })),
   });
 }
 
@@ -74,21 +184,45 @@ async function main() {
 
   const prisma = new PrismaClient();
   try {
-    const organization = await prisma.organization.upsert({
-      where: { singletonSlot: 1 },
-      create: {
-        id: randomUUID(),
-        singletonSlot: 1,
-        instanceId: `nexora-${instanceId}`,
-        code: orgCode,
-        name: `Nexora Org ${orgCode}`,
-        timezone: "Asia/Ho_Chi_Minh",
-        status: "active",
-      },
-      update: { updatedAt: new Date() },
-    });
+    const trustId = resolveInstanceTrustId(process.env);
+    if (!isUuid(trustId)) {
+      throw new Error("Resolved organization.instanceId must be a UUID (ADR 0021)");
+    }
+    // Persist trust id into process env for callers that read NEXORA_ISSUER_INSTANCE_ID next.
+    process.env.NEXORA_ISSUER_INSTANCE_ID = trustId;
 
-    // Prefer a dedicated admin user when present; otherwise promote note in logs.
+    const existing = await prisma.organization.findUnique({ where: { singletonSlot: 1 } });
+    let organization;
+    if (!existing) {
+      organization = await prisma.organization.create({
+        data: {
+          id: randomUUID(),
+          singletonSlot: 1,
+          instanceId: trustId,
+          code: orgCode,
+          name: `Nexora Org ${orgCode}`,
+          timezone: "Asia/Ho_Chi_Minh",
+          status: "active",
+        },
+      });
+    } else {
+      // Demo re-seed: upgrade legacy short ids (nexora-a) to UUID trust id.
+      const shouldUpgrade =
+        process.env.DEMO_ONLY === "true" && !isUuid(existing.instanceId);
+      organization = await prisma.organization.update({
+        where: { singletonSlot: 1 },
+        data: {
+          updatedAt: new Date(),
+          ...(shouldUpgrade ? { instanceId: trustId } : {}),
+        },
+      });
+      if (shouldUpgrade) {
+        console.log(
+          `Upgraded legacy organization.instanceId to UUID trust id (ADR 0021)`,
+        );
+      }
+    }
+
     const adminUsername = process.env.KC_ADMIN_USERNAME || staffUsername;
     let adminSub = staffSub;
     if (adminUsername !== staffUsername) {
@@ -130,9 +264,11 @@ async function main() {
       console.log(`Seeded partner stub code=${partnerCode} (no connection secrets)`);
     }
 
+    const warehouse = await ensureDefaultWarehouse(prisma, instanceId, adminSub);
+
     const fingerprint = createHash("sha256").update(adminSub).digest("hex").slice(0, 12);
     console.log(
-      `Seeded org ${organization.id}; administrator sub_fp=${fingerprint}; role enum=administrator|staff|approver|viewer`,
+      `Seeded org ${organization.id}; administrator sub_fp=${fingerprint}; job roles via membership_role (ADR 0018); warehouse ${warehouse.warehouseCode} scoped=${warehouse.staffScoped}`,
     );
   } finally {
     await prisma.$disconnect();

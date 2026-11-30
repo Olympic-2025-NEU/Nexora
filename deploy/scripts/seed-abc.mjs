@@ -8,6 +8,7 @@ import { parseEnv } from "node:util";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { validateConfig } from "../config.mjs";
 import { demoProject } from "./demo-project.mjs";
+import { isUuid, resolveInstanceTrustId } from "./instance-trust-id.mjs";
 
 const instance = process.argv[2];
 if (process.env.DEMO_ONLY !== "true" || !/^[abc]$/.test(instance ?? "")) {
@@ -18,11 +19,38 @@ const root = resolve(import.meta.dirname, "../..");
 const file = resolve(root, "deploy", "instances", `${instance}.env`);
 const values = parseEnv(readFileSync(file, "utf8"));
 validateConfig(values);
+function assertDemoPublicBase(env) {
+  const raw = String(env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
+  let url;
+  try { url = new URL(raw); } catch {
+    throw new Error("Demo PUBLIC_BASE_URL invalid");
+  }
+  const host = url.hostname.toLowerCase();
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error("Demo PUBLIC_BASE_URL must be loopback stand-in (ADR 0021)");
+  }
+  const expectedPort = url.protocol === "https:"
+    ? String(env.GATEWAY_HTTPS_PORT)
+    : String(env.GATEWAY_HTTP_PORT);
+  if (url.port && url.port !== expectedPort) {
+    throw new Error(`Demo PUBLIC_BASE_URL port ${url.port} ≠ gateway ${expectedPort}`);
+  }
+}
 if (values.INSTANCE_ID !== instance || values.ORG_CODE !== `ORG-${instance.toUpperCase()}` ||
-    values.PUBLIC_BASE_URL !== `http://127.0.0.1:${values.GATEWAY_HTTP_PORT}` ||
     values.APISIX_RENDERED_PATH !== `./instances/${instance}/apisix.generated.yaml`) {
   throw new Error("Demo instance identity mismatch");
 }
+assertDemoPublicBase(values);
+function stableUuid(part, label) {
+  const hex = createHash("sha256").update(`${part}:${label}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+function peerTrustId(peer) {
+  const peerFile = resolve(root, "deploy", "instances", `${peer}.env`);
+  const peerEnv = parseEnv(readFileSync(peerFile, "utf8"));
+  return resolveInstanceTrustId(peerEnv);
+}
+const expectedTrustId = resolveInstanceTrustId(values);
 const project = demoProject(instance);
 const compose = ["compose", "-f", "deploy/compose.yml", "-f",
   "deploy/compose.local-admin.yml", "--env-file", file, "-p", project];
@@ -41,17 +69,14 @@ localUrl.port = values.POSTGRES_HOST_PORT;
 const env = { ...process.env, ...values, NODE_ENV: "test", DEMO_ONLY: "true",
   DATABASE_URL: localUrl.href,
   OIDC_BASE_URL: `http://127.0.0.1:${values.KEYCLOAK_HOST_PORT}`,
+  NEXORA_ISSUER_INSTANCE_ID: expectedTrustId,
   SEED_OPENING_QTY: "0", SEED_PRODUCT_SKU: `${instance.toUpperCase()}-P1`,
-  SEED_ORIGIN_ISSUER_INSTANCE_ID: "nexora-a",
+  SEED_ORIGIN_ISSUER_INSTANCE_ID: peerTrustId("a"),
   SEED_ORIGIN_LOT_ID: stableUuid("a", "batch") };
-function stableUuid(part, label) {
-  const hex = createHash("sha256").update(`${part}:${label}`).digest("hex");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-}
 async function seedAiDemoLot(prisma, admin) {
   const sku = "A-AI-P1";
   const localCode = "LOT-A-001";
-  const originIssuerInstanceId = "nexora-b";
+  const originIssuerInstanceId = peerTrustId("b");
   const originLotId = stableUuid("b", "batch");
   // ponytail: fixed date keeps seed idempotent; refresh after 2026-12-08.
   const expiresOn = new Date("2026-12-08T00:00:00.000Z");
@@ -110,25 +135,56 @@ const prisma = new PrismaClient({ datasources: { db: { url: localUrl.href } } })
 try {
   run("deploy/scripts/seed-system.mjs", env);
   const organization = await prisma.organization.findUniqueOrThrow({ where: { singletonSlot: 1 } });
-  if (organization.instanceId !== `nexora-${instance}`) throw new Error("Database instance mismatch");
-  const members = await prisma.membership.findMany({ where: { status: "active",
-    role: { in: ["administrator", "staff", "approver"] } } });
-  for (const role of ["administrator", "staff", "approver"]) {
-    if (!members.some((row) => row.role === role))
-      throw new Error(`Missing demo role ${role}`);
+  if (!isUuid(organization.instanceId)) {
+    throw new Error("Database instanceId must be UUID trust id (ADR 0021)");
   }
+  if (organization.instanceId !== expectedTrustId) {
+    throw new Error(
+      `Database instance mismatch: got ${organization.instanceId}, expected ${expectedTrustId}`,
+    );
+  }
+  // Drop legacy short-id partner stubs so UNIQUE(issuer) can hold UUID peers.
+  await prisma.partner.deleteMany({
+    where: { issuerInstanceId: { in: ["nexora-a", "nexora-b", "nexora-c"] } },
+  });
+  const members = await prisma.membership.findMany({
+    where: { status: "active" },
+    include: { roles: true },
+  });
+  const memberHas = (row, code) =>
+    row.roles.some((r) => r.role === code) || row.role === code;
+  if (!members.some((row) => memberHas(row, "administrator"))) {
+    throw new Error("Missing demo role administrator");
+  }
+  const nonAdmin = members.filter((row) => !memberHas(row, "administrator"));
   run("deploy/scripts/seed-catalog.mjs", { ...env,
-    SEED_STAFF_SUBS: members.filter((row) => row.role !== "administrator")
+    SEED_STAFF_SUBS: (nonAdmin.length ? nonAdmin : members)
       .map((row) => row.keycloakSub).join(",") });
-  const admin = members.find((row) => row.role === "administrator");
+  const admin = members.find((row) => memberHas(row, "administrator"));
   const adjacent = instance === "a" ? ["b"] : instance === "b" ? ["a", "c"] : ["b"];
+  const partnerIssuers = [];
   for (const peer of adjacent) {
-    await prisma.partner.upsert({ where: { issuerInstanceId: `nexora-${peer}` },
-      create: { id: stableUuid(instance, `partner-${peer}`),
-        issuerInstanceId: `nexora-${peer}`, code: `ORG-${peer.toUpperCase()}`,
-        displayName: `Nexora ${peer.toUpperCase()}`, status: "active",
-        createdBySub: admin.keycloakSub },
-      update: { status: "active" } });
+    let issuer;
+    try {
+      issuer = peerTrustId(peer);
+    } catch {
+      console.warn(`Skip partner stub for ${peer}: env not ready`);
+      continue;
+    }
+    if (!isUuid(issuer)) throw new Error(`Peer ${peer} trust id must be UUID`);
+    partnerIssuers.push(issuer);
+    await prisma.partner.upsert({
+      where: { issuerInstanceId: issuer },
+      create: {
+        id: stableUuid(instance, `partner-${peer}`),
+        issuerInstanceId: issuer,
+        code: `ORG-${peer.toUpperCase()}`,
+        displayName: `Nexora ${peer.toUpperCase()}`,
+        status: "active",
+        createdBySub: admin.keycloakSub,
+      },
+      update: { status: "active", code: `ORG-${peer.toUpperCase()}` },
+    });
   }
   const [product, batch, warehouse] = await Promise.all([
     prisma.productVariant.findFirstOrThrow({ where: { sku: `${instance.toUpperCase()}-P1` } }),
@@ -139,7 +195,8 @@ try {
   const manifest = { instanceId: organization.instanceId, organizationId: organization.id,
     productVariantId: product.id, batchId: batch.id, warehouseId: warehouse.id,
     originIssuerInstanceId: batch.originIssuerInstanceId, originLotId: batch.originLotId,
-    roles: members.map((row) => row.role).sort(), partnerIssuers: adjacent.map((peer) => `nexora-${peer}`),
+    roles: members.map((row) => row.role).sort(), partnerIssuers,
+    partnerSlots: adjacent,
     ...(aiDemoLot ? { aiDemoLot } : {}) };
   const destination = resolve(root, "deploy", "instances", instance, "fixture-manifest.json");
   mkdirSync(dirname(destination), { recursive: true });

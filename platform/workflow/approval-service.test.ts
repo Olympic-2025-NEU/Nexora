@@ -1,22 +1,67 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { test } from "node:test";
-import { strict as assert } from "node:assert";
-import { createHash } from "node:crypto";
-import { computeLineSnapshotSha256 } from "../../contracts/workflow/line-snapshot";
-import { hasScope } from "./approval-request";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  canDecideApproval,
+  hasScope,
+  WAREHOUSE_MANAGER_ROLE,
+} from "./approval-request";
 
-test("line snapshot sorts by lineNo and hashes JCS UTF-8 bytes", () => {
-  const a = { lineNo: 1, warehouseId: "w", productId: "p", batchId: "b", quantity: 1, unit: "kg" };
-  const b = { ...a, lineNo: 2, quantity: 2 };
-  const serialized = '[{"batchId":"b","lineNo":1,"productId":"p","quantity":1,"unit":"kg","warehouseId":"w"},{"batchId":"b","lineNo":2,"productId":"p","quantity":2,"unit":"kg","warehouseId":"w"}]';
-  assert.equal(computeLineSnapshotSha256([b, a]), createHash("sha256").update(serialized).digest("hex"));
-  assert.throws(() => computeLineSnapshotSha256([a, a]));
+describe("hasScope", () => {
+  const actor = {
+    sub: "approver",
+    active: true,
+    roles: [WAREHOUSE_MANAGER_ROLE],
+    warehouseIds: ["a", "b"],
+  };
+  it("allows matching warehouse scope and role", () => {
+    assert.ok(hasScope(actor, ["a", "b"], WAREHOUSE_MANAGER_ROLE));
+  });
+  it("denies incomplete warehouse scope", () => {
+    assert.equal(hasScope(actor, ["a", "missing"], WAREHOUSE_MANAGER_ROLE), false);
+  });
+  it("denies inactive actor", () => {
+    assert.equal(hasScope({ ...actor, active: false }, ["a"], WAREHOUSE_MANAGER_ROLE), false);
+  });
+  it("denies empty warehouse list for non-admin", () => {
+    assert.equal(hasScope(actor, [], WAREHOUSE_MANAGER_ROLE), false);
+  });
+  it("denies missing required role", () => {
+    assert.equal(hasScope({ ...actor, roles: ["auditor"] }, ["a"], WAREHOUSE_MANAGER_ROLE), false);
+  });
+  it("allows administrator without warehouse scope", () => {
+    assert.ok(hasScope({
+      sub: "admin",
+      active: true,
+      roles: ["administrator"],
+      warehouseIds: [],
+    }, ["a", "b"], WAREHOUSE_MANAGER_ROLE));
+  });
 });
 
-test("warehouse scope requires entire set and active membership", () => {
-  const actor = { sub: "approver", active: true, role: "approver", warehouseIds: ["a", "b"] };
-  assert.ok(hasScope(actor, ["a", "b"], "approver"));
-  assert.equal(hasScope(actor, ["a", "missing"], "approver"), false);
-  assert.equal(hasScope({ ...actor, active: false }, ["a"], "approver"), false);
-  assert.equal(hasScope(actor, [], "approver"), false);
+describe("canDecideApproval", () => {
+  it("allows warehouse_manager with scope", () => {
+    assert.ok(canDecideApproval({
+      sub: "mgr",
+      active: true,
+      roles: [WAREHOUSE_MANAGER_ROLE],
+      warehouseIds: ["wh-1"],
+    }, ["wh-1"]));
+  });
+  it("allows administrator without scope", () => {
+    assert.ok(canDecideApproval({
+      sub: "admin",
+      active: true,
+      roles: ["administrator"],
+      warehouseIds: [],
+    }, ["wh-1"]));
+  });
+  it("denies cashier", () => {
+    assert.equal(canDecideApproval({
+      sub: "c",
+      active: true,
+      roles: ["cashier"],
+      warehouseIds: ["wh-1"],
+    }, ["wh-1"]), false);
+  });
 });

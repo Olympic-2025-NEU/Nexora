@@ -11,7 +11,7 @@ import { handleRecordRequest } from '../../services/core-data/records/http.mjs';
 import { authorizeEvidence, authorizeKind, RecordError } from '../../services/core-data/records/policy.mjs';
 import { validateRecord } from '../../services/core-data/records/schema.mjs';
 
-const actor = { sub: 'test-staff', actorSub: 'test-staff', role: 'staff',
+const actor = { sub: 'test-staff', actorSub: 'test-staff', role: 'warehouse_staff',
   membershipId: randomUUID(), organizationId: randomUUID() };
 const attachmentId = randomUUID();
 const payload = { schemaVersion: 1, ownerType: 'membership', ownerId: actor.membershipId,
@@ -103,7 +103,7 @@ function requireFixture(kind) {
 
 test('writer and owner/attachment checks deny unknown and unscanned resources', async () => {
   const db = fixture();
-  assert.throws(() => authorizeKind({ ...actor, role: 'viewer' }, input.kind, 'create'), { status: 403 });
+  assert.throws(() => authorizeKind({ ...actor, role: 'auditor' }, input.kind, 'create'), { status: 403 });
   for (const kind of ['trace_projection', 'ot_reading', 'archive_manifest']) {
     assert.throws(() => authorizeKind(actor, kind, 'create'), { status: 403 });
   }
@@ -205,7 +205,7 @@ test('OIDC actor uses verified sub and active database membership, never role he
     let active = true;
     const authenticate = createAuthenticator({ membership: { findUnique: async ({ where }) =>
       where.keycloakSub === actor.sub ? { id: actor.membershipId, keycloakSub: actor.sub,
-        role: 'staff', organizationId: actor.organizationId, status: active ? 'active' : 'disabled',
+        role: 'warehouse_staff', organizationId: actor.organizationId, status: active ? 'active' : 'disabled',
         organization: { status: 'active' } } : null } }, {
       OIDC_JWKS_URL: `http://127.0.0.1:${server.address().port}/jwks`,
       OIDC_ISSUER_URL: 'https://records.test/realm', OIDC_AUDIENCE: 'core',
@@ -238,11 +238,11 @@ test('PostgreSQL: record, idempotency and audit share core_data transaction', {
       code: `records-${randomUUID().slice(0, 8)}`, name: 'Core records integration', status: 'active' } });
     const sub = `core-record-${randomUUID()}`;
     const member = await admin.membership.create({ data: { id: randomUUID(), organizationId: organization.id,
-      keycloakSub: sub, displayName: 'Core records integration', role: 'staff', status: 'active' } });
+      keycloakSub: sub, displayName: 'Core records integration', role: 'warehouse_staff', status: 'active' } });
     const attachment = await admin.attachment.create({ data: { id: randomUUID(), ownerType: 'core_record',
       bucket: 'private', objectKey: `test/${randomUUID()}`, sha256Hex: 'a'.repeat(64),
       mimeType: 'text/plain', sizeBytes: 1n, scanState: 'clean', visibility: 'private', createdBySub: sub } });
-    const requester = { sub, actorSub: sub, membershipId: member.id, organizationId: organization.id, role: 'staff' };
+    const requester = { sub, actorSub: sub, membershipId: member.id, organizationId: organization.id, role: 'warehouse_staff' };
     const service = createRecordService(core);
     const value = { kind: 'evidence_metadata', payload: { schemaVersion: 1, ownerType: 'membership',
       ownerId: member.id, attachmentId: attachment.id, title: 'Integration' } };

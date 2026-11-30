@@ -2,14 +2,63 @@
   "schemaVersion": 1,
   "operations": [
     {
+      "method": "GET",
+      "path": "/api/v1/admin/federation/operations",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/federation/operations",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "resource",
+      "success": [
+        "202"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/retries",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/retries",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "resource",
+      "success": [
+        "202"
+      ]
+    },
+    {
       "method": "POST",
       "path": "/api/v1/ai/chat",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -22,7 +71,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -35,7 +86,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -48,9 +101,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -58,43 +112,12 @@
       ]
     },
     {
-      "method": "GET",
-      "path": "/api/v1/admin/federation/operations",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "resource",
-      "success": ["200"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/admin/federation/operations",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "resource",
-      "success": ["202"]
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/admin/retries",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "resource",
-      "success": ["200"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/admin/retries",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "resource",
-      "success": ["202"]
-    },
-    {
       "method": "POST",
       "path": "/api/v1/approvals/{id}/decisions",
       "auth": "protected",
       "roles": [
-        "approver"
+        "administrator",
+        "warehouse_manager"
       ],
       "scope": "resource",
       "success": [
@@ -106,7 +129,8 @@
       "path": "/api/v1/approvals/inbox",
       "auth": "protected",
       "roles": [
-        "approver"
+        "administrator",
+        "warehouse_manager"
       ],
       "scope": "resource",
       "success": [
@@ -131,9 +155,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -146,7 +171,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -159,9 +186,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -174,7 +202,25 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/categories",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -183,11 +229,28 @@
     },
     {
       "method": "POST",
+      "path": "/api/v1/categories",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "201"
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/api/v1/core/records",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -201,9 +264,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -216,9 +280,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -267,7 +332,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -280,9 +347,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -291,19 +359,27 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/files/{id}/retry-scan",
+      "path": "/api/v1/files/{id}/discard",
       "auth": "protected",
-      "roles": ["administrator"],
+      "roles": [
+        "administrator"
+      ],
       "scope": "resource",
-      "success": ["202"]
+      "success": [
+        "202"
+      ]
     },
     {
       "method": "POST",
-      "path": "/api/v1/files/{id}/discard",
+      "path": "/api/v1/files/{id}/retry-scan",
       "auth": "protected",
-      "roles": ["administrator"],
+      "roles": [
+        "administrator"
+      ],
       "scope": "resource",
-      "success": ["202"]
+      "success": [
+        "202"
+      ]
     },
     {
       "method": "GET",
@@ -331,9 +407,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -346,9 +423,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -361,9 +439,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -376,7 +455,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -389,9 +470,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -404,7 +486,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -417,7 +501,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -430,7 +516,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -443,7 +531,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -451,14 +541,27 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/api/v1/lots/{id}/downstream-impact",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "organization-admin",
+      "success": [
+        "202"
+      ]
+    },
+    {
       "method": "GET",
-      "path": "/api/v1/lots/{id}/issue-sources",
+      "path": "/api/v1/lots/{id}/evidence",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -466,18 +569,45 @@
       ]
     },
     {
-      "method": "GET",
-      "path": "/api/v1/trace/status",
+      "method": "POST",
+      "path": "/api/v1/lots/{id}/evidence",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
-        "200"
+        "201"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/lots/{id}/evidence/{evidenceId}/revoke",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "204"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/lots/{id}/federation-summary",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "organization-admin",
+      "success": [
+        "202"
       ]
     },
     {
@@ -486,9 +616,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -496,68 +627,80 @@
       ]
     },
     {
-      "method": "POST",
-      "path": "/api/v1/ot/readings",
+      "method": "GET",
+      "path": "/api/v1/lots/{id}/issue-sources",
       "auth": "protected",
-      "roles": ["administrator", "staff"],
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
+      ],
       "scope": "resource",
-      "success": ["202"]
+      "success": [
+        "200"
+      ]
     },
     {
       "method": "GET",
       "path": "/api/v1/lots/{id}/passport-policy",
       "auth": "protected",
-      "roles": ["administrator"],
+      "roles": [
+        "administrator"
+      ],
       "scope": "organization-admin",
-      "success": ["200"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/lots/{id}/federation-summary",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "organization-admin",
-      "success": ["202"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/lots/{id}/downstream-impact",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "organization-admin",
-      "success": ["202"]
+      "success": [
+        "200"
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/lots/{id}/passport-policy",
       "auth": "protected",
-      "roles": ["administrator"],
+      "roles": [
+        "administrator"
+      ],
       "scope": "organization-admin",
-      "success": ["201"]
+      "success": [
+        "201"
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/lots/{id}/passport-policy/approve",
       "auth": "protected",
-      "roles": ["administrator"],
+      "roles": [
+        "administrator"
+      ],
       "scope": "organization-admin",
-      "success": ["200"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/lots/{id}/passport-policy/revoke",
-      "auth": "protected",
-      "roles": ["administrator"],
-      "scope": "organization-admin",
-      "success": ["200"]
+      "success": [
+        "200"
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/lots/{id}/passport-policy/rebuild",
       "auth": "protected",
-      "roles": ["administrator"],
+      "roles": [
+        "administrator"
+      ],
       "scope": "organization-admin",
-      "success": ["200"]
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/lots/{id}/passport-policy/revoke",
+      "auth": "protected",
+      "roles": [
+        "administrator"
+      ],
+      "scope": "organization-admin",
+      "success": [
+        "200"
+      ]
     },
     {
       "method": "POST",
@@ -565,7 +708,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -578,7 +723,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -587,37 +734,14 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/lots/{id}/evidence",
-      "auth": "protected",
-      "roles": ["administrator", "staff", "approver", "viewer"],
-      "scope": "resource",
-      "success": ["200"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/lots/{id}/evidence",
-      "auth": "protected",
-      "roles": ["administrator", "staff"],
-      "scope": "resource",
-      "success": ["201"]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/lots/{id}/evidence/{evidenceId}/revoke",
-      "auth": "protected",
-      "roles": ["administrator", "staff"],
-      "scope": "resource",
-      "success": ["204"]
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/lots/{id}/trace/backward",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -630,9 +754,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -645,9 +770,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -696,9 +822,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -718,14 +845,30 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/api/v1/ot/readings",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "202"
+      ]
+    },
+    {
       "method": "GET",
       "path": "/api/v1/partners",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -762,9 +905,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -785,166 +929,14 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/products",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff",
-        "approver",
-        "viewer"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/products",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff"
-      ],
-      "scope": "resource",
-      "success": [
-        "201"
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/products/{id}",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff",
-        "approver",
-        "viewer"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "PATCH",
-      "path": "/api/v1/products/{id}",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/products/{id}/variants",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff",
-        "approver",
-        "viewer"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/products/{id}/variants",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff"
-      ],
-      "scope": "resource",
-      "success": [
-        "201"
-      ]
-    },
-    {
-      "method": "PATCH",
-      "path": "/api/v1/variants/{id}",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/categories",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff",
-        "approver",
-        "viewer"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/categories",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff"
-      ],
-      "scope": "resource",
-      "success": [
-        "201"
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/uoms",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff",
-        "approver",
-        "viewer"
-      ],
-      "scope": "resource",
-      "success": [
-        "200"
-      ]
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/uoms",
-      "auth": "protected",
-      "roles": [
-        "administrator",
-        "staff"
-      ],
-      "scope": "resource",
-      "success": [
-        "201"
-      ]
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/price-lists",
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -957,7 +949,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -970,9 +964,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -985,9 +980,134 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
+      "success": [
+        "201"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/products",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/products",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "201"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/products/{id}",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/products/{id}",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/products/{id}/variants",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/products/{id}/variants",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "201"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/public/evidence/{token}",
+      "auth": "public",
+      "roles": [],
+      "scope": "anonymous",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/public/orders/trace/{token}",
+      "auth": "public",
+      "roles": [],
+      "scope": "anonymous",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/public/orders/trace/{token}/incidents",
+      "auth": "public",
+      "roles": [],
+      "scope": "anonymous",
       "success": [
         "201"
       ]
@@ -1001,14 +1121,6 @@
       "success": [
         "200"
       ]
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/public/evidence/{token}",
-      "auth": "public",
-      "roles": [],
-      "scope": "anonymous",
-      "success": ["200"]
     },
     {
       "method": "GET",
@@ -1064,9 +1176,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1079,7 +1192,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1092,9 +1207,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1107,7 +1223,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1120,7 +1238,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1133,7 +1253,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1146,9 +1268,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1161,7 +1284,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1174,9 +1299,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1189,7 +1315,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1202,7 +1330,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1215,7 +1345,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1228,9 +1360,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1243,7 +1376,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1268,9 +1403,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1283,7 +1419,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1296,9 +1434,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1311,7 +1450,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1324,7 +1465,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1337,9 +1480,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1352,7 +1496,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1365,9 +1511,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1380,7 +1527,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1393,7 +1542,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1406,7 +1557,64 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trace/incidents",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_manager"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trace/incidents/{id}",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_manager"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trace/incidents/{id}",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_manager"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trace/status",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1419,9 +1627,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1434,7 +1643,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1447,9 +1658,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1462,7 +1674,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1475,7 +1689,55 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/uoms",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/uoms",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
+      ],
+      "scope": "resource",
+      "success": [
+        "201"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/variants/{id}",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [
@@ -1488,9 +1750,10 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff",
-        "approver",
-        "viewer"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
       ],
       "scope": "resource",
       "success": [
@@ -1503,7 +1766,9 @@
       "auth": "protected",
       "roles": [
         "administrator",
-        "staff"
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier"
       ],
       "scope": "resource",
       "success": [

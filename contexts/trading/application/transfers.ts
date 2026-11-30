@@ -25,11 +25,17 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
     }
   };
   const partner = async (ctx: Context, id: string, confirming = false) => {
-    const row = await ctx.tx.partner.findUnique({ where: { id } });
+    const row = await ctx.tx.partner.findUnique({
+      where: { id },
+      include: { connection: { select: { status: true } } },
+    });
     if (!row) throw new DomainError("PARTNER_NOT_FOUND", 422);
     if (row.status !== "active") throw new DomainError("PARTNER_INACTIVE", confirming ? 409 : 422);
     if (!row.issuerInstanceId.trim()) throw new DomainError("PARTNER_NOT_FEDERATED", 422);
     if (row.issuerInstanceId === instanceId) throw new DomainError("PARTNER_SELF_TRANSFER", 422);
+    if (confirming && row.connection?.status !== "active") {
+      throw new DomainError("PARTNER_LINK_NOT_ACTIVE", 409);
+    }
     return row;
   };
   const view = async (ctx: Context, id: string) => {
@@ -81,8 +87,15 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
         issuePurpose: "partner_transfer", transferIssues: { none: { document: { status: { not: "cancelled" } } } },
         ...(ctx.actor.roles.includes("administrator") ? {} : { lines: { some: {}, every: { warehouseId: { in: [...ctx.actor.unitIds] } } } }) },
       select: { id: true, documentNumber: true }, orderBy: { createdAt: "desc" }, take: 100 });
-      const partners = await ctx.tx.partner.findMany({ where: { status: "active", issuerInstanceId: { notIn: ["", instanceId] } },
-        select: { id: true, displayName: true, issuerInstanceId: true }, take: 100 });
+      const partners = await ctx.tx.partner.findMany({
+        where: {
+          status: "active",
+          issuerInstanceId: { notIn: ["", instanceId] },
+          connection: { status: "active" },
+        },
+        select: { id: true, displayName: true, issuerInstanceId: true },
+        take: 100,
+      });
       return { issues, partners };
     },
     async list(ctx: Context) {
@@ -154,15 +167,28 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
       const uoms = await ctx.tx.uom.findMany({ where: { id: { in: doc.lines.map((line) => line.uomId) } } });
       const batches = await ctx.tx.batch.findMany({ where: { id: { in: doc.lines.map((line) => line.batchId) } },
         select: { id: true, originIssuerInstanceId: true, originLotId: true } });
+      const products = await ctx.tx.product.findMany({
+        where: { id: { in: [...new Set(doc.lines.map((line) => line.productId))] } },
+        select: { id: true, name: true },
+      });
+      const variants = await ctx.tx.productVariant.findMany({
+        where: { id: { in: [...new Set(doc.lines.map((line) => line.productVariantId))] } },
+        select: { id: true, productId: true, sku: true },
+      });
       const lots = doc.lines.map((line) => {
         const unit = ({ count: "EA", mass: "KG", volume: "L" } as const)[uoms.find((row) => row.id === line.uomId)?.kind as "count" | "mass" | "volume"];
         if (!unit) throw new DomainError("UOM_KIND_INVALID", 422);
         const batch = batches.find((row) => row.id === line.batchId);
         if (!batch) throw new DomainError("BATCH_NOT_FOUND", 422);
+        const product = products.find((row) => row.id === line.productId);
+        if (!product?.name.trim()) throw new DomainError("PRODUCT_NOT_FOUND", 422);
+        const variant = variants.find((row) => row.id === line.productVariantId);
         return { sourceLineId: line.id,
           originLot: { issuerInstanceId: batch.originIssuerInstanceId, lotId: batch.originLotId },
           senderBatch: { instanceId, batchId: line.batchId },
-          product: { instanceId, productId: line.productId }, quantity: line.quantity!.toFixed(), unit };
+          product: { instanceId, productId: line.productId },
+          productSnapshot: { name: product.name.trim().slice(0, 200), sku: variant?.sku?.trim().slice(0, 64) || null },
+          quantity: line.quantity!.toFixed(), unit };
       });
       const mapped = await ctx.tx.identityMapping.findMany({ where: {
         localBatchId: { in: issue.lines.map((line) => line.batchId) } }, select: { localBatchId: true } });

@@ -2,7 +2,7 @@
 import type { ApprovalRequest, PrismaClient } from "@prisma/client";
 import type { OutboxMessage } from "../outbox/message";
 import { getApproval, transitionAudited, withApprovalLock } from "./approval-repository";
-import { hasScope, type ActorResolver, type Decision } from "./approval-request";
+import { canDecideApproval, isAdministrator, type ActorResolver, type Decision } from "./approval-request";
 import { FlowableClient, FlowableHttpError, type History } from "./flowable-client";
 import { haltApproval } from "./flowable-starter";
 
@@ -57,7 +57,10 @@ export function createFlowableDecider(db: PrismaClient, engine: FlowableClient, 
         await haltApproval(db, row, "DECISION_CONFLICT"); return true;
       }
       const actor = await resolveActor(row.decisionRequestedBySub);
-      if (!hasScope(actor, row.warehouseIds, "approver") || actor?.sub === row.creatorSub) {
+      if (
+        !canDecideApproval(actor, row.warehouseIds) ||
+        (actor?.sub === row.creatorSub && !isAdministrator(actor))
+      ) {
         await transitionAudited(db, row.id, ["decision_pending"], "pending", {
           decisionIntent: null, decisionIntentReason: null, decisionRequestedBySub: null,
           decisionRequestedAt: null, flowableTaskId: null,

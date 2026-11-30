@@ -92,7 +92,16 @@ export function sanitizeAuditSummary(input: unknown): Prisma.InputJsonObject {
   if (typeof value.verification === "string" && verifications.has(value.verification)) {
     safe.verification = value.verification;
   }
-  if (typeof value.role === "string" && ["administrator", "staff", "approver", "viewer"].includes(value.role)) {
+  if (
+    typeof value.role === "string" &&
+    [
+      "administrator",
+      "warehouse_staff",
+      "warehouse_manager",
+      "cashier",
+      "auditor",
+    ].includes(value.role)
+  ) {
     safe.role = value.role;
   }
   if (Array.isArray(value.changedFields)) {

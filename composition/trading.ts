@@ -55,12 +55,24 @@ export const tradingPorts: TradingPorts & TransferPorts & ReceivingPorts = {
   async confirmApproval(tx, input) {
     const db = getPrismaClient();
     await confirmApproval(tx, async (sub) => {
-      const membership = await db.membership.findUnique({ where: { keycloakSub: sub },
-        include: { warehouses: { select: { warehouseId: true } } } });
-      return membership ? { sub, role: membership.role, active: membership.status === "active",
-        warehouseIds: membership.role === "administrator"
+      const membership = await db.membership.findUnique({
+        where: { keycloakSub: sub },
+        include: {
+          warehouses: { select: { warehouseId: true } },
+          roles: { select: { role: true } },
+        },
+      });
+      if (!membership) return null;
+      const roles = membership.roles.map((r) => r.role);
+      const jobRoles = roles.length > 0 ? roles : [membership.role];
+      return {
+        sub,
+        roles: jobRoles,
+        active: membership.status === "active",
+        warehouseIds: jobRoles.includes("administrator")
           ? (await tx.warehouse.findMany({ select: { id: true } })).map((row) => row.id)
-          : membership.warehouses.map((row) => row.warehouseId) } : null;
+          : membership.warehouses.map((row) => row.warehouseId),
+      };
     }, async () => {}, input);
   },
   async cancelApproval(tx, input) {
@@ -70,8 +82,18 @@ export const tradingPorts: TradingPorts & TransferPorts & ReceivingPorts = {
   },
 };
 export const tradingService = createDocumentService(tradingPorts);
-export const transferService = () => createTransferService(tradingPorts, process.env.NEXORA_ISSUER_INSTANCE_ID ?? "");
-export const receivingService = () => createReceivingService(tradingPorts, process.env.NEXORA_ISSUER_INSTANCE_ID ?? "");
+/**
+ * Federation trust id (ADR 0021): prefer NEXORA_ISSUER_INSTANCE_ID (UUID).
+ * Legacy short `nexora-${INSTANCE_ID}` kept only as last-resort for old local .env.
+ */
+function localIssuerInstanceId() {
+  const fromEnv = process.env.NEXORA_ISSUER_INSTANCE_ID?.trim();
+  if (fromEnv) return fromEnv;
+  const slot = process.env.INSTANCE_ID?.trim();
+  return slot ? `nexora-${slot}` : "";
+}
+export const transferService = () => createTransferService(tradingPorts, localIssuerInstanceId());
+export const receivingService = () => createReceivingService(tradingPorts, localIssuerInstanceId());
 export const stocktakeService = () => createStocktakeService({ audit: tradingPorts.audit, adjust: adjustStock,
   event(input) {
     return serializeDomainEvent({ type: TRADING_EVENT_TYPES.stocktake, aggregateType: "document",

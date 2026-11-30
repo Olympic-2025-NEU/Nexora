@@ -19,6 +19,13 @@ const nonNegative = str({ pattern: "^(0|[1-9][0-9]*)(\\.[0-9]{1,3})?$" });
 const signed = str({ pattern: "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,3})?$" });
 const unit = enumeration("EA", "KG", "L");
 const status = enumeration("draft", "pending_approval", "approved", "rejected", "confirmed", "cancelled");
+const jobRole = enumeration(
+  "administrator",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
+  "auditor",
+);
 
 function jsonSchemaAsOpenApi(file) {
   const source = JSON.parse(readFileSync(file, "utf8"));
@@ -33,7 +40,15 @@ function jsonSchemaAsOpenApi(file) {
       if (key === "const") result.enum = [child];
       else if (key === "$ref" && typeof child === "string" && child.startsWith("#/$defs/"))
         return convert(source.$defs[child.slice(8)]);
-      else result[key] = convert(child);
+      else if (key === "type" && Array.isArray(child)) {
+        const nonNull = child.filter((entry) => entry !== "null");
+        if (child.includes("null") && nonNull.length === 1) {
+          result.type = nonNull[0];
+          result.nullable = true;
+        } else {
+          result.type = convert(child);
+        }
+      } else result[key] = convert(child);
     }
     return result;
   };
@@ -51,12 +66,12 @@ export const schemas = {
   }, ["code", "message", "requestId"]),
   HealthStatus: obj({ status: enumeration("ok", "degraded"), service: str(), version: str() }, ["status", "service", "version"]),
   Page: obj({ nextCursor: str(), limit: { type: "integer", minimum: 1, maximum: 100 } }, ["limit"]),
-  Me: obj({ userId: str(), organizationId: uuid, roles: arr(enumeration("administrator", "staff", "approver", "viewer")), unitIds: arr(uuid), displayName: str() }, ["userId", "organizationId", "roles", "unitIds", "displayName"]),
+  Me: obj({ userId: str(), organizationId: uuid, roles: arr(jobRole), unitIds: arr(uuid), displayName: str() }, ["userId", "organizationId", "roles", "unitIds", "displayName"]),
   Organization: obj({ id: uuid, instanceId: str(), code: str(), name: str(), timezone: str(), status: str(), version: integer, contactEmail: str({ format: "email" }), contactPhone: str(), address: str() }, ["id", "instanceId", "code", "name", "timezone", "status", "version"]),
   OrganizationPatch: obj({ name: str({ minLength: 1 }), contactEmail: str({ format: "email", nullable: true }), contactPhone: str({ nullable: true }), address: str({ nullable: true }), timezone: str(), version: integer }, [], { minProperties: 1 }),
-  Member: obj({ id: uuid, keycloakSub: str(), displayName: str(), email: str({ format: "email" }), role: enumeration("administrator", "staff", "approver", "viewer"), status: str(), warehouseIds: arr(uuid), version: integer, provisionalPassword: str({ description: "Present only on invite response; never persisted for later GET." }), keycloakCreated: { type: "boolean" } }, ["id", "keycloakSub", "displayName", "role", "status", "version"]),
-  MemberCreate: obj({ username: str({ minLength: 1 }), displayName: str({ minLength: 1 }), email: str({ format: "email" }), role: enumeration("administrator", "staff", "approver", "viewer"), warehouseIds: arr(uuid), temporaryPassword: str({ minLength: 8 }) }, ["username", "displayName", "role"], { description: "Admin invite provisions (or reuses) a Keycloak user by username. Clients must not send keycloakSub — the IdP allocates or resolves the subject." }),
-  MemberPatch: obj({ role: enumeration("administrator", "staff", "approver", "viewer"), status: enumeration("active", "disabled"), displayName: str({ minLength: 1 }), email: str({ format: "email", nullable: true }), warehouseIds: arr(uuid), version: integer }, [], { minProperties: 1 }),
+  Member: obj({ id: uuid, keycloakSub: str(), displayName: str(), email: str({ format: "email" }), role: jobRole, roles: arr(jobRole, { minItems: 1 }), status: str(), warehouseIds: arr(uuid), version: integer, provisionalPassword: str({ description: "Present only on invite response; never persisted for later GET." }), keycloakCreated: { type: "boolean" } }, ["id", "keycloakSub", "displayName", "role", "roles", "status", "version"]),
+  MemberCreate: obj({ username: str({ minLength: 1 }), displayName: str({ minLength: 1 }), email: str({ format: "email" }), roles: arr(jobRole, { minItems: 1 }), warehouseIds: arr(uuid), temporaryPassword: str({ minLength: 8 }) }, ["username", "displayName", "roles"], { description: "Admin invite provisions (or reuses) a Keycloak user by username. Clients send roles[] (ADR 0018); do not send keycloakSub." }),
+  MemberPatch: obj({ roles: arr(jobRole, { minItems: 1 }), status: enumeration("active", "disabled"), displayName: str({ minLength: 1 }), email: str({ format: "email", nullable: true }), warehouseIds: arr(uuid), version: integer }, [], { minProperties: 1 }),
   Partner: obj({ id: uuid, issuerInstanceId: str(), code: str(), displayName: str(), contactEmail: str({ format: "email" }), status: str(), connectionStatus: str(), version: integer }, ["id", "issuerInstanceId", "code", "displayName", "status", "version"]),
   PartnerCreate: obj({ issuerInstanceId: str({ minLength: 1 }), code: str({ minLength: 1 }), displayName: str({ minLength: 1 }), contactEmail: str({ format: "email" }) }, ["issuerInstanceId", "code", "displayName"]),
   PartnerPatch: obj({ displayName: str({ minLength: 1 }), status: enumeration("active", "suspended"), contactEmail: str({ format: "email", nullable: true }), version: integer }, [], { minProperties: 1 }),
@@ -281,6 +296,42 @@ export const schemas = {
   InventorySummary: obj({ warehouseId: uuid, productId: uuid, batchId: uuid, quantity: nonNegative, unit }, ["warehouseId", "productId", "batchId", "quantity", "unit"]),
   DocumentCount: obj({ documentType: str(), status: str(), count: { type: "integer", minimum: 0 } }, ["documentType", "status", "count"]),
   QualityIssue: obj({ id: uuid, ruleId: str(), sourceType: str(), sourceId: str(), state: enumeration("open", "acknowledged", "resolved"), severity: enumeration("info", "warning", "critical"), firstDetectedAt: time, lastDetectedAt: time, version: integer, sourceEventIds: arr(uuid), detail: { type: "object" } }, ["id", "ruleId", "sourceType", "sourceId", "state", "severity", "firstDetectedAt", "lastDetectedAt", "version"]),
+  PublicInvoiceTrace: obj({
+    enterprise: obj({ displayName: str(), logoUrl: str({ nullable: true }) }, ["displayName", "logoUrl"]),
+    order: obj({ publicRef: str(), fulfilledAt: time }, ["publicRef", "fulfilledAt"]),
+    lines: arr(obj({
+      lineKey: uuid, productName: str(), publicLotCode: str(), quantity: nonNegative, unit: str(),
+      originSummary: str({ nullable: true }), expiresOn: str({ nullable: true }),
+      safetyStatus: enumeration("normal", "investigating", "quarantined", "recalled"),
+      batchId: uuid,
+    }, ["lineKey", "productName", "publicLotCode", "quantity", "unit", "safetyStatus"])),
+    asOf: time,
+  }, ["enterprise", "order", "lines", "asOf"]),
+  PublicLotIncidentCreate: obj({
+    lineKey: uuid,
+    issueType: enumeration("damaged", "expired", "packaging_quantity", "counterfeit_suspect", "other"),
+    affectedQuantity: nonNegative,
+    description: str({ minLength: 1, maxLength: 1000 }),
+    reporterName: str({ minLength: 1, maxLength: 120 }),
+    reporterContact: str({ minLength: 1, maxLength: 120 }),
+    evidence: { type: "array", maxItems: 5, items: str({ format: "binary" }) },
+  }, ["lineKey", "issueType", "affectedQuantity", "description", "reporterName", "reporterContact"]),
+  PublicLotIncidentCreated: obj({
+    incidentCode: str(), status: enumeration("submitted"), id: uuid,
+    evidenceCount: { type: "integer", minimum: 0 },
+  }, ["incidentCode", "status", "id"]),
+  LotIncident: obj({
+    id: uuid, incidentCode: str(), batchId: uuid, orderId: uuid, invoiceItemId: uuid,
+    issueType: str(), affectedQuantity: nonNegative, status: enumeration("submitted", "investigating", "resolved", "rejected"),
+    reporterName: str(), createdAt: time,
+  }, ["id", "incidentCode", "batchId", "orderId", "invoiceItemId", "issueType", "affectedQuantity", "status", "reporterName", "createdAt"]),
+  LotIncidentPatch: obj({
+    status: enumeration("investigating", "resolved", "rejected"),
+    resolutionNote: str({ maxLength: 1000 }),
+    quarantineBatch: { type: "boolean" },
+    recallBatch: { type: "boolean" },
+  }, ["status"]),
+  LotIncidentUpdated: obj({ id: uuid, status: str(), resolutionNote: str({ nullable: true }) }, ["id", "status"]),
   QualitySignal: obj({ id: uuid, ruleId: str(), sourceType: str(), sourceId: str(), severity: str(), state: str(), lastDetectedAt: time }, ["id", "ruleId", "sourceType", "sourceId", "severity", "state", "lastDetectedAt"]),
   OtReadingInput: obj({ deviceId: str({ minLength: 1, maxLength: 128 }), readingId: str({ minLength: 1, maxLength: 128 }), batchId: uuid, value: str({ pattern: "^-?(0|[1-9][0-9]{0,2})(\\.[0-9]{1,3})?$" }), observedAt: time }, ["deviceId", "readingId", "batchId", "value", "observedAt"]),
   OtReadingAccepted: obj({ id: uuid, checksumHex: str({ pattern: "^[0-9a-f]{64}$" }), reused: { type: "boolean" } }, ["id", "checksumHex", "reused"]),

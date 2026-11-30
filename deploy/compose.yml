@@ -149,6 +149,13 @@ services:
       KC_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-}
       KC_APPROVER_USERNAME: ${KC_APPROVER_USERNAME:-}
       KC_APPROVER_PASSWORD: ${KC_APPROVER_PASSWORD:-}
+      # Demo M2M inbound clients (prepare-abc-federation). Empty in prod.
+      # Not tied to compose.federation-demo Docker network (ADR 0021).
+      FEDERATION_INBOUND_CLIENT_1_ID: ${FEDERATION_INBOUND_CLIENT_1_ID:-}
+      FEDERATION_INBOUND_CLIENT_1_SECRET: ${FEDERATION_INBOUND_CLIENT_1_SECRET:-}
+      FEDERATION_INBOUND_CLIENT_2_ID: ${FEDERATION_INBOUND_CLIENT_2_ID:-}
+      FEDERATION_INBOUND_CLIENT_2_SECRET: ${FEDERATION_INBOUND_CLIENT_2_SECRET:-}
+      DEMO_ONLY: ${DEMO_ONLY:-}
     volumes:
       - ./keycloak:/bootstrap:ro,z
     depends_on:
@@ -273,7 +280,9 @@ services:
       DATABASE_URL: ${APP_DATABASE_URL}
       CORE_DATABASE_URL: ${CORE_DATABASE_URL}
       INSTANCE_ID: ${INSTANCE_ID}
-      NEXORA_ISSUER_INSTANCE_ID: nexora-${INSTANCE_ID}
+      # ADR 0021: UUID trust id from env (not nexora-${INSTANCE_ID}). Seed/prepare mint it.
+      NEXORA_ISSUER_INSTANCE_ID: ${NEXORA_ISSUER_INSTANCE_ID}
+      ALLOW_LOCAL_FEDERATION_URLS: ${ALLOW_LOCAL_FEDERATION_URLS:-false}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL}
       OIDC_BASE_URL: ${OIDC_BASE_URL}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL}
@@ -315,7 +324,8 @@ services:
     environment:
       DATABASE_URL: ${APP_DATABASE_URL}
       CORE_DATABASE_URL: ${CORE_DATABASE_URL}
-      NEXORA_ISSUER_INSTANCE_ID: nexora-${INSTANCE_ID}
+      NEXORA_ISSUER_INSTANCE_ID: ${NEXORA_ISSUER_INSTANCE_ID}
+      ALLOW_LOCAL_FEDERATION_URLS: ${ALLOW_LOCAL_FEDERATION_URLS:-false}
       FLOWABLE_BASE_URL: ${FLOWABLE_BASE_URL}
       REDIS_URL: ${REDIS_URL}
       FLOWABLE_ADMIN_USER: ${FLOWABLE_ADMIN_USER}
@@ -328,6 +338,12 @@ services:
       # Local demo only: resolve env:PARTNER_OUTBOUND_CLIENT_SECRET in worker.
       # Production may mount secret:name at /run/secrets/name via an override.
       PARTNER_OUTBOUND_CLIENT_SECRET: ${PARTNER_OUTBOUND_CLIENT_SECRET:-}
+      # Demo M2M slots (prepare-abc-federation); empty in prod. Not tied to federation Docker net.
+      FEDERATION_OUTBOUND_SECRET_1: ${FEDERATION_OUTBOUND_SECRET_1:-}
+      FEDERATION_OUTBOUND_SECRET_2: ${FEDERATION_OUTBOUND_SECRET_2:-}
+    # ADR 0021: reach peer PUBLIC_BASE_URL on host-published ports (no federation DNS).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db-migrate:
         condition: service_completed_successfully

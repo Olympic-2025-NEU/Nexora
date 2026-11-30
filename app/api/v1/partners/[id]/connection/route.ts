@@ -13,6 +13,7 @@ import {
 } from "@/contexts/system/application/http";
 import { resolveUserActor, systemAuditRecorder } from "@/composition/system";
 import { DomainError } from "@/platform/kernel/errors";
+import { storePartnerReachableUrl } from "@/platform/federation/partner-url-reachability";
 import { validatePartnerUrl } from "@/platform/security/ssrf";
 
 type Params = { params: Promise<{ id: string }> };
@@ -55,8 +56,10 @@ export async function PUT(request: NextRequest, context: Params): Promise<Respon
       }
     }
 
-    validatePartnerUrl(String(body.endpointUrl));
-    validatePartnerUrl(String(body.outboundTokenUrl));
+    const endpointUrl = storePartnerReachableUrl(String(body.endpointUrl));
+    const outboundTokenUrl = storePartnerReachableUrl(String(body.outboundTokenUrl));
+    validatePartnerUrl(endpointUrl);
+    validatePartnerUrl(outboundTokenUrl);
 
     // Never accept plaintext secret masquerading as a value that looks like a bearer token.
     const secretRef = String(body.outboundSecretRef).trim();
@@ -64,10 +67,14 @@ export async function PUT(request: NextRequest, context: Params): Promise<Respon
       throw new DomainError("SECRET_MUST_BE_REFERENCE", 422);
     }
 
+    // Default new saves to pending — mutual confirm activates (ADR link confirm).
     const status =
-      body.status === "disabled" || body.status === "rotating" || body.status === "active"
+      body.status === "disabled" ||
+      body.status === "rotating" ||
+      body.status === "active" ||
+      body.status === "pending"
         ? body.status
-        : "active";
+        : "pending";
 
     const data = await runCommand(
       { requestId },
@@ -95,18 +102,25 @@ export async function PUT(request: NextRequest, context: Params): Promise<Respon
             throw new DomainError("PARTNER_SUSPENDED", 409);
           }
           const before = await repos.findConnectionByPartnerId(id);
+          const now = new Date();
           const saved = await repos.upsertConnection({
             id: before?.id ?? randomUUID(),
             partnerId: id,
-            endpointUrl: String(body.endpointUrl).trim(),
-            outboundTokenUrl: String(body.outboundTokenUrl).trim(),
+            endpointUrl,
+            outboundTokenUrl,
             outboundClientId: String(body.outboundClientId).trim(),
             outboundSecretRef: secretRef,
             outboundAudience: String(body.outboundAudience).trim(),
             inboundClientId: String(body.inboundClientId).trim(),
             allowedInboundScope: String(body.allowedInboundScope).trim(),
             status,
-            rotatedAt: before ? new Date() : null,
+            pendingRole:
+              status === "pending"
+                ? (before?.pendingRole === "responder" ? "responder" : "initiator")
+                : null,
+            requestedAt: status === "pending" ? (before?.requestedAt ?? now) : before?.requestedAt ?? null,
+            respondedAt: status === "active" || status === "disabled" ? now : null,
+            rotatedAt: before ? now : null,
           });
           await systemAuditRecorder().record(ctx.tx, {
             actor: {
