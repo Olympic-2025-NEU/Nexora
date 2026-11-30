@@ -30,7 +30,7 @@ Trong thực tế, khi **một bên xuất hàng và một bên nhận hàng**, 
 | Luồng | UI | Domain | Ai tạo / duyệt |
 | --- | --- | --- | --- |
 | **POS / bán lẻ** tới khách cuối | `/pos`, đơn hàng | `goods_issue` `purpose=sale` (fast-path) | `sales_clerk` |
-| **Xuất cho đối tác** (wholesale liên instance) | Bán hàng → **Xuất cho đối tác** (`/trading/partner-outbound`) | `goods_issue` `purpose=partner_transfer` → duyệt SoD → confirm (−tồn) → chứng từ thông báo (`partner_transfer`) gửi inbound | `inventory_clerk` tạo; `issue_approver` duyệt (≠ creator) |
+| **Bán hàng xuất kho** (wholesale liên instance) | Bán hàng → **Bán hàng xuất kho** (`/trading/partner-outbound`) | `goods_issue` `purpose=partner_transfer` → duyệt SoD → confirm (−tồn) → chứng từ thông báo (`partner_transfer`) gửi inbound | `inventory_clerk` tạo; `issue_approver` duyệt (≠ creator) |
 
 **Không gọi** bước gửi thông báo là “chuyển tồn” / “chuyển đối tác”: tồn đã trừ ở **xác nhận phiếu xuất**. Bước sau chỉ **gửi thông báo nhận hàng**.
 
@@ -46,7 +46,7 @@ Trong thực tế, khi **một bên xuất hàng và một bên nhận hàng**, 
 | Dead letter / Reprocess | Gửi lại thông báo lỗi / Xử lý lại thông báo |
 | Vận hành federation | Theo dõi liên kết đối tác |
 | Master “Supplier” / “Customer” cố định trên Partner | Đối tác; trên chứng từ: Đối tác gửi / Đối tác nhận |
-| “Chuyển đối tác” như thể trừ tồn | **Xuất cho đối tác** (phiếu xuất) + **Gửi thông báo nhận hàng** |
+| “Chuyển đối tác” như thể trừ tồn | **Bán hàng xuất kho** (phiếu xuất) + **Gửi thông báo nhận hàng** |
 
 ## 3. Onboarding (nghiệp vụ)
 

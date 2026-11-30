@@ -4,5 +4,5 @@ import { ProductEditor } from "../_components/product-editor";
 export const instant = false;
 
 export default function NewProductPage() {
-  return <ProductEditor />;
+  return <ProductEditor key="new" />;
 }

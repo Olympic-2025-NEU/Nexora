@@ -2,25 +2,11 @@
 import { Suspense } from "react";
 import { TransfersClient } from "../_components/transfers-client";
 
-export const instant = false;
-
-async function CreateTransferForm({
-  searchParams,
-}: {
-  searchParams: Promise<{ issueId?: string }>;
-}) {
-  const { issueId } = await searchParams;
-  return <TransfersClient creating presetIssueId={issueId ?? ""} />;
-}
-
-export default function CreateTransferPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ issueId?: string }>;
-}) {
+/** issueId from useSearchParams in TransfersClient (cacheComponents-safe). */
+export default function CreateTransferPage() {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <CreateTransferForm searchParams={searchParams} />
+      <TransfersClient creating />
     </Suspense>
   );
 }

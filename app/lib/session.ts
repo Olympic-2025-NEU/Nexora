@@ -82,7 +82,10 @@ export async function fetchMe(options?: { force?: boolean }): Promise<MeResponse
       const res = await adminApi("/api/v1/me");
       if (!res.ok) {
         clearMeCache();
-        return null;
+        // 401 after adminApi refresh = auth dead. Other statuses (5xx / HMR
+        // blips) must not wipe tokens — callers should keep the session.
+        if (res.status === 401) return null;
+        throw new Error(`ME_UNAVAILABLE_${res.status}`);
       }
       const me = (await res.json()) as MeResponse;
       meCache = { me, at: Date.now() };

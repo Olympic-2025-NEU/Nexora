@@ -53,6 +53,12 @@ async function responseError(response: Response) {
   return new Error(`${body.error ?? "Request failed"} (${response.status})`);
 }
 
+function parseQty(value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return NaN;
+  return Math.round(n * 1000) / 1000;
+}
+
 export function PartnerOutboundClient() {
   const t = useT();
   const [docs, setDocs] = useState<Document[]>([]);
@@ -66,6 +72,7 @@ export function PartnerOutboundClient() {
   const [nextSourceCursor, setNextSourceCursor] = useState<string | null>(null);
   const [variantId, setVariantId] = useState("");
   const [batchId, setBatchId] = useState("");
+  const [manualLot, setManualLot] = useState(false);
   const [warehouseId, setWarehouseId] = useState("");
   const [uomId, setUomId] = useState("");
   const [quantity, setQuantity] = useState("");
@@ -209,19 +216,59 @@ export function PartnerOutboundClient() {
     setBusy(true);
     setError("");
     try {
-      const input = {
-        purpose: "partner_transfer" as const,
-        lines: [
-          {
+      const qty = parseQty(quantity);
+      if (!Number.isFinite(qty)) throw new Error("Invalid quantity");
+      const variantBatches = batches
+        .filter((row) => row.productVariantId === variantId)
+        .map((row) => ({
+          ...row,
+          balance: parseQty(
+            balances.find((b) => b.batchId === row.id && b.warehouseId === warehouseId)?.quantity ?? "0",
+          ),
+        }))
+        .filter((row) => Number.isFinite(row.balance) && row.balance > 0)
+        .sort((a, b) => (a.expiresOn ?? "9999-12-31").localeCompare(b.expiresOn ?? "9999-12-31"));
+      const lines = (() => {
+        if (batchId) {
+          return [
+            {
+              warehouseId,
+              productVariantId: variantId,
+              batchId,
+              quantity,
+              uomId,
+              ...(sourceRows.length ? { sources: sourceRows } : {}),
+            },
+          ];
+        }
+        // No manual lot selected: auto-split quantity by available lots (FEFO style).
+        const out: {
+          warehouseId: string;
+          productVariantId: string;
+          batchId: string;
+          quantity: string;
+          uomId: string;
+        }[] = [];
+        let remaining = qty;
+        for (const row of variantBatches) {
+          if (remaining <= 0) break;
+          const take = Math.min(remaining, row.balance);
+          if (take <= 0) continue;
+          out.push({
             warehouseId,
             productVariantId: variantId,
-            batchId,
-            quantity,
+            batchId: row.id,
+            quantity: take.toFixed(3),
             uomId,
-            ...(sourceRows.length ? { sources: sourceRows } : {}),
-          },
-        ],
-      };
+          });
+          remaining = Math.round((remaining - take) * 1000) / 1000;
+        }
+        if (remaining > 0 || !out.length) {
+          throw new Error(t("trading.lotAutoInsufficient"));
+        }
+        return out;
+      })();
+      const input = { purpose: "partner_transfer" as const, lines };
       const response = await adminApi("/api/v1/issues", {
         method: "POST",
         body: JSON.stringify(input),
@@ -356,29 +403,6 @@ export function PartnerOutboundClient() {
           </select>
         </label>
         <label className="text-sm">
-          Lot
-          <select
-            className="mt-1 w-full border p-2"
-            value={batchId}
-            required
-            onChange={(event) => {
-              setBatchId(event.target.value);
-              setIssueSources([]);
-              setSourceRows([]);
-              setNextSourceCursor(null);
-            }}
-          >
-            <option value="">—</option>
-            {batches
-              .filter((row) => row.productVariantId === variantId)
-              .map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.localCode}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="text-sm">
           Warehouse
           <select
             className="mt-1 w-full border p-2"
@@ -433,72 +457,117 @@ export function PartnerOutboundClient() {
         <p className="sm:col-span-2 text-sm text-muted-foreground">
           {t("trading.purposePartnerTransfer")} — purpose locked for this wizard.
         </p>
-        <section className="space-y-2 rounded border p-3 sm:col-span-2">
-          <h3 className="font-semibold">Issue sources</h3>
-          {sourceRows.map((row, index) => (
-            <div key={index} className="flex flex-wrap gap-2">
+        <p className="sm:col-span-2 text-xs text-muted-foreground">{t("trading.lotAutoHint")}</p>
+        <label className="sm:col-span-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={manualLot}
+            onChange={(event) => {
+              const on = event.target.checked;
+              setManualLot(on);
+              if (!on) {
+                setBatchId("");
+                setIssueSources([]);
+                setSourceRows([]);
+                setNextSourceCursor(null);
+              }
+            }}
+          />
+          {t("trading.lotManualToggle")}
+        </label>
+        {manualLot ? (
+          <>
+            <label className="text-sm sm:col-span-2">
+              {t("trading.lotManualLabel")}
               <select
-                className="min-w-56 flex-1 border p-2"
+                className="mt-1 w-full border p-2"
+                value={batchId}
                 required
-                value={row.sourceLineId}
-                onChange={(event) =>
-                  setSourceRows((previous) =>
-                    previous.map((item, i) =>
-                      i === index ? { ...item, sourceLineId: event.target.value } : item,
-                    ),
-                  )
-                }
+                onChange={(event) => {
+                  setBatchId(event.target.value);
+                  setIssueSources([]);
+                  setSourceRows([]);
+                  setNextSourceCursor(null);
+                }}
               >
                 <option value="">—</option>
-                {issueSources
-                  .filter((source) => source.uomId === stockKeepingUom)
-                  .map((source) => (
-                    <option key={source.sourceLineId} value={source.sourceLineId}>
-                      {source.documentNumber} · {source.availableQuantity}
+                {batches
+                  .filter((row) => row.productVariantId === variantId)
+                  .map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.localCode}
                     </option>
                   ))}
               </select>
-              <input
-                className="w-36 border p-2"
-                type="text"
-                inputMode="decimal"
-                required
-                value={row.quantity}
-                onChange={(event) =>
-                  setSourceRows((previous) =>
-                    previous.map((item, i) =>
-                      i === index ? { ...item, quantity: event.target.value } : item,
-                    ),
-                  )
-                }
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSourceRows((previous) => previous.filter((_, i) => i !== index))}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!batchId || !warehouseId}
-              onClick={() =>
-                setSourceRows((previous) => [...previous, { sourceLineId: "", quantity: "" }])
-              }
-            >
-              Add source
-            </Button>
-            {nextSourceCursor && (
-              <Button type="button" variant="outline" onClick={() => void moreSources()}>
-                Load more
-              </Button>
-            )}
-          </div>
-        </section>
+            </label>
+            <section className="space-y-2 rounded border p-3 sm:col-span-2">
+              <h3 className="font-semibold">{t("trading.issueSourcesTitle")}</h3>
+              {sourceRows.map((row, index) => (
+                <div key={index} className="flex flex-wrap gap-2">
+                  <select
+                    className="min-w-56 flex-1 border p-2"
+                    required
+                    value={row.sourceLineId}
+                    onChange={(event) =>
+                      setSourceRows((previous) =>
+                        previous.map((item, i) =>
+                          i === index ? { ...item, sourceLineId: event.target.value } : item,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="">—</option>
+                    {issueSources
+                      .filter((source) => source.uomId === stockKeepingUom)
+                      .map((source) => (
+                        <option key={source.sourceLineId} value={source.sourceLineId}>
+                          {source.documentNumber} · {source.availableQuantity}
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    className="w-36 border p-2"
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={row.quantity}
+                    onChange={(event) =>
+                      setSourceRows((previous) =>
+                        previous.map((item, i) =>
+                          i === index ? { ...item, quantity: event.target.value } : item,
+                        ),
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSourceRows((previous) => previous.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!batchId || !warehouseId}
+                  onClick={() =>
+                    setSourceRows((previous) => [...previous, { sourceLineId: "", quantity: "" }])
+                  }
+                >
+                  Add source
+                </Button>
+                {nextSourceCursor && (
+                  <Button type="button" variant="outline" onClick={() => void moreSources()}>
+                    Load more
+                  </Button>
+                )}
+              </div>
+            </section>
+          </>
+        ) : null}
         <Button className="sm:col-span-2" disabled={busy} type="submit">
           {t("trading.partnerOutboundCreateIssue")}
         </Button>
@@ -599,11 +668,13 @@ export function PartnerOutboundClient() {
             <li className="text-sm text-muted-foreground">{t("trading.emptyHistory")}</li>
           )}
         </ul>
-        <p className="text-xs text-muted-foreground">
-          On-hand:{" "}
-          {balances.find((row) => row.batchId === batchId && row.warehouseId === warehouseId)
-            ?.quantity ?? "—"}
-        </p>
+        {manualLot && batchId ? (
+          <p className="text-xs text-muted-foreground">
+            On-hand:{" "}
+            {balances.find((row) => row.batchId === batchId && row.warehouseId === warehouseId)
+              ?.quantity ?? "—"}
+          </p>
+        ) : null}
       </section>
     </main>
   );

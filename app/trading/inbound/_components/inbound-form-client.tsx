@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -113,7 +113,7 @@ function newLineKey() {
 }
 
 export function InboundFormClient({
-  id,
+  id: idProp,
   initialKind,
   initialMessageId,
 }: {
@@ -123,10 +123,21 @@ export function InboundFormClient({
 }) {
   const t = useT();
   const router = useRouter();
+  const routeParams = useParams<{ id?: string }>();
+  const searchParams = useSearchParams();
+
+  const id = idProp ?? (typeof routeParams?.id === "string" ? routeParams.id : undefined);
+  const kindParam = searchParams.get("kind");
+  const resolvedKind: SourceKind | undefined =
+    initialKind ??
+    (kindParam === "nexora" || kindParam === "local" ? kindParam : undefined);
+  const resolvedMessageId =
+    initialMessageId ?? searchParams.get("messageId") ?? undefined;
+
   const creating = !id;
 
-  const [sourceKind, setSourceKind] = useState<SourceKind>(initialKind ?? "local");
-  const [kindLocked, setKindLocked] = useState(Boolean(id) || Boolean(initialMessageId));
+  const [sourceKind, setSourceKind] = useState<SourceKind>(resolvedKind ?? "local");
+  const [kindLocked, setKindLocked] = useState(Boolean(id) || Boolean(resolvedMessageId));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -144,12 +155,13 @@ export function InboundFormClient({
   const [localLines, setLocalLines] = useState<LocalLine[]>([
     { key: newLineKey(), productVariantId: "", batchId: "", warehouseId: "", uomId: "", quantity: "" },
   ]);
+  const [manualLot, setManualLot] = useState(false);
   const [uomsByVariant, setUomsByVariant] = useState<Record<string, UomOption[]>>({});
   const [receipt, setReceipt] = useState<ReceiptDoc | null>(null);
 
   // Nexora
   const [messages, setMessages] = useState<NexoraMessage[]>([]);
-  const [messageId, setMessageId] = useState(initialMessageId ?? "");
+  const [messageId, setMessageId] = useState(resolvedMessageId ?? "");
   const [nexoraBatches, setNexoraBatches] = useState<Record<string, BatchOption[]>>({});
   const [nexoraEntries, setNexoraEntries] = useState<NexoraEntry[]>([]);
   const [reason, setReason] = useState("");
@@ -218,7 +230,7 @@ export function InboundFormClient({
   const loadExisting = useCallback(async () => {
     if (!id) return;
     setKindLocked(true);
-    const preferNexora = initialKind === "nexora";
+    const preferNexora = resolvedKind === "nexora";
     const order: SourceKind[] = preferNexora ? ["nexora", "local"] : ["local", "nexora"];
     let loaded = false;
     for (const kind of order) {
@@ -274,7 +286,7 @@ export function InboundFormClient({
       break;
     }
     if (!loaded) throw new Error(t("inbound.loadFailed"));
-  }, [id, initialKind, t]);
+  }, [id, resolvedKind, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -349,12 +361,12 @@ export function InboundFormClient({
   }
 
   useEffect(() => {
-    if (id || messagePrefillDone || !initialMessageId || messages.length === 0) return;
-    const msg = messages.find((row) => row.messageId === initialMessageId);
+    if (id || messagePrefillDone || !resolvedMessageId || messages.length === 0) return;
+    const msg = messages.find((row) => row.messageId === resolvedMessageId);
     if (!msg) return;
     setSourceKind("nexora");
     setKindLocked(true);
-    setMessageId(initialMessageId);
+    setMessageId(resolvedMessageId);
     setReason("");
     setNexoraBatches({});
     setNexoraEntries(
@@ -367,7 +379,13 @@ export function InboundFormClient({
       })),
     );
     setMessagePrefillDone(true);
-  }, [id, initialMessageId, messagePrefillDone, messages, warehouses]);
+  }, [id, resolvedMessageId, messagePrefillDone, messages, warehouses]);
+
+  // Sync kind from URL when creating (client navigation / soft nav).
+  useEffect(() => {
+    if (id || kindLocked || !resolvedKind) return;
+    setSourceKind(resolvedKind);
+  }, [id, kindLocked, resolvedKind]);
 
   function changeNexora(sourceLineId: string, field: keyof NexoraEntry, value: string) {
     setNexoraEntries((current) =>
@@ -386,7 +404,32 @@ export function InboundFormClient({
     setBusy(true);
     setError(null);
     try {
-      const lines = localLines.map((line) => ({
+      const ensured = [...localLines];
+      // Local supplier inbound may start without manual lot selection.
+      // We auto-create an internal lot per line before posting/saving.
+      for (let i = 0; i < ensured.length; i += 1) {
+        const line = ensured[i]!;
+        if (line.batchId) continue;
+        const variant = variants.find((v) => v.id === line.productVariantId);
+        if (!variant) throw new Error(t("inbound.linesIncomplete"));
+        const code = `IN-${Date.now().toString(36).toUpperCase()}-${(i + 1).toString().padStart(2, "0")}`;
+        const createBatch = await adminApi("/api/v1/batches", {
+          method: "POST",
+          body: JSON.stringify({
+            productVariantId: line.productVariantId,
+            productId: variant.productId,
+            localCode: code,
+          }),
+        });
+        if (!createBatch.ok) {
+          const body = (await createBatch.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error ?? t("inbound.saveFailed"));
+        }
+        const created = (await createBatch.json()).data as { id: string };
+        line.batchId = created.id;
+      }
+      setLocalLines(ensured);
+      const lines = ensured.map((line) => ({
         warehouseId: line.warehouseId,
         productVariantId: line.productVariantId,
         batchId: line.batchId,
@@ -675,32 +718,53 @@ export function InboundFormClient({
       </div>
 
       <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("inbound.linesTitle")}</h2>
-          {sourceKind === "local" && !readOnly ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                setLocalLines((rows) => [
-                  ...rows,
-                  {
-                    key: newLineKey(),
-                    productVariantId: "",
-                    batchId: "",
-                    warehouseId: warehouses[0]?.id ?? "",
-                    uomId: "",
-                    quantity: "",
-                  },
-                ])
-              }
-            >
-              <Plus className="h-4 w-4" />
-              {t("inbound.addLine")}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {sourceKind === "local" && !readOnly ? (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={manualLot}
+                  onChange={(event) => {
+                    const on = event.target.checked;
+                    setManualLot(on);
+                    if (!on) {
+                      setLocalLines((rows) => rows.map((row) => ({ ...row, batchId: "" })));
+                    }
+                  }}
+                />
+                {t("inbound.lotManualToggle")}
+              </label>
+            ) : null}
+            {sourceKind === "local" && !readOnly ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setLocalLines((rows) => [
+                    ...rows,
+                    {
+                      key: newLineKey(),
+                      productVariantId: "",
+                      batchId: "",
+                      warehouseId: warehouses[0]?.id ?? "",
+                      uomId: "",
+                      quantity: "",
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-4 w-4" />
+                {t("inbound.addLine")}
+              </Button>
+            ) : null}
+          </div>
         </div>
+        {sourceKind === "local" && !manualLot ? (
+          <p className="text-xs text-muted-foreground">{t("inbound.lotAutoHint")}</p>
+        ) : null}
 
         {sourceKind === "local" ? (
           <div className="space-y-3">
@@ -712,7 +776,9 @@ export function InboundFormClient({
               return (
                 <div
                   key={line.key}
-                  className="grid gap-3 rounded-md border border-border/70 p-3 md:grid-cols-6"
+                  className={`grid gap-3 rounded-md border border-border/70 p-3 ${
+                    manualLot ? "md:grid-cols-6" : "md:grid-cols-5"
+                  }`}
                 >
                   <div className="md:col-span-2 space-y-1">
                     <Label>{t("inbound.colProduct")}</Label>
@@ -742,28 +808,30 @@ export function InboundFormClient({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1">
-                    <Label>{t("inbound.colBatch")}</Label>
-                    <Select
-                      value={line.batchId || "__none__"}
-                      disabled={readOnly}
-                      onValueChange={(v) =>
-                        updateLocalLine(line.key, { batchId: v === "__none__" ? "" : v })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("inbound.pickBatch")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{t("inbound.pickBatch")}</SelectItem>
-                        {variantBatches.map((b) => (
-                          <SelectItem key={b.id} value={b.id}>
-                            {b.localCode}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {manualLot ? (
+                    <div className="space-y-1">
+                      <Label>{t("inbound.colBatch")}</Label>
+                      <Select
+                        value={line.batchId || "__none__"}
+                        disabled={readOnly}
+                        onValueChange={(v) =>
+                          updateLocalLine(line.key, { batchId: v === "__none__" ? "" : v })
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={t("inbound.pickBatchOptional")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">{t("inbound.pickBatchOptional")}</SelectItem>
+                          {variantBatches.map((b) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {b.localCode}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
                   <div className="space-y-1">
                     <Label>{t("inbound.colWarehouse")}</Label>
                     <Select

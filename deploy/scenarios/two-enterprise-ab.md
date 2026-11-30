@@ -146,7 +146,7 @@ Checklist: số tồn sau bán khớp; chứng từ A không xuất hiện trên
 
 | Bước | Ai | Màn hình | Việc |
 | --- | --- | --- | --- |
-| 1 | Staff A (`inventory_clerk`) | `/trading/partner-outbound` | Tạo phiếu **Xuất cho đối tác** → Gửi duyệt (SoD: creator ≠ approver) |
+| 1 | Staff A (`inventory_clerk`) | `/trading/partner-outbound` | Tạo phiếu **Bán hàng xuất kho** (không bắt buộc chọn lô thủ công) → Gửi duyệt (SoD: creator ≠ approver) |
 | 2 | Approver A | `/trading/approvals` | Duyệt (cần `membership_warehouse` trên kho của phiếu) |
 | 3 | Staff A | Cùng wizard / chi tiết GI | **Xác nhận xuất kho** (trừ tồn A) → CTA **Gửi thông báo nhận hàng** |
 | 4 | Staff A | `/trading/partner-outbound` | Chọn đối tác B ngay trên wizard → tạo + xác nhận thông báo nhận hàng (không trừ tồn lần hai). Fallback legacy: `/trading/transfers/create?issueId=…` |

@@ -2,7 +2,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/app/i18n/LocaleProvider";
 import {
   clearSession,
@@ -20,6 +20,15 @@ import { MobileDrawer } from "./MobileDrawer";
 import { SystemHeader } from "./SystemHeader";
 import { APP_NAV, filterNavByRoles } from "./nav-config";
 
+function WorkspaceLoading() {
+  const t = useT();
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
+      {t("shell.loadingSession")}
+    </div>
+  );
+}
+
 function redirectToLogin(pathname: string, search: string): void {
   const next = `${pathname}${search}`;
   const qs = next && next !== "/login" ? `?next=${encodeURIComponent(next)}` : "";
@@ -33,80 +42,110 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(() => getCachedMe());
   const [loading, setLoading] = useState(() => !getCachedMe());
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  // Read pin state synchronously so remounts never flash collapsed → expanded.
+  const [pinned, setPinned] = useState(() => readSidebarPinned());
 
-  const isLoginPassthrough = pathname === "/admin/login";
+  const isPublicPassthrough =
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/logout" ||
+    pathname === "/reset-password" ||
+    pathname === "/admin/login" ||
+    pathname.startsWith("/passport");
 
+  // Load / refresh session once per shell mount (cached across soft navigations).
   useEffect(() => {
-    setPinned(readSidebarPinned());
-  }, []);
-
-  // Load / refresh session once per shell mount (cached across section remounts).
-  useEffect(() => {
-    if (isLoginPassthrough) return;
+    if (isPublicPassthrough) return;
 
     let cancelled = false;
     void (async () => {
-      try {
-        const token = getAccessToken();
-        if (!token) {
-          await Promise.resolve();
-          if (!cancelled) redirectToLogin(pathname, window.location.search);
-          return;
-        }
-        const cached = getCachedMe();
-        if (cached) {
-          setMe(cached);
-          setLoading(false);
-        }
-        const next = await fetchMe();
-        // Even if this effect was cleaned up (StrictMode / HMR), meCache is warm
-        // for the next mount — only skip setState when cancelled.
-        if (cancelled) return;
-        if (!next) {
-          clearSession();
-          redirectToLogin(pathname, window.location.search);
-          return;
-        }
-        setMe(next);
-        setLoading(false);
-      } catch {
-        if (cancelled) return;
-        clearSession();
-        redirectToLogin(pathname, window.location.search);
+      const token = getAccessToken();
+      if (!token) {
+        await Promise.resolve();
+        if (!cancelled) redirectToLogin(pathname, window.location.search);
+        return;
       }
+      const cached = getCachedMe();
+      if (cached) {
+        setMe(cached);
+        setLoading(false);
+      }
+
+      // Retry through HMR / gateway compile blips instead of wiping the session.
+      const delays = [0, 400, 1000];
+      for (let i = 0; i < delays.length; i++) {
+        if (delays[i] > 0) {
+          await new Promise((r) => setTimeout(r, delays[i]));
+        }
+        if (cancelled) return;
+        try {
+          const next = await fetchMe({ force: i > 0 });
+          if (cancelled) return;
+          if (!next) {
+            // Only definitive auth loss (401 after refresh) returns null.
+            clearSession();
+            redirectToLogin(pathname, window.location.search);
+            return;
+          }
+          setMe(next);
+          setLoading(false);
+          return;
+        } catch {
+          if (cancelled) return;
+          // Keep trying while the Bearer token is still present.
+          if (!getAccessToken()) {
+            redirectToLogin(pathname, window.location.search);
+            return;
+          }
+        }
+      }
+
+      // Still no /me after retries: keep tokens (do not clear). Use cache if any.
+      if (cancelled) return;
+      const fallback = getCachedMe();
+      if (fallback) {
+        setMe(fallback);
+        setLoading(false);
+      }
+      // Token present but /me unreachable — stay on loading gate; next navigation
+      // or manual refresh will retry without forcing a login bounce.
     })();
     return () => {
       cancelled = true;
     };
     // Intentionally omit pathname — avoid /me on every soft navigation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount / login-gate only
-  }, [isLoginPassthrough]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount / public-gate only
+  }, [isPublicPassthrough]);
 
   // Soft navigations: only ensure the token is still present.
   useEffect(() => {
-    if (isLoginPassthrough) return;
+    if (isPublicPassthrough) return;
     if (!getAccessToken()) {
       redirectToLogin(pathname, window.location.search);
     }
-  }, [isLoginPassthrough, pathname]);
+  }, [isPublicPassthrough, pathname]);
 
   const navGroups = useMemo(
     () => (me ? filterNavByRoles(APP_NAV, me.roles) : []),
     [me],
   );
 
-  if (isLoginPassthrough) {
+  if (isPublicPassthrough) {
     return <>{children}</>;
   }
 
   // Always keep `{children}` in the tree so Instant Navigation can validate
   // page segments (Next.js drops validation when a Client shell omits children).
+  // Prefer chrome + content loader over a blank full-screen gate when possible.
   if (loading || !me) {
     return (
-      <div className="flex min-h-full flex-col bg-background text-foreground">
-        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-          {t("shell.redirectLogin")}
+      <div className="flex min-h-full bg-background text-foreground">
+        <div className="sticky top-0 hidden h-screen w-16 shrink-0 border-r border-border bg-card md:block" />
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+          <div className="h-14 shrink-0 border-b border-border" />
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            {getAccessToken() ? t("shell.loadingSession") : t("shell.redirectLogin")}
+          </div>
         </div>
         <div className="hidden" aria-hidden>
           {children}
@@ -152,7 +191,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="w-full flex-1 px-4 py-6 lg:px-6"
           data-purpose="workspace-content"
         >
-          {children}
+          <Suspense fallback={<WorkspaceLoading />}>{children}</Suspense>
         </main>
       </div>
     </div>

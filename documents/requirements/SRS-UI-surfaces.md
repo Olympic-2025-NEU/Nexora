@@ -22,7 +22,7 @@
 | --- | --- |
 | **Products** | Products, Categories, UoM, **Local suppliers** (`/trading/suppliers`) |
 | **Warehouse** | Warehouses (page button → Stock balances), Stocktakes, **Inbound**, Trace |
-| **Sales** | POS (retail), Orders, **Ship to partner** (`/trading/partner-outbound`), Issue approvals |
+| **Sales** | POS (retail), Orders, **Outbound sales** (`/trading/partner-outbound`), Issue approvals |
 
 Stock balances and legacy Issues/Transfers routes remain reachable; they are not primary flyout leaves. See [`BRD-partner-link.md`](./BRD-partner-link.md) §1.2.
 
@@ -31,9 +31,9 @@ Stock balances and legacy Issues/Transfers routes remain reachable; they are not
 | Route | Requirement |
 | --- | --- |
 | `/trading/inbound` | Unified list: `sourceKind` local (`goods_receipt`) vs nexora (`receiving_confirmation`); filter by status / q |
-| `/trading/inbound/new`, `/trading/inbound/[id]` | **Same form** create/edit: segmented source type; local → LocalSupplier + free lines; nexora → inbound notice + mapped lots |
+| `/trading/inbound/new`, `/trading/inbound/[id]` | **Same form** create/edit: segmented source type; local → LocalSupplier + free lines (lot optional; system auto-creates internal lot when missing); nexora → inbound notice + mapped lots |
 | `/trading/suppliers` | CRUD **LocalSupplier** (retail / non-Nexora). Entry also from Products hub. Not `/partners`. |
-| `/trading/partner-outbound` | B2B wizard: create GI `partner_transfer` → SoD approve → confirm (−stock) → send inbound notice. Creator = `inventory_clerk`; approver = `issue_approver`. |
+| `/trading/partner-outbound` | B2B wizard **Bán hàng xuất kho**: create GI `partner_transfer` (manual lot optional; system can auto-allocate from available lots) → SoD approve → confirm (−stock) → send inbound notice. Creator = `inventory_clerk`; approver = `issue_approver`. |
 
 **LocalSupplier ≠ Partner:** do not put non-Nexora vendors on `system.partner`. Partner hub stays federation-only.
 

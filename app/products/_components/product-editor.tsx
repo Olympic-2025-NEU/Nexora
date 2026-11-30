@@ -234,14 +234,25 @@ export function ProductEditor({ productId }: { productId?: string }) {
           uomList.find((u) => u.isSystemDefault) ??
           uomList.find((u) => u.name === "CÁI") ??
           uomList[0];
+        // Always reset create form (soft-nav can reuse editor state from a prior product).
         setCategories(cats);
         setUoms(uomList);
         setPriceLists(lists);
+        setName("");
+        setSku("");
+        setBarcode("");
+        setIsActive(true);
+        setVersion(1);
+        setCreatedAt(undefined);
+        setUpdatedAt(undefined);
+        setVariants([]);
+        setPrimaryVariant(null);
+        setImages([]);
+        setImagePreviews({});
+        setImageMessage(null);
+        setTab("general");
         setCategoryId(cats[0]?.id ?? "");
-        setAttrs((prev) => ({
-          ...prev,
-          baseUomId: prev.baseUomId || defaultUom?.id || "",
-        }));
+        setAttrs(parseAttrs({ baseUomId: defaultUom?.id || "" }));
         return;
       }
 
@@ -425,7 +436,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     ];
     for (const entry of entries) {
       if (!entry.amount.trim()) continue;
-      await adminApi(`/api/v1/price-lists/${listId}/items`, {
+      const res = await adminApi(`/api/v1/price-lists/${listId}/items`, {
         method: "POST",
         body: JSON.stringify({
           productVariantId: variantId,
@@ -434,6 +445,13 @@ export function ProductEditor({ productId }: { productId?: string }) {
           amount: entry.amount.trim(),
         }),
       });
+      // Server upserts on unique tuple; treat 200/201 as success.
+      if (!res.ok && res.status !== 409) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(
+          `${t("admin.saveFailed")} (${res.status}${body.error ? `: ${body.error}` : ""})`,
+        );
+      }
     }
   }
 
@@ -496,7 +514,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
             await ensurePriceItems(primary.id, attrs.baseUomId, defaultPriceList.id);
           }
         }
-        router.push(`/products/${createdId}`);
+        // Soft nav keeps AppShell + session cache (hard assign remounts shell → login flash).
+        router.replace("/products");
         return;
       }
 

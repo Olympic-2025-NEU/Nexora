@@ -978,14 +978,28 @@ export function createCatalogRepos(db: Db) {
         },
       });
       if (!vu) throw new DomainError("PRICE_UOM_NOT_ON_VARIANT", 422);
-      const row = await db.priceListItem.create({
-        data: {
+      // Idempotent: editor save re-POSTs the same tuple; upsert avoids 409 CONFLICT.
+      const row = await db.priceListItem.upsert({
+        where: {
+          priceListId_productVariantId_uomId_priceType: {
+            priceListId: input.priceListId,
+            productVariantId: input.productVariantId,
+            uomId: input.uomId,
+            priceType: input.priceType,
+          },
+        },
+        create: {
           id: input.id,
           priceListId: input.priceListId,
           productVariantId: input.productVariantId,
           uomId: input.uomId,
           priceType: input.priceType,
           amount: new Decimal(input.amount),
+        },
+        update: {
+          amount: new Decimal(input.amount),
+          isActive: true,
+          updatedAt: new Date(),
         },
       });
       return {

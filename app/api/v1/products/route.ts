@@ -118,12 +118,17 @@ export async function POST(request: NextRequest): Promise<Response> {
             createdBySub: sub,
           });
           if (sku || barcode) {
+            const baseUomId =
+              typeof attributes.baseUomId === "string" && isUuid(attributes.baseUomId)
+                ? attributes.baseUomId
+                : undefined;
             await repos.createVariant({
               id: randomUUID(),
               productId,
               sku: sku || null,
               barcode: barcode || null,
               createdBySub: sub,
+              ...(baseUomId ? { stockUomId: baseUomId } : {}),
             });
           }
           await catalogAuditRecorder().record(ctx.tx, {

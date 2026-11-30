@@ -8,7 +8,7 @@ Model Partner (supplier/customer theo chiều chứng từ): [`BRD-partner-link.
 
 | Chiều | Nhà cung cấp (xuất) | Bên nhận | Chứng từ chính |
 | --- | --- | --- | --- |
-| A → B | A | B | UI **Xuất cho đối tác** (`/trading/partner-outbound`): GI `purpose=partner_transfer` → duyệt SoD → confirm (−tồn) → tạo+xác nhận **gửi thông báo nhận hàng** ngay cùng wizard (fallback transfer screen vẫn khả dụng) → B **Nhập hàng** (receiving) |
+| A → B | A | B | UI **Bán hàng xuất kho** (`/trading/partner-outbound`): GI `purpose=partner_transfer` (có thể không chọn lô thủ công, hệ thống tự phân bổ theo tồn lô) → duyệt SoD → confirm (−tồn) → tạo+xác nhận **gửi thông báo nhận hàng** ngay cùng wizard (fallback transfer screen vẫn khả dụng) → B **Nhập hàng** (receiving) |
 | B → A | B | A | Đảo chiều |
 | Nội bộ A hoặc B | — | — | Nhập hàng local (NCC lẻ), POS/đơn hàng, issue `sale` — **không** federation |
 

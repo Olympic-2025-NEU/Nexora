@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/app/lib/admin-api";
 
 type Transfer = { id: string; documentNumber: string; status: string; version: number; deliveryState: string;
@@ -19,7 +19,7 @@ type Options = { issues: { id: string; documentNumber: string }[];
   partners: { id: string; displayName: string; issuerInstanceId: string }[] };
 
 export function TransfersClient({
-  id,
+  id: idProp,
   creating = false,
   presetIssueId = "",
 }: {
@@ -28,6 +28,10 @@ export function TransfersClient({
   presetIssueId?: string;
 }) {
   const router = useRouter();
+  const routeParams = useParams<{ id?: string }>();
+  const searchParams = useSearchParams();
+  const id = idProp ?? (typeof routeParams?.id === "string" ? routeParams.id : undefined);
+  const resolvedPresetIssueId = presetIssueId || searchParams.get("issueId") || "";
   const [items, setItems] = useState<Transfer[]>([]);
   const [selected, setSelected] = useState<Transfer | null>(null);
   const [options, setOptions] = useState<Options>({ issues: [], partners: [] });
@@ -57,9 +61,9 @@ export function TransfersClient({
     }).catch((err: Error) => setError(err.message));
   }, [creating]);
   useEffect(() => {
-    if (!creating || !presetIssueId || !options.issues.some((row) => row.id === presetIssueId)) return;
-    setIssueId(presetIssueId);
-  }, [creating, presetIssueId, options.issues]);
+    if (!creating || !resolvedPresetIssueId || !options.issues.some((row) => row.id === resolvedPresetIssueId)) return;
+    setIssueId(resolvedPresetIssueId);
+  }, [creating, resolvedPresetIssueId, options.issues]);
   useEffect(() => {
     if (!issueId) return;
     void adminApi(`/api/v1/issues/${issueId}`).then(async (response) => {
