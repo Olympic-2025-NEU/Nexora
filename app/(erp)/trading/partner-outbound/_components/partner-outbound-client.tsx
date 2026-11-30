@@ -266,7 +266,7 @@ export function PartnerOutboundClient() {
     return () => {
       cancelled = true;
     };
-  }, [batchId, warehouseId]);
+  }, [batchId, warehouseId, t]);
 
   useEffect(() => {
     const ready = selected?.status === "confirmed" && selected.purpose === "partner_transfer";

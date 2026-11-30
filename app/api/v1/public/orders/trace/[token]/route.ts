@@ -18,11 +18,12 @@ export async function GET(_request: NextRequest, context: Context): Promise<Next
     const { token } = await context.params;
     const data = await getPublicInvoiceTrace(getPrismaClient(), token);
     if (!data) return notFound();
-    const { tokenId: _tokenId, orderId: _orderId, ...publicView } = data;
-    const recalled = publicView.lines.some((line) => line.safetyStatus === "recalled");
+    const { tokenId, orderId, ...publicView } = data;
+    void tokenId;
+    void orderId;
     return NextResponse.json(
       { data: publicView, requestId: crypto.randomUUID() },
-      { headers: recalled ? headers : headers },
+      { headers },
     );
   } catch {
     return NextResponse.json({ error: "SERVICE_UNAVAILABLE" }, { status: 503, headers });
