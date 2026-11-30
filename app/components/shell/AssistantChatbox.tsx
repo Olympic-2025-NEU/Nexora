@@ -22,10 +22,10 @@ export function AssistantChatbox() {
         type="button"
         onClick={showPanel}
         aria-label={t("nav.assistant")}
-        className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-transparent bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-lg transition-all duration-200 hover:from-cyan-500 hover:to-teal-600 hover:scale-105"
+        className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-card-foreground shadow-lg transition-colors duration-200 hover:border-transparent hover:bg-cyan-600 hover:text-white"
       >
         <MessageCircle className="h-5 w-5" />
-        <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" aria-hidden />
+        <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-card" aria-hidden />
       </button>
       {mounted && (
         <div
