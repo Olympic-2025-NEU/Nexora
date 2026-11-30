@@ -131,6 +131,22 @@ test("approver == creator returns 422; late decision after cancel has no effect"
   }));
 });
 
+test("administrator may self-approve", () => {
+  for (const action of ["approve", "reject"] as const) {
+    assert.equal(applyDocumentAction({
+      type: "goods_issue",
+      status: "pending_approval",
+      action,
+      createdBySub: "admin",
+      approval: {
+        state: action === "approve" ? "approved" : "rejected",
+        actorSub: "admin",
+        actorIsAdministrator: true,
+      },
+    }), action === "approve" ? "approved" : "rejected");
+  }
+});
+
 test("goods_issue confirm from draft or unapproved bridge returns 409", () => {
   fails("WRONG_STATE", 409, () => applyDocumentAction({ type: "goods_issue", status: "draft", action: "confirm" }));
   fails("APPROVAL_NOT_CONFIRMED", 409, () => applyDocumentAction({ type: "goods_issue",

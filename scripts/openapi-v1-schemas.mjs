@@ -21,12 +21,9 @@ const unit = enumeration("EA", "KG", "L");
 const status = enumeration("draft", "pending_approval", "approved", "rejected", "confirmed", "cancelled");
 const jobRole = enumeration(
   "administrator",
-  "catalog_manager",
-  "inventory_clerk",
-  "sales_clerk",
-  "stocktake_clerk",
-  "issue_approver",
-  "quality_officer",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
   "auditor",
 );
 

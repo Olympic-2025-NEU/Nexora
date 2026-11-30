@@ -111,7 +111,7 @@ export function createSaleService(ports: Ports) {
         if (!seller || seller.status !== "active") throw new DomainError("SELLER_NOT_FOUND", 422);
         const sellerRoles = seller.roles.map((r) => r.role);
         const roles = sellerRoles.length > 0 ? sellerRoles : [seller.role];
-        if (!roles.some((r) => r === "administrator" || r === "sales_clerk")) {
+        if (!roles.some((r) => r === "administrator" || r === "cashier")) {
           throw new DomainError("SELLER_ROLE_INVALID", 422);
         }
         if (

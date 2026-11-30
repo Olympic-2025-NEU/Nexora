@@ -80,9 +80,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       responses:
         "200":
@@ -110,9 +111,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       responses:
         "200":
@@ -355,9 +357,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -511,9 +514,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -615,9 +619,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -673,7 +678,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -722,9 +729,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -769,7 +777,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -828,9 +838,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -882,7 +893,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -940,7 +953,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -999,9 +1014,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1045,7 +1061,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -1094,9 +1112,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1140,7 +1159,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -1189,9 +1210,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1235,7 +1257,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -1284,9 +1308,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -1338,7 +1363,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -1396,9 +1423,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1463,7 +1491,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -1512,9 +1542,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -1560,7 +1591,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -1620,9 +1653,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1670,7 +1704,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -1719,9 +1755,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1781,9 +1818,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1838,9 +1876,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -1908,7 +1947,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -1957,9 +1998,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2004,7 +2046,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2063,7 +2107,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2117,7 +2163,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2170,9 +2218,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -2240,7 +2289,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -2289,9 +2340,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2336,7 +2388,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2395,7 +2449,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2449,7 +2505,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2502,9 +2560,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -2572,7 +2631,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -2621,9 +2682,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2669,7 +2731,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2723,7 +2787,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2776,9 +2842,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -2846,7 +2913,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -2895,9 +2964,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -2942,7 +3012,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3001,7 +3073,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3055,7 +3129,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3108,9 +3184,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -3178,7 +3255,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -3227,9 +3306,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3274,7 +3354,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3333,7 +3415,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3387,7 +3471,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3440,9 +3526,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -3510,7 +3597,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -3559,9 +3648,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3607,7 +3697,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3661,7 +3753,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3714,7 +3808,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3768,9 +3864,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -3831,9 +3928,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -3905,7 +4003,8 @@ paths:
       security:
         - oidc: []
       x-nexora-roles:
-        - approver
+        - administrator
+        - warehouse_manager
       x-nexora-scope: resource
       responses:
         "200":
@@ -3943,7 +4042,8 @@ paths:
       security:
         - oidc: []
       x-nexora-roles:
-        - approver
+        - administrator
+        - warehouse_manager
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4003,9 +4103,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       responses:
         "200":
@@ -4042,9 +4143,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4092,7 +4194,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -4147,9 +4251,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4208,9 +4313,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4644,7 +4750,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4703,7 +4811,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4754,9 +4864,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4803,7 +4914,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -4861,7 +4974,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -5146,9 +5261,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -5197,7 +5313,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -5246,7 +5364,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -5295,9 +5415,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       requestBody:
         required: true
@@ -5346,7 +5467,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -5417,9 +5540,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -5465,7 +5589,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -5516,9 +5642,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: id
@@ -5904,7 +6031,9 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
       x-nexora-scope: resource
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -5959,9 +6088,10 @@ paths:
         - oidc: []
       x-nexora-roles:
         - administrator
-        - staff
-        - approver
-        - viewer
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
       x-nexora-scope: resource
       parameters:
         - name: from
@@ -6280,7 +6410,7 @@ components:
     oidc:
       type: openIdConnect
       openIdConnectUrl: https://keycloak.example/.well-known/openid-configuration
-      description: Authorization Code + PKCE. MFA required for administrator and approver roles.
+      description: Authorization Code + PKCE. MFA required for administrator and warehouse_manager roles.
     bearerUser:
       type: http
       scheme: bearer
@@ -6407,9 +6537,10 @@ components:
             type: string
             enum:
               - administrator
-              - staff
-              - approver
-              - viewer
+              - warehouse_staff
+              - warehouse_manager
+              - cashier
+              - auditor
         unitIds:
           type: array
           items:
@@ -6483,6 +6614,7 @@ components:
         - keycloakSub
         - displayName
         - role
+        - roles
         - status
         - version
       properties:
@@ -6500,9 +6632,21 @@ components:
           type: string
           enum:
             - administrator
-            - staff
-            - approver
-            - viewer
+            - warehouse_staff
+            - warehouse_manager
+            - cashier
+            - auditor
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+              - administrator
+              - warehouse_staff
+              - warehouse_manager
+              - cashier
+              - auditor
+          minItems: 1
         status:
           type: string
         warehouseIds:
@@ -6524,7 +6668,7 @@ components:
       required:
         - username
         - displayName
-        - role
+        - roles
       properties:
         username:
           type: string
@@ -6535,13 +6679,17 @@ components:
         email:
           type: string
           format: email
-        role:
-          type: string
-          enum:
-            - administrator
-            - staff
-            - approver
-            - viewer
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+              - administrator
+              - warehouse_staff
+              - warehouse_manager
+              - cashier
+              - auditor
+          minItems: 1
         warehouseIds:
           type: array
           items:
@@ -6550,18 +6698,22 @@ components:
         temporaryPassword:
           type: string
           minLength: 8
-      description: Admin invite provisions (or reuses) a Keycloak user by username. Clients must not send keycloakSub — the IdP allocates or resolves the subject.
+      description: Admin invite provisions (or reuses) a Keycloak user by username. Clients send roles[] (ADR 0018); do not send keycloakSub.
     MemberPatch:
       type: object
       additionalProperties: false
       properties:
-        role:
-          type: string
-          enum:
-            - administrator
-            - staff
-            - approver
-            - viewer
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+              - administrator
+              - warehouse_staff
+              - warehouse_manager
+              - cashier
+              - auditor
+          minItems: 1
         status:
           type: string
           enum:
@@ -7629,18 +7781,9 @@ components:
           format: uuid
         buyerRef:
           type: string
-          description: Opaque external buyer code (max 64). Not a display name or PII.
         soldAt:
           type: string
           format: date-time
-        sellerMembershipId:
-          type: string
-          format: uuid
-          description: Active membership (administrator|staff) who recorded the sale.
-        customerPartnerId:
-          type: string
-          format: uuid
-          description: Optional active partner; walk-in sales omit this.
     ReceiptPatch:
       type: object
       additionalProperties: false

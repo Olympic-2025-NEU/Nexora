@@ -3,7 +3,7 @@
  * Resolve an authenticated Actor from verified JWT claims + membership DB lookup.
  *
  * organizationId and roles come exclusively from DB (membership + membership_role).
- * MFA for administrator / issue_approver is enforced at Keycloak (CONFIGURE_TOTP).
+ * MFA for administrator / warehouse_manager is enforced at Keycloak (CONFIGURE_TOTP).
  */
 
 import type { MembershipRole } from "@/contexts/system/domain/types";

@@ -5,7 +5,7 @@
  *
  * Env: DATABASE_URL, INSTANCE_ID
  * Optional: SEED_OPENING_QTY, SEED_PRODUCT_SKU, SEED_STAFF_SUBS
- * Always scopes issue_approver memberships to the seed warehouse (approval inbox).
+ * Always scopes warehouse_manager / staff memberships to the seed warehouse (approval inbox).
  */
 import { randomUUID, createHash } from "node:crypto";
 import { PrismaClient, Prisma } from "@prisma/client";
@@ -229,8 +229,8 @@ async function main() {
       NOT: { role: "administrator" },
       OR: [
         ...(staffSubs.length ? [{ keycloakSub: { in: staffSubs } }] : []),
-        { role: { in: ["issue_approver", "approver", "catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"] } },
-        { roles: { some: { role: { in: ["issue_approver", "catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"] } } } },
+        { role: { in: ["warehouse_staff", "warehouse_manager", "cashier", "issue_approver", "approver", "catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"] } },
+        { roles: { some: { role: { in: ["warehouse_staff", "warehouse_manager", "cashier", "issue_approver", "catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"] } } } },
       ],
     },
   });

@@ -9,12 +9,12 @@ import { resolveUserActor } from "@/composition/system";
 import { tradingPorts } from "@/composition/trading";
 import { getPrismaClient } from "@/platform/persistence/prisma";
 
+/** ADR 0021: prefer UUID from NEXORA_ISSUER_INSTANCE_ID; legacy short id last-resort. */
 function localIssuerInstanceId() {
-  return (
-    process.env.NEXORA_ISSUER_INSTANCE_ID?.trim() ||
-    (process.env.INSTANCE_ID?.trim() ? `nexora-${process.env.INSTANCE_ID.trim()}` : "") ||
-    "nexora-a"
-  );
+  const fromEnv = process.env.NEXORA_ISSUER_INSTANCE_ID?.trim();
+  if (fromEnv) return fromEnv;
+  const slot = process.env.INSTANCE_ID?.trim();
+  return slot ? `nexora-${slot}` : "";
 }
 
 export async function GET(request: NextRequest): Promise<Response> {

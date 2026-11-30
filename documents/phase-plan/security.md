@@ -8,39 +8,36 @@ Internet chỉ đến Gateway HTTPS. User token từ Keycloak, partner token t�
 
 **Auth model (D04 P02-T01):** Bearer API auth — browser lấy token qua authorization-code + PKCE; mọi API call dùng `Authorization: Bearer <token>`. Không có BFF/cookie session trên API layer ở P02. `organizationId` lấy từ DB membership row, không bao giờ từ token body hoặc payload.
 
-**MFA bắt buộc cho `administrator` và `issue_approver`:** Keycloak gán `CONFIGURE_TOTP` khi membership chứa các role này (ADR 0018). Các job role khác không bắt buộc MFA mặc định.
+**MFA bắt buộc cho `administrator` và `warehouse_manager`:** Keycloak gán `CONFIGURE_TOTP` khi membership chứa các role này. Các job role khác không bắt buộc MFA mặc định.
 
 | Chủ thể / job role | Xác thực | MFA | Quyền mẫu |
 | --- | --- | --- | --- |
-| `administrator` | OIDC Bearer | **TOTP** | Org, members, partners, warehouse master, ops retry; bypass hầu hết (trừ M2M partner) |
-| `catalog_manager` | OIDC Bearer | Không | Catalog/UOM/category/price/batch create+quality |
-| `inventory_clerk` | OIDC Bearer | Không | Receipt/issue/transfer/receiving; stock read; issue submit/confirm |
-| `sales_clerk` | OIDC Bearer | Không | Sale record + POS |
-| `stocktake_clerk` | OIDC Bearer | Không | Stocktake CRUD/confirm |
-| `issue_approver` | OIDC Bearer | **TOTP** | `workflow:approval:read\|decide` (SoD: không tự duyệt; **không** confirm document) |
-| `quality_officer` | OIDC Bearer | Không | `ops:quality:*` |
+| `administrator` | OIDC Bearer | **TOTP** | Full human rights (org/members/partners/catalog/trading/approve/confirm/POS/quality); được tự duyệt; trừ M2M partner |
+| `warehouse_staff` | OIDC Bearer | Không | Tạo/sửa/nộp/confirm phiếu nhập-xuất-chuyển-kiểm kho; không duyệt; không quản lý danh mục/SP/ĐVT |
+| `warehouse_manager` | OIDC Bearer | **TOTP** | Mọi quyền staff + duyệt (`workflow:approval:*`) + catalog/UOM/category/price/product + quality |
+| `cashier` | OIDC Bearer | Không | POS / sale / sales order |
 | `auditor` | OIDC Bearer | Không | Read-only rộng (catalog/inventory/trading/trace/org) |
 | Partner client | Client credentials | N/A | Chỉ federation endpoints |
 | Public consumer | Không đăng nhập | N/A | Passport projection |
 | AI service | Internal secret | N/A | Tool theo quyền actor |
 
-M01: mapping `Keycloak sub → membership + membership_role + warehouse scope` qua **admin invite** (không open JIT). Invite/PATCH nhận `roles: string[]` (min 1; fixed codes). DB authoritative; Keycloak realm roles mirror tập job roles. `issue_approver` gắn Flowable / workflow decisions; không đồng nghĩa quyền confirm chứng từ.
+M01: mapping `Keycloak sub → membership + membership_role + warehouse scope` qua **admin invite** (không open JIT). Invite/PATCH nhận `roles: string[]` (min 1; fixed codes). DB authoritative; Keycloak realm roles mirror tập job roles. `warehouse_manager` gắn Flowable candidate group; confirm chứng từ thuộc staff/manager/admin.
 
-Permission keys: `platform/access/policy.ts` (ADR 0018). Warehouse scope: `administrator` = toàn instance; các role khác = `system.membership_warehouse`. Mọi 403 có audit an toàn.
+Permission keys: `platform/access/policy.ts`. Warehouse scope: `administrator` = toàn instance; các role khác = `system.membership_warehouse`. Mọi 403 có audit an toàn.
 
 ### Ma trận job-role × chứng từ (state machine)
 
 | Document | create/edit | submit | approve/reject | confirm/cancel |
 |----------|-------------|--------|----------------|----------------|
-| receipt | `inventory_clerk` | — | — | `inventory_clerk` |
-| issue | `inventory_clerk` | `inventory_clerk` | `issue_approver` (`workflow:approval:*`) | `inventory_clerk` (sau approved) |
-| transfer / receiving | `inventory_clerk` | — | — | `inventory_clerk` |
-| stocktake | `stocktake_clerk` | — | — | `stocktake_clerk` |
-| sale | `sales_clerk` | — | — | `sales_clerk` |
+| receipt | `warehouse_staff` / `warehouse_manager` | staff/manager | `warehouse_manager` (+ admin) | staff/manager |
+| issue | staff/manager | staff/manager | `warehouse_manager` / `administrator` (`workflow:approval:*`) | staff/manager (sau approved) |
+| transfer / receiving | staff/manager | — | — | staff/manager |
+| stocktake | staff/manager | — | — | staff/manager |
+| sale / POS | `cashier` (+ admin) | — | — | `cashier` (+ admin) |
 
-Catalog manage → `catalog_manager` (+ admin); warehouse manage → `administrator` only. Legacy keys `trading:goods-issue:*` removed — use `trading:issue:*` + `workflow:approval:*`.
+Catalog manage → `warehouse_manager` (+ admin); warehouse manage → `administrator` only. SoD `creator ≠ approver` áp dụng cho manager; **administrator được tự duyệt**.
 
-Migrate: `staff` → clerks bundle; `approver` → `issue_approver`+`auditor`; `viewer` → `auditor`.
+Migrate (retired codes): `inventory_clerk`/`stocktake_clerk` → `warehouse_staff`; `catalog_manager`/`issue_approver`/`quality_officer` → `warehouse_manager`; `sales_clerk` → `cashier`; legacy `staff` → `warehouse_staff`; `approver` → `warehouse_manager`+`auditor`; `viewer` → `auditor`.
 
 ## 2.1. XSS, CSRF, SQL Injection (bắt buộc)
 

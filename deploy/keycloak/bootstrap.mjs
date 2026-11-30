@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// P02-T01 + ADR 0018: Bootstrap Keycloak realm, clients, optional boot users.
-// - Dev clerk user: catalog/inventory/sales/stocktake (no MFA).
+// P02-T01 + business job roles: Bootstrap Keycloak realm, clients, optional boot users.
+// - Dev clerk user: warehouse_staff (no MFA).
 // - Administrator: CONFIGURE_TOTP.
-// - Approver boot user → issue_approver + auditor: CONFIGURE_TOTP.
+// - Manager boot user → warehouse_manager + auditor: CONFIGURE_TOTP.
 import { readFileSync } from 'node:fs';
 
 const required = (name) => {
@@ -92,16 +92,13 @@ async function assignRole(token, userId, roleName) {
 
 const JOB_ROLES = [
   'administrator',
-  'catalog_manager',
-  'inventory_clerk',
-  'sales_clerk',
-  'stocktake_clerk',
-  'issue_approver',
-  'quality_officer',
+  'warehouse_staff',
+  'warehouse_manager',
+  'cashier',
   'auditor',
 ];
 
-/** Ensure ADR 0018 realm roles exist (idempotent for already-imported realms). */
+/** Ensure business job roles exist (idempotent for already-imported realms). */
 async function ensureJobRoles(token) {
   for (const name of JOB_ROLES) {
     try {
@@ -114,7 +111,7 @@ async function ensureJobRoles(token) {
 
 /**
  * Assign CONFIGURE_TOTP required action (MFA) to a user.
- * Required for administrator and issue_approver (ADR 0018).
+ * Required for administrator and warehouse_manager.
  * A configured OTP credential satisfies setup; restarts must not re-add the action.
  */
 async function assignMfaRequiredAction(token, userId) {
@@ -279,7 +276,7 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
-  // Optional dev clerk user (KC_DEV_USER_PASSWORD) — legacy staff bundle, no MFA.
+  // Optional dev clerk user (KC_DEV_USER_PASSWORD) — warehouse staff, no MFA.
   // -------------------------------------------------------------------------
   if (process.env.KC_DEV_USER_PASSWORD) {
     const username = required('KC_DEV_USERNAME');
@@ -287,9 +284,7 @@ async function main() {
     const userId = await ensureUser(token, username, process.env.KC_DEV_USER_PASSWORD, {
       temporary: false,
     });
-    for (const role of ['catalog_manager', 'inventory_clerk', 'sales_clerk', 'stocktake_clerk']) {
-      await assignRole(token, userId, role);
-    }
+    await assignRole(token, userId, 'warehouse_staff');
     changes++;
   }
 
@@ -310,7 +305,7 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
-  // Optional approver boot user → issue_approver + auditor — MFA required
+  // Optional manager boot user → warehouse_manager + auditor — MFA required
   // (skipped under DEMO_ONLY for the same local password-login reason).
   // -------------------------------------------------------------------------
   if (process.env.KC_APPROVER_PASSWORD) {
@@ -318,7 +313,7 @@ async function main() {
     const userId = await ensureUser(token, username, process.env.KC_APPROVER_PASSWORD, {
       temporary: false,
     });
-    await assignRole(token, userId, 'issue_approver');
+    await assignRole(token, userId, 'warehouse_manager');
     await assignRole(token, userId, 'auditor');
     if (!demoLocalLogin) await assignMfaRequiredAction(token, userId);
     changes++;

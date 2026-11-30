@@ -2,12 +2,14 @@
 /**
  * POST /api/v1/federation/connectivity — M2M connectivity probe (not inbox).
  * Confirms partner auth without persisting events (P09 owns inbox).
+ * Returns this instance's trust UUID so the caller can detect LINK_IDENTITY_MISMATCH (ADR 0021).
  */
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { verifyBearerToken, TokenError } from "@/platform/identity/token";
 import { resolvePartnerActor, PartnerActorError } from "@/platform/identity/partner-actor";
 import { partnerConnectionRepository } from "@/composition/system";
+import { getPrismaClient } from "@/platform/persistence/prisma";
 import { redact } from "@/platform/audit/security-audit";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -32,7 +34,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const body = await request.json().catch(() => ({}));
     if (body && typeof body === "object" && "issuerInstanceId" in body) {
-      // Explicitly discarded; never used for trust.
       void body.issuerInstanceId;
     }
   } catch {
@@ -44,9 +45,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       claims as Parameters<typeof resolvePartnerActor>[0],
       partnerConnectionRepository(),
     );
+    const org = await getPrismaClient().organization.findUnique({
+      where: { singletonSlot: 1 },
+      select: { instanceId: true },
+    });
+    const instanceId =
+      org?.instanceId?.trim() ||
+      process.env.NEXORA_ISSUER_INSTANCE_ID?.trim() ||
+      null;
     return NextResponse.json(
       {
         status: "ok",
+        instanceId,
+        publicBaseUrl: process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") ?? null,
         partnerCode: actor.partnerCode,
         message: "Connectivity probe succeeded.",
       },

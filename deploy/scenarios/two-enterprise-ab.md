@@ -4,14 +4,17 @@
 **Topology chuẩn:** Compose project `nexora-a` + `nexora-b` (ports riêng, DB/Keycloak riêng).  
 **Không dùng:** Instance C trong kịch bản này (C chỉ cần cho G09 A→B→C).
 
+**Tutorial tay (bật stack → liên kết → một vòng A→B):** [`tutorial-ab-connect.md`](./tutorial-ab-connect.md).  
 **Hàng hoá chi tiết (G0–G8, số tồn, checklist):** [`ab-goods-flows.md`](./ab-goods-flows.md) · script `deploy/scripts/journey-ab-goods.mjs`.
 
 ## 0. Bản đồ instance & cổng
 
 | Vai trò | Project | Env | HTTP gateway | HTTPS | Keycloak | Postgres | Org |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DN A (xuất / bán) | `nexora-a` | `deploy/instances/a.env` | `19080` | `19443` | `18080` | `15432` | `ORG-A` / `nexora-a` |
-| DN B (nhận / mua) | `nexora-b` | `deploy/instances/b.env` | `19081` | `19444` | `18081` | `15433` | `ORG-B` / `nexora-b` |
+| DN A (xuất / bán) | `nexora-a` | `deploy/instances/a.env` | `19080` | `19443` | `18080` | `15432` | `ORG-A` / UUID trust (`organization.instanceId`) |
+| DN B (nhận / mua) | `nexora-b` | `deploy/instances/b.env` | `19081` | `19444` | `18081` | `15433` | `ORG-B` / UUID trust (`organization.instanceId`) |
+
+Liên kết = **PUBLIC URL cổng host** + UUID (ADR 0021). Docker `nexora-federation` không bắt buộc.
 
 > Nếu máy đang chạy A với `-p nexora` (không phải `nexora-a`), vẫn giữ nguyên A; chỉ cần B dùng `-p nexora-b` và port `19081`. Script demo `seed-abc` / `configure-abc-federation` **bắt buộc** project `nexora-a|b|c` + `DEMO_ONLY=true`.
 
@@ -123,7 +126,7 @@ Chi tiết topology: [`../abc-topology.md`](../abc-topology.md). Model Partner /
 
 ### S1–S3 — Mỗi DN tự vận hành
 
-1. **Sản phẩm:** `/products` — tạo SKU; gắn lô `/catalog/batches` (hoặc luồng batch hiện có).
+1. **Sản phẩm:** `/products` — tạo SKU; gắn lô `/batches` (hoặc luồng batch hiện có).
 2. **Kho:** `/inventory/warehouses`, xem tồn `/inventory/balances`.
 3. **Nhập local:** `/trading/inbound` (nguồn local) → confirm.
 4. **Đơn hàng / POS:** `/orders`, `/pos` — chọn lô có tồn; thanh toán/confirm theo flow hiện tại.
@@ -133,8 +136,8 @@ Checklist: số tồn sau bán khớp; chứng từ A không xuất hiện trên
 
 ### S4 — Kết nối đối tác (hub `/partners`)
 
-1. Trao đổi **mã định danh hệ thống** (`nexora-a` / `nexora-b`) và thông tin ủy quyền qua kênh nội bộ.
-2. A: Thêm đối tác B → **Thiết lập liên kết** (địa chỉ hệ thống B / cổng gateway) → ủy quyền 2 chiều → **Lưu** → **Kiểm tra liên kết**.
+1. Trao đổi **UUID mã định danh hệ thống** (`organization.instanceId` từ `/admin/organization` — không dùng `INSTANCE_ID` compose) và thông tin ủy quyền qua kênh nội bộ.
+2. A: Thêm đối tác B → **Thiết lập liên kết** (`PUBLIC_BASE_URL` của B, vd `http://127.0.0.1:19081`) → ủy quyền 2 chiều → **Lưu** → **Kiểm tra liên kết** (so khớp UUID).
 3. B: làm đối xứng với A.
 4. Không gắn cố định “NCC/KH” trên Partner — vai trò theo chiều chứng từ.
 

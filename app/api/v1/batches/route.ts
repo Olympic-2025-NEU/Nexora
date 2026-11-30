@@ -118,7 +118,12 @@ export async function POST(request: NextRequest): Promise<Response> {
         payload: body,
         async domain(ctx) {
           if (!("organizationId" in ctx.actor)) throw new DomainError("TENANT_FORBIDDEN", 403);
-          const instanceId = process.env.INSTANCE_ID?.trim();
+          // ADR 0021: origin issuer is federation trust UUID, not compose slot.
+          const instanceId =
+            process.env.NEXORA_ISSUER_INSTANCE_ID?.trim() ||
+            (process.env.INSTANCE_ID?.trim()
+              ? `nexora-${process.env.INSTANCE_ID.trim()}`
+              : "");
           if (!instanceId) throw new DomainError("INSTANCE_ID_NOT_CONFIGURED", 500);
           const sub = ctx.actor.userId;
           const repos = createCatalogRepos(ctx.tx);

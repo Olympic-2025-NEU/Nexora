@@ -80,7 +80,7 @@ async function main() {
 
   const members = await api(accessToken, "GET", "/api/v1/members");
   const seller =
-    members.json?.data?.find((m) => m.status === "active" && (m.role === "administrator" || m.roles?.includes?.("administrator") || m.roles?.includes?.("sales_clerk") || m.role === "sales_clerk")) ??
+    members.json?.data?.find((m) => m.status === "active" && (m.role === "administrator" || m.roles?.includes?.("administrator") || m.roles?.includes?.("cashier") || m.role === "cashier")) ??
     members.json?.data?.find((m) => m.status === "active");
   if (members.status === 200 && seller?.id) ok(`seller ${seller.displayName || seller.id}`);
   else fail("members", `${members.status} ${members.text.slice(0, 180)}`);

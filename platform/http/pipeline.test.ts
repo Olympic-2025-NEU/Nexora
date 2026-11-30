@@ -10,7 +10,7 @@ import { IdempotencyClaimLostError, UnimplementedIdempotency, type IdempotencyPo
 import { mapCommandError } from "./error-mapping";
 import { commandPipeline, runCommand, type CommandContext, type CommandOptions } from "./pipeline";
 
-const actor = { userId: "user-1", organizationId: "org-1", unitIds: [], roles: ["inventory_clerk"] };
+const actor = { userId: "user-1", organizationId: "org-1", unitIds: [], roles: ["warehouse_staff"] };
 const written: unknown[] = [];
 const tx = { outboxMessage: { createMany: async ({ data }: { data: unknown[] }) => { written.push(...data); } } } as unknown as Prisma.TransactionClient;
 

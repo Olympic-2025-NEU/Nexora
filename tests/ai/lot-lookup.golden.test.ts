@@ -62,7 +62,7 @@ const staffActor: Actor = {
   userId: SEED.devStaff,
   organizationId: "nexora-a",
   unitIds: [SEED.warehouseA],
-  roles: ["inventory_clerk"],
+  roles: ["warehouse_staff"],
   displayName: SEED.devStaff,
 };
 

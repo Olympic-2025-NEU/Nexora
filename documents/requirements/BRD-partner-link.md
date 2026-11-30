@@ -50,11 +50,15 @@ Trong thực tế, khi **một bên xuất hàng và một bên nhận hàng**, 
 
 ## 3. Onboarding (nghiệp vụ)
 
-1. Hai bên trao đổi mã định danh hệ thống và thông tin ủy quyền qua kênh nội bộ an toàn.
-2. Mỗi bên thêm đối tác trên **Kết nối đối tác** (`/partners`), nhập địa chỉ hệ thống đối tác; hệ thống điền sẵn địa chỉ nhận thông báo mặc định (`https://{domain}/api/v1/federation/events`).
-3. Cấu hình ủy quyền hai chiều và lưu liên kết.
-4. Kiểm tra liên kết; chỉ khi ổn mới dùng luồng chuyển/nhận hàng liên DN (khi xuất, bên bạn là nhà cung cấp trên chiều đó; khi nhận, bên bạn là bên nhận).
-5. Sự cố gửi nhận: dùng khu vực theo dõi liên kết ngay trên màn hình **Kết nối đối tác**.
+1. Hai bên trao đổi **thẻ kết nối**: địa chỉ hệ thống công khai (`publicBaseUrl`), **mã định danh hệ thống** (UUID `organization.instanceId` — không dùng mã compose/`ORG-*` làm khóa trust), và thông tin ủy quyền qua kênh nội bộ an toàn. Xem ADR [0021](../adr/0021-partner-link-internet-url-uuid.md).
+2. Mỗi bên thêm đối tác trên **Kết nối đối tác** (`/partners`), dán UUID đối tác + nhập địa chỉ hệ thống; hệ thống điền sẵn địa chỉ nhận thông báo mặc định (`{origin}/api/v1/federation/events`).
+3. Cấu hình ủy quyền hai chiều và **Lưu & gửi yêu cầu**: hệ thống health-check (`/federation/hello`), đối chiếu UUID; OK → trạng thái **Đang chờ xác nhận** và gửi yêu cầu sang đối tác.
+4. Admin đối tác thấy **Yêu cầu đến** → **Nhận kết nối** (xác nhận ủy quyền). Hai bên chuyển **Đã kết nối** (`active`). Từ chối → liên kết tắt.
+5. **Kiểm tra liên kết** (M2M handshake) chỉ khi đã `active`; lệch UUID → `LINK_IDENTITY_MISMATCH`.
+6. Chỉ khi **Đã kết nối** mới dùng luồng chuyển/nhận hàng liên DN (khi xuất, bên bạn là nhà cung cấp trên chiều đó; khi nhận, bên bạn là bên nhận).
+7. Sự cố gửi nhận: dùng khu vực theo dõi liên kết ngay trên màn hình **Kết nối đối tác**.
+
+**Local vs prod:** cùng một đường sản phẩm (URL + UUID + M2M). Môi trường lab trên cùng máy dùng URL cổng publish (`http://127.0.0.1:19081`…); prod chỉ đổi sang HTTPS domain công khai. Không phụ thuộc Docker network chung để “đúng”.
 
 ## 4. Success criteria
 

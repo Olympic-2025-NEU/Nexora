@@ -67,8 +67,8 @@ flowchart LR
 
 | Bước | A | B |
 | --- | --- | --- |
-| G1.1 | `/partners` → Thêm đối tác `nexora-b` | Thêm `nexora-a` |
-| G1.2 | Thiết lập liên kết (địa chỉ gateway B + ủy quyền) | Đảo chiều |
+| G1.1 | `/partners` → Thêm đối tác với **UUID** của B | Thêm với **UUID** của A |
+| G1.2 | Thiết lập liên kết (`PUBLIC_BASE_URL` B + ủy quyền) | Đảo chiều |
 | G1.3 | Kiểm tra liên kết | Kiểm tra liên kết |
 
 **PASS:** Cột liên kết = Đã kết nối hai bên. (Chi tiết secret/M2M: federation overlay trong `two-enterprise-ab.md`.)

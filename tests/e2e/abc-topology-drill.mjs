@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { PrismaClient } from "@prisma/client";
 import { validateConfig } from "../../deploy/config.mjs";
+import { isUuid, resolveInstanceTrustId } from "../../deploy/scripts/instance-trust-id.mjs";
 
 if (process.env.DEMO_ONLY !== "true") throw new Error("DEMO_ONLY=true required");
 const root = resolve(import.meta.dirname, "../..");
@@ -17,16 +18,26 @@ const instances = "abc".split("").map((id) => {
   validateConfig(env);
   assert.equal(env.INSTANCE_ID, id);
   assert.equal(env.ORG_CODE, `ORG-${id.toUpperCase()}`);
-  assert.equal(env.PUBLIC_BASE_URL, `http://127.0.0.1:${env.GATEWAY_HTTP_PORT}`);
+  {
+    const base = new URL(String(env.PUBLIC_BASE_URL).replace(/\/$/, ""));
+    assert.ok(["127.0.0.1", "localhost"].includes(base.hostname.toLowerCase()),
+      `${id} PUBLIC_BASE_URL must be loopback stand-in`);
+    const expectedPort = base.protocol === "https:"
+      ? String(env.GATEWAY_HTTPS_PORT) : String(env.GATEWAY_HTTP_PORT);
+    if (base.port) assert.equal(base.port, expectedPort);
+  }
+  const trustId = resolveInstanceTrustId(env);
+  assert.ok(isUuid(trustId), `${id} trust id must be UUID`);
   const manifest = JSON.parse(readFileSync(resolve(root, "deploy", "instances", id,
     "fixture-manifest.json"), "utf8"));
+  assert.equal(manifest.instanceId, trustId);
   const appUrl = new URL(env.APP_DATABASE_URL);
   appUrl.hostname = "127.0.0.1"; appUrl.port = env.POSTGRES_HOST_PORT;
   const adminUrl = new URL(appUrl);
   adminUrl.username = env.POSTGRES_USER;
   adminUrl.password = env.POSTGRES_PASSWORD;
   adminUrl.pathname = "/postgres";
-  return { id, env, manifest,
+  return { id, env, manifest, trustId,
     app: new PrismaClient({ datasources: { db: { url: appUrl.href } } }),
     admin: new PrismaClient({ datasources: { db: { url: adminUrl.href } } }) };
 });
@@ -64,15 +75,19 @@ async function api(item, accessToken, method, path, body, headers = {}) {
 async function inspect(item) {
   const [cluster] = await item.admin.$queryRaw`SELECT system_identifier::text AS id FROM pg_control_system()`;
   const org = await item.app.organization.findUniqueOrThrow({ where: { singletonSlot: 1 } });
-  assert.equal(org.instanceId, `nexora-${item.id}`);
+  assert.equal(org.instanceId, item.trustId);
+  assert.ok(isUuid(org.instanceId));
   assert.equal(org.id, item.manifest.organizationId);
   const members = await item.app.membership.findMany({ where: { status: "active" } });
-  for (const role of ["administrator", "inventory_clerk", "issue_approver"])
+  for (const role of ["administrator", "warehouse_staff", "warehouse_manager"])
     assert.ok(members.some((row) => row.role === role), `${item.id} missing ${role}`);
-  for (const peer of item.manifest.partnerIssuers)
+  for (const peer of item.manifest.partnerIssuers) {
+    assert.ok(isUuid(peer), `${item.id} partner issuer must be UUID`);
     assert.ok(await item.app.partner.findUnique({ where: { issuerInstanceId: peer } }));
+  }
   const batch = await item.app.batch.findUniqueOrThrow({ where: { id: item.manifest.batchId } });
-  assert.equal(batch.originIssuerInstanceId, "nexora-a");
+  const originA = instances.find((row) => row.id === "a").trustId;
+  assert.equal(batch.originIssuerInstanceId, originA);
   assert.equal(batch.originLotId, item.manifest.originLotId);
   const discovery = await request(`http://127.0.0.1:${item.env.KEYCLOAK_HOST_PORT}/realms/nexora/.well-known/openid-configuration`);
   assert.equal(discovery.status, 200);
@@ -127,7 +142,7 @@ try {
   compose("b", ["up", "-d", "erp", "gateway", "seaweedfs"]);
   bStopped = false;
   assert.equal((await b.app.organization.findUniqueOrThrow({ where: { singletonSlot: 1 } }))
-    .instanceId, "nexora-b");
+    .instanceId, b.trustId);
   assert.equal(await b.app.stockMovement.count(), 0, "B changed during outage");
   const evidence = { postgresClusterIdsDistinct: true, keycloakIssuersDistinct: true,
     bOffline: true, aReceiptId: aReceipt, cReceiptId: cReceipt,

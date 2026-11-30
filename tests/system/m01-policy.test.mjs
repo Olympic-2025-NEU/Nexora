@@ -3,12 +3,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 const READERS = [
-  "catalog_manager",
-  "inventory_clerk",
-  "sales_clerk",
-  "stocktake_clerk",
-  "issue_approver",
-  "quality_officer",
+  "administrator",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
   "auditor",
 ];
 
@@ -23,7 +21,7 @@ const ACTION_POLICIES = {
   "federation:events:write": { roles: ["partner"], adminAlwaysAllowed: false },
   "federation:connectivity:probe": { roles: ["partner"], adminAlwaysAllowed: false },
   "platform:me:read": {
-    roles: ["administrator", ...READERS],
+    roles: READERS,
     adminAlwaysAllowed: true,
   },
 };
@@ -40,17 +38,17 @@ function checkPolicy(actor, action) {
   };
 }
 
-const clerk = { roles: ["inventory_clerk"] };
+const clerk = { roles: ["warehouse_staff"] };
 const admin = { roles: ["administrator"] };
 const partner = { roles: ["partner"] };
 
-describe("P05 M01 policy matrix (ADR 0018)", () => {
-  it("inventory_clerk can read org but not manage", () => {
+describe("P05 M01 policy matrix (business roles)", () => {
+  it("warehouse_staff can read org but not manage", () => {
     assert.equal(checkPolicy(clerk, "admin:organization:read").allowed, true);
     assert.equal(checkPolicy(clerk, "admin:organization:manage").allowed, false);
   });
 
-  it("inventory_clerk cannot manage membership or connection", () => {
+  it("warehouse_staff cannot manage membership or connection", () => {
     assert.equal(checkPolicy(clerk, "admin:membership:manage").allowed, false);
     assert.equal(checkPolicy(clerk, "admin:partner:connection:manage").allowed, false);
   });

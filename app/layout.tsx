@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { AppShellBoundary } from "@/app/components/shell/AppShellBoundary";
 import { LocaleProvider } from "@/app/i18n/LocaleProvider";
 import { ThemeProvider } from "@/app/theme/ThemeProvider";
 import "./globals.css";
@@ -42,10 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         <ThemeProvider>
-          <LocaleProvider>
-            {/* One shell for all pages — section layouts must not wrap AppShell again. */}
-            <AppShellBoundary>{children}</AppShellBoundary>
-          </LocaleProvider>
+          <LocaleProvider>{children}</LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

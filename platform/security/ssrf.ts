@@ -76,6 +76,17 @@ const BLOCKED_IPV6_PREFIXES = [
 // ---------------------------------------------------------------------------
 
 /**
+ * When true, allow HTTP + loopback/private hosts for same-machine A↔B labs.
+ * Production must leave this unset/false (ADR 0021).
+ */
+export function allowLocalFederationUrls(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const raw = env.ALLOW_LOCAL_FEDERATION_URLS?.trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "yes";
+}
+
+/**
  * Validate a partner endpoint or token URL for SSRF safety.
  *
  * @param urlStr - The URL string to validate.
@@ -89,29 +100,38 @@ export function validatePartnerUrl(urlStr: string): void {
     throw new SsrfError("INVALID_URL", `Partner URL '${urlStr}' is not a valid URL`);
   }
 
-  // 1. Must be HTTPS.
+  const localOk = allowLocalFederationUrls();
+
+  // 1. Must be HTTPS (HTTP only when local federation allowlist is on).
   if (parsed.protocol !== "https:") {
-    throw new SsrfError(
-      "SCHEME_NOT_HTTPS",
-      `Partner URL must use HTTPS; got '${parsed.protocol}'`,
-    );
+    if (!(localOk && parsed.protocol === "http:")) {
+      throw new SsrfError(
+        "SCHEME_NOT_HTTPS",
+        `Partner URL must use HTTPS; got '${parsed.protocol}'`,
+      );
+    }
   }
 
   const hostname = parsed.hostname.toLowerCase();
 
-  // 2. Block localhost.
+  // 2. Block localhost unless local allowlist.
   if (hostname === "localhost" || hostname === "localhost.") {
-    throw new SsrfError("PRIVATE_HOST", "Partner URL must not target localhost");
+    if (!localOk) {
+      throw new SsrfError("PRIVATE_HOST", "Partner URL must not target localhost");
+    }
   }
 
-  // 3. Block numeric IPv4 in private ranges.
+  // 3. Block numeric IPv4 in private ranges unless local allowlist.
   if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
     for (const prefix of BLOCKED_IPV4_PREFIXES) {
       if (hostname.startsWith(prefix)) {
-        throw new SsrfError(
-          "PRIVATE_IP",
-          `Partner URL hostname '${hostname}' resolves to a private/reserved IPv4 range`,
-        );
+        if (!localOk) {
+          throw new SsrfError(
+            "PRIVATE_IP",
+            `Partner URL hostname '${hostname}' resolves to a private/reserved IPv4 range`,
+          );
+        }
+        break;
       }
     }
   }
@@ -120,16 +140,23 @@ export function validatePartnerUrl(urlStr: string): void {
   const ipv6Host = hostname.replace(/^\[/, "").replace(/\]$/, "");
   for (const prefix of BLOCKED_IPV6_PREFIXES) {
     if (ipv6Host.startsWith(prefix)) {
-      throw new SsrfError(
-        "PRIVATE_IP",
-        `Partner URL hostname '${hostname}' resolves to a private/reserved IPv6 range`,
-      );
+      if (!localOk) {
+        throw new SsrfError(
+          "PRIVATE_IP",
+          `Partner URL hostname '${hostname}' resolves to a private/reserved IPv6 range`,
+        );
+      }
+      break;
     }
   }
 
   // 5. Block internal Docker/Compose service names (heuristic: single-segment hostnames
   //    without dots may be Docker internal DNS, e.g. "keycloak", "postgres", "redis").
   //    Real partner URLs should have fully qualified domain names.
+  //    host.docker.internal is allowed under local allowlist for worker→host publish.
+  if (hostname === "host.docker.internal" && localOk) {
+    return;
+  }
   if (!hostname.includes(".") && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname) && !hostname.startsWith("[")) {
     throw new SsrfError(
       "INTERNAL_HOSTNAME",

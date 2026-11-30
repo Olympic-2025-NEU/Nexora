@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { isUuid, resolveInstanceTrustId } from "./instance-trust-id.mjs";
 
 if (process.env.DEMO_ONLY !== "true") throw new Error("DEMO_ONLY=true required");
 
@@ -31,14 +32,17 @@ const instances = Object.fromEntries(
     const fixture = JSON.parse(
       readFileSync(resolve(root, "deploy/instances", name, "fixture-manifest.json"), "utf8"),
     );
-    if (env.INSTANCE_ID !== name || fixture.instanceId !== `nexora-${name}`) {
-      throw new Error(`Demo instance identity mismatch: ${name}`);
+    const trustId = resolveInstanceTrustId(env);
+    if (env.INSTANCE_ID !== name || !isUuid(fixture.instanceId) || fixture.instanceId !== trustId) {
+      throw new Error(
+        `Demo instance identity mismatch: ${name} fixture=${fixture.instanceId} expected=${trustId}`,
+      );
     }
     const base = (env.PUBLIC_BASE_URL || `http://127.0.0.1:${env.GATEWAY_HTTP_PORT}`).replace(
       /\/$/,
       "",
     );
-    return [name, { env, fixture, base }];
+    return [name, { env, fixture, base, trustId }];
   }),
 );
 
@@ -204,8 +208,12 @@ async function createIssue(name, staff, purpose, quantity, sourceLineId) {
 
 async function transfer(name, staff, issueId, recipient) {
   const options = await api(name, staff, "GET", "/api/v1/transfers?options=1");
-  const partner = options.partners.find((row) => row.issuerInstanceId === `nexora-${recipient}`);
-  assert.ok(partner, `${name} partner ${recipient} missing — run configure-abc-federation / UI link`);
+  const peerTrust = instances[recipient].trustId;
+  const partner = options.partners.find((row) => row.issuerInstanceId === peerTrust);
+  assert.ok(
+    partner,
+    `${name} partner ${recipient} (${peerTrust}) missing — run configure-abc-federation / UI link`,
+  );
   const draft = await api(name, staff, "POST", "/api/v1/transfers", {
     linkedIssueId: issueId,
     destinationPartnerId: partner.id,

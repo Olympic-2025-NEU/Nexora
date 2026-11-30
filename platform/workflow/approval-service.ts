@@ -5,7 +5,8 @@ import { serializeDomainEvent, WORKFLOW_EVENT_TYPES } from "../../contracts/even
 import { appendOutbox } from "../outbox/writer";
 import { auditApproval, getApproval, transition } from "./approval-repository";
 import { ApprovalNotReadyError, ApprovalScopeError, DecisionConflictError, SelfApprovalError,
-  SnapshotMismatchError, VersionConflictError, hasScope, ISSUE_APPROVER_ROLE,
+  SnapshotMismatchError, VersionConflictError, canDecideApproval, canDecideApprovals,
+  hasScope, isAdministrator,
   type ActorResolver, type Decision } from "./approval-request";
 
 export async function createRequest(tx: Prisma.TransactionClient, input: {
@@ -41,12 +42,12 @@ export async function recordDecisionIntent(tx: Prisma.TransactionClient, resolve
   flowableTaskId: string; expectedVersion: number;
 }) {
   const actor = await resolver(input.actorSub);
-  if (!actor?.active || !actor.roles.includes(ISSUE_APPROVER_ROLE)) {
+  if (!canDecideApprovals(actor)) {
     throw new ApprovalScopeError("Approver membership inactive or missing");
   }
   const row = await getApproval(tx, input.approvalRequestId);
   if (!row) throw new ApprovalNotReadyError("Approval request missing");
-  if (!hasScope(actor, row.warehouseIds, ISSUE_APPROVER_ROLE)) {
+  if (!canDecideApproval(actor, row.warehouseIds)) {
     throw new ApprovalScopeError("Warehouse scope incomplete");
   }
   if (row.state === "decision_pending") {
@@ -55,7 +56,9 @@ export async function recordDecisionIntent(tx: Prisma.TransactionClient, resolve
     throw new DecisionConflictError("Another decision is pending");
   }
   if (row.state !== "pending") throw new ApprovalNotReadyError("Approval not pending");
-  if (actor.sub === row.creatorSub) throw new SelfApprovalError("Creator cannot approve own request");
+  if (actor.sub === row.creatorSub && !isAdministrator(actor)) {
+    throw new SelfApprovalError("Creator cannot approve own request");
+  }
   if (row.version !== input.expectedVersion) throw new VersionConflictError("Approval version changed");
   if (!["approved", "rejected"].includes(input.decision) || !input.flowableTaskId ||
       (input.decision === "rejected" && !input.reason?.trim())) throw new Error("Invalid approval decision");

@@ -82,13 +82,15 @@ export const tradingPorts: TradingPorts & TransferPorts & ReceivingPorts = {
   },
 };
 export const tradingService = createDocumentService(tradingPorts);
-/** Prefer NEXORA_ISSUER_INSTANCE_ID; fall back to INSTANCE_ID so host Next.dev works without worker-only env. */
+/**
+ * Federation trust id (ADR 0021): prefer NEXORA_ISSUER_INSTANCE_ID (UUID).
+ * Legacy short `nexora-${INSTANCE_ID}` kept only as last-resort for old local .env.
+ */
 function localIssuerInstanceId() {
-  return (
-    process.env.NEXORA_ISSUER_INSTANCE_ID?.trim() ||
-    (process.env.INSTANCE_ID?.trim() ? `nexora-${process.env.INSTANCE_ID.trim()}` : "") ||
-    ""
-  );
+  const fromEnv = process.env.NEXORA_ISSUER_INSTANCE_ID?.trim();
+  if (fromEnv) return fromEnv;
+  const slot = process.env.INSTANCE_ID?.trim();
+  return slot ? `nexora-${slot}` : "";
 }
 export const transferService = () => createTransferService(tradingPorts, localIssuerInstanceId());
 export const receivingService = () => createReceivingService(tradingPorts, localIssuerInstanceId());

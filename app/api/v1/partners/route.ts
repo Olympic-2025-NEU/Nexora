@@ -40,6 +40,14 @@ export async function POST(request: NextRequest): Promise<Response> {
         throw new DomainError(`${key.toUpperCase()}_REQUIRED`, 422);
       }
     }
+    const issuerInstanceId = String(body.issuerInstanceId).trim();
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        issuerInstanceId,
+      )
+    ) {
+      throw new DomainError("ISSUER_INSTANCE_ID_INVALID", 422);
+    }
 
     const data = await runCommand(
       { requestId },
@@ -61,10 +69,21 @@ export async function POST(request: NextRequest): Promise<Response> {
             "admin:partner:manage",
           );
           const repos = createSystemRepos(ctx.tx);
+          const localOrg = await ctx.tx.organization.findUnique({
+            where: { singletonSlot: 1 },
+            select: { instanceId: true },
+          });
+          const localIssuer =
+            localOrg?.instanceId?.trim() ||
+            process.env.NEXORA_ISSUER_INSTANCE_ID?.trim() ||
+            "";
+          if (localIssuer && issuerInstanceId === localIssuer) {
+            throw new DomainError("PARTNER_SELF", 422);
+          }
           try {
             const created = await repos.createPartner({
               id: randomUUID(),
-              issuerInstanceId: String(body.issuerInstanceId).trim(),
+              issuerInstanceId,
               code: String(body.code).trim(),
               displayName: String(body.displayName).trim(),
               contactEmail: typeof body.contactEmail === "string" ? body.contactEmail : null,

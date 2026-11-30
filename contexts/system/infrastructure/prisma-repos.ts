@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { PrismaClient, Prisma } from "@prisma/client";
 import type {
+  ConnectionPendingRole,
   ConnectionStatus,
   MembershipRecord,
   MembershipRole,
@@ -17,6 +18,44 @@ import {
 } from "../domain/types";
 
 type Db = PrismaClient | Prisma.TransactionClient;
+
+function mapConnection(row: {
+  id: string;
+  partnerId: string;
+  endpointUrl: string;
+  outboundTokenUrl: string;
+  outboundClientId: string;
+  outboundSecretRef: string;
+  outboundAudience: string;
+  inboundClientId: string;
+  allowedInboundScope: string;
+  status: string;
+  pendingRole: string | null;
+  requestedAt: Date | null;
+  respondedAt: Date | null;
+  version: number;
+  lastVerifiedAt: Date | null;
+  rotatedAt: Date | null;
+}): PartnerConnectionRecord {
+  return {
+    id: row.id,
+    partnerId: row.partnerId,
+    endpointUrl: row.endpointUrl,
+    outboundTokenUrl: row.outboundTokenUrl,
+    outboundClientId: row.outboundClientId,
+    outboundSecretRef: row.outboundSecretRef,
+    outboundAudience: row.outboundAudience,
+    inboundClientId: row.inboundClientId,
+    allowedInboundScope: row.allowedInboundScope,
+    status: row.status as ConnectionStatus,
+    pendingRole: (row.pendingRole as ConnectionPendingRole | null) ?? null,
+    requestedAt: row.requestedAt,
+    respondedAt: row.respondedAt,
+    version: row.version,
+    lastVerifiedAt: row.lastVerifiedAt,
+    rotatedAt: row.rotatedAt,
+  };
+}
 
 function mapOrg(row: {
   id: string;
@@ -241,7 +280,7 @@ export function createSystemRepos(db: Db) {
 
     async listPartners(): Promise<PartnerRecord[]> {
       const rows = await db.partner.findMany({
-        include: { connection: { select: { status: true } } },
+        include: { connection: { select: { status: true, pendingRole: true } } },
         orderBy: { code: "asc" },
       });
       return rows.map((row) => ({
@@ -253,13 +292,15 @@ export function createSystemRepos(db: Db) {
         contactEmail: row.contactEmail,
         version: row.version,
         connectionStatus: (row.connection?.status as ConnectionStatus | undefined) ?? null,
+        connectionPendingRole:
+          (row.connection?.pendingRole as ConnectionPendingRole | null | undefined) ?? null,
       }));
     },
 
     async findPartnerById(id: string): Promise<PartnerRecord | null> {
       const row = await db.partner.findUnique({
         where: { id },
-        include: { connection: { select: { status: true } } },
+        include: { connection: { select: { status: true, pendingRole: true } } },
       });
       if (!row) return null;
       return {
@@ -271,6 +312,28 @@ export function createSystemRepos(db: Db) {
         contactEmail: row.contactEmail,
         version: row.version,
         connectionStatus: (row.connection?.status as ConnectionStatus | undefined) ?? null,
+        connectionPendingRole:
+          (row.connection?.pendingRole as ConnectionPendingRole | null | undefined) ?? null,
+      };
+    },
+
+    async findPartnerByIssuer(issuerInstanceId: string): Promise<PartnerRecord | null> {
+      const row = await db.partner.findUnique({
+        where: { issuerInstanceId },
+        include: { connection: { select: { status: true, pendingRole: true } } },
+      });
+      if (!row) return null;
+      return {
+        id: row.id,
+        issuerInstanceId: row.issuerInstanceId,
+        code: row.code,
+        displayName: row.displayName,
+        status: row.status as PartnerStatus,
+        contactEmail: row.contactEmail,
+        version: row.version,
+        connectionStatus: (row.connection?.status as ConnectionStatus | undefined) ?? null,
+        connectionPendingRole:
+          (row.connection?.pendingRole as ConnectionPendingRole | null | undefined) ?? null,
       };
     },
 
@@ -329,7 +392,7 @@ export function createSystemRepos(db: Db) {
       if (updated.count !== 1) return null;
       const row = await db.partner.findUniqueOrThrow({
         where: { id },
-        include: { connection: { select: { status: true } } },
+        include: { connection: { select: { status: true, pendingRole: true } } },
       });
       return {
         id: row.id,
@@ -340,27 +403,15 @@ export function createSystemRepos(db: Db) {
         contactEmail: row.contactEmail,
         version: row.version,
         connectionStatus: (row.connection?.status as ConnectionStatus | undefined) ?? null,
+        connectionPendingRole:
+          (row.connection?.pendingRole as ConnectionPendingRole | null | undefined) ?? null,
       };
     },
 
     async findConnectionByPartnerId(partnerId: string): Promise<PartnerConnectionRecord | null> {
       const row = await db.partnerConnection.findUnique({ where: { partnerId } });
       if (!row) return null;
-      return {
-        id: row.id,
-        partnerId: row.partnerId,
-        endpointUrl: row.endpointUrl,
-        outboundTokenUrl: row.outboundTokenUrl,
-        outboundClientId: row.outboundClientId,
-        outboundSecretRef: row.outboundSecretRef,
-        outboundAudience: row.outboundAudience,
-        inboundClientId: row.inboundClientId,
-        allowedInboundScope: row.allowedInboundScope,
-        status: row.status as ConnectionStatus,
-        version: row.version,
-        lastVerifiedAt: row.lastVerifiedAt,
-        rotatedAt: row.rotatedAt,
-      };
+      return mapConnection(row);
     },
 
     async upsertConnection(input: {
@@ -374,6 +425,9 @@ export function createSystemRepos(db: Db) {
       inboundClientId: string;
       allowedInboundScope: string;
       status: ConnectionStatus;
+      pendingRole?: ConnectionPendingRole | null;
+      requestedAt?: Date | null;
+      respondedAt?: Date | null;
       rotatedAt?: Date | null;
     }): Promise<PartnerConnectionRecord> {
       const existing = await db.partnerConnection.findUnique({ where: { partnerId: input.partnerId } });
@@ -389,6 +443,11 @@ export function createSystemRepos(db: Db) {
               inboundClientId: input.inboundClientId,
               allowedInboundScope: input.allowedInboundScope,
               status: input.status,
+              pendingRole: input.pendingRole === undefined ? existing.pendingRole : input.pendingRole,
+              requestedAt:
+                input.requestedAt === undefined ? existing.requestedAt : input.requestedAt,
+              respondedAt:
+                input.respondedAt === undefined ? existing.respondedAt : input.respondedAt,
               rotatedAt: input.rotatedAt ?? new Date(),
               version: { increment: 1 },
               updatedAt: new Date(),
@@ -406,24 +465,13 @@ export function createSystemRepos(db: Db) {
               inboundClientId: input.inboundClientId,
               allowedInboundScope: input.allowedInboundScope,
               status: input.status,
+              pendingRole: input.pendingRole ?? null,
+              requestedAt: input.requestedAt ?? null,
+              respondedAt: input.respondedAt ?? null,
               rotatedAt: input.rotatedAt ?? null,
             },
           });
-      return {
-        id: row.id,
-        partnerId: row.partnerId,
-        endpointUrl: row.endpointUrl,
-        outboundTokenUrl: row.outboundTokenUrl,
-        outboundClientId: row.outboundClientId,
-        outboundSecretRef: row.outboundSecretRef,
-        outboundAudience: row.outboundAudience,
-        inboundClientId: row.inboundClientId,
-        allowedInboundScope: row.allowedInboundScope,
-        status: row.status as ConnectionStatus,
-        version: row.version,
-        lastVerifiedAt: row.lastVerifiedAt,
-        rotatedAt: row.rotatedAt,
-      };
+      return mapConnection(row);
     },
 
     async findConnectionByInboundClientId(clientId: string) {

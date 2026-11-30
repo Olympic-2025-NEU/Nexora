@@ -7,17 +7,14 @@ const { obj, arr, str, uuid } = schemaTools;
 const FILE = "contracts/openapi/nexora-v1.yaml";
 const EVERY_USER = [
   "administrator",
-  "catalog_manager",
-  "inventory_clerk",
-  "sales_clerk",
-  "stocktake_clerk",
-  "issue_approver",
-  "quality_officer",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
   "auditor",
 ];
 const ADMIN = ["administrator"];
-const WRITER = ["administrator", "inventory_clerk", "catalog_manager", "sales_clerk", "stocktake_clerk"];
-const APPROVER = ["issue_approver"];
+const WRITER = ["administrator", "warehouse_staff", "warehouse_manager", "cashier"];
+const APPROVER = ["administrator", "warehouse_manager"];
 const filterTypes = {
   cursor: str(), limit: { type: "integer", minimum: 1, maximum: 100, default: 20 },
   depth: { type: "integer", minimum: 1, maximum: 10 },
@@ -45,7 +42,7 @@ const doc = {
       oidc: {
         type: "openIdConnect",
         openIdConnectUrl: "https://keycloak.example/.well-known/openid-configuration",
-        description: "Authorization Code + PKCE. MFA required for administrator and issue_approver roles.",
+        description: "Authorization Code + PKCE. MFA required for administrator and warehouse_manager roles.",
       },
       bearerUser: {
         type: "http",

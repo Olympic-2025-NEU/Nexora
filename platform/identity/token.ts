@@ -56,6 +56,26 @@ export async function verifyBearerToken(
     audience: options.audience,
   }).catch((err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
+    // #region agent log
+    fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
+      body: JSON.stringify({
+        sessionId: "b304ce",
+        runId: "post-fix",
+        hypothesisId: "A,D",
+        location: "token.ts:jwtVerify",
+        message: "jwtVerify failed",
+        data: {
+          msg,
+          expectedIssuer: options.issuer,
+          expectedAudience: options.audience,
+          jwksUri: options.jwksUri,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
     throw new TokenError("INVALID_TOKEN", msg, 401);
   });
 

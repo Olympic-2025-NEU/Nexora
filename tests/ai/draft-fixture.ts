@@ -54,7 +54,7 @@ export const staffActor: Actor = {
   userId: SEED.actorSub,
   organizationId: "nexora-a",
   unitIds: [SEED.warehouse],
-  roles: ["inventory_clerk"],
+  roles: ["warehouse_staff"],
   displayName: SEED.actorSub,
 };
 

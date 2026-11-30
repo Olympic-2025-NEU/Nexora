@@ -86,8 +86,18 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
+        source: "/catalog/batches",
+        destination: "/batches",
+        permanent: false,
+      },
+      {
+        source: "/catalog/pricing",
+        destination: "/pricing",
+        permanent: false,
+      },
+      {
         source: "/admin/batches",
-        destination: "/catalog/batches",
+        destination: "/batches",
         permanent: false,
       },
       {

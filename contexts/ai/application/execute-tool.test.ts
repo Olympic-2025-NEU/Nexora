@@ -13,7 +13,7 @@ const productId = "33333333-3333-4333-8333-333333333333";
 const variantId = "44444444-4444-4444-8444-444444444444";
 const uomId = "55555555-5555-4555-8555-555555555555";
 const documentId = "66666666-6666-4666-8666-666666666666";
-const actor: Actor = { userId: "staff-1", organizationId: "org-a", unitIds: [warehouseId], roles: ["inventory_clerk"] };
+const actor: Actor = { userId: "staff-1", organizationId: "org-a", unitIds: [warehouseId], roles: ["warehouse_staff"] };
 
 function fixture() {
   const calls: { method: string; path: string; body?: unknown; key?: string; auth: string }[] = [];

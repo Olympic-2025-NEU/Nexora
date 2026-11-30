@@ -224,6 +224,7 @@ export function createDocumentService(ports: TradingPorts) {
           approval: {
             state: actionName === "approve" ? "approved" : "rejected",
             actorSub: ctx.actor.userId,
+            actorIsAdministrator: ctx.actor.roles.includes("administrator"),
           },
         });
       }
@@ -254,9 +255,17 @@ export function createDocumentService(ports: TradingPorts) {
       action: actionName,
       createdBySub: doc.createdBySub,
       approval: actionName === "approve"
-        ? { state: "approved", actorSub: ctx.actor.userId }
+        ? {
+          state: "approved",
+          actorSub: ctx.actor.userId,
+          actorIsAdministrator: ctx.actor.roles.includes("administrator"),
+        }
         : actionName === "reject"
-          ? { state: "rejected", actorSub: ctx.actor.userId }
+          ? {
+            state: "rejected",
+            actorSub: ctx.actor.userId,
+            actorIsAdministrator: ctx.actor.roles.includes("administrator"),
+          }
           : undefined,
     });
     const updated = await repo.transition(id, doc.status, version, next, ctx.actor.userId);

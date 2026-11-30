@@ -1,6 +1,6 @@
 # ADR 0018 — Multi job-role membership RBAC
 
-**Status:** Accepted  
+**Status:** Accepted (role **codes** amended by [0022](./0022-business-job-roles.md))  
 **Date:** 2026-11-28  
 **Supersedes (partial):** BRD §5 “Dynamic RBAC role editor (roles are fixed membership codes)” insofar as it implied a **single** membership role; fixed role codes remain (no dynamic permission editor). Relates to [0004](./0004-identity-session-keycloak.md), [0006](./0006-workflow-flowable-goods-issue.md).
 

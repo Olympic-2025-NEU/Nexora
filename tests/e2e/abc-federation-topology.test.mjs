@@ -22,15 +22,26 @@ test("federation demo exposes only gateways and workers on the shared transport"
     assert.deepEqual(shared, ["gateway", "worker"]);
     assert.ok(config.services.gateway.networks.federation.aliases.includes(
       `gateway-${instance}.nexora.test`));
-    assert.equal(config.services.erp.environment.NEXORA_ISSUER_INSTANCE_ID,
-      `nexora-${instance}`);
-    assert.equal(config.services.worker.environment.NEXORA_ISSUER_INSTANCE_ID,
-      `nexora-${instance}`);
+    // Trust id is provisioned UUID (or prepare placeholder), never short nexora-${slot}.
+    assert.equal(
+      config.services.erp.environment.NEXORA_ISSUER_INSTANCE_ID,
+      env.NEXORA_ISSUER_INSTANCE_ID,
+    );
+    assert.equal(
+      config.services.worker.environment.NEXORA_ISSUER_INSTANCE_ID,
+      env.NEXORA_ISSUER_INSTANCE_ID,
+    );
+    assert.notEqual(env.NEXORA_ISSUER_INSTANCE_ID, `nexora-${instance}`);
     assert.equal(config.services.keycloak.networks.federation, undefined);
     assert.equal(config.services.postgres.networks.federation, undefined);
     assert.equal(config.services.worker.environment.NODE_EXTRA_CA_CERTS,
       "/usr/local/share/nexora-certs/rootCA.pem");
     assert.equal(config.networks.federation.name, "nexora-federation");
     assert.equal(env.INSTANCE_ID, instance);
+    assert.ok(
+      config.services.worker.extra_hosts?.some((row) =>
+        String(row).includes("host.docker.internal")),
+      "worker must resolve host.docker.internal for ADR 0021 host-URL outbound",
+    );
   }
 });

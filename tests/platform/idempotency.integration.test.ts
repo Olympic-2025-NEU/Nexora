@@ -20,7 +20,7 @@ const unitOfWork = () => createTransaction(client);
 function command(requestId: string, key: string, payload: unknown, actorId = "test-user") {
   let effects = 0;
   const options: CommandOptions<{ id: string; accepted: boolean }> = {
-    authenticate: async () => ({ userId: actorId, organizationId: "test-org", unitIds: [], roles: ["inventory_clerk"] }),
+    authenticate: async () => ({ userId: actorId, organizationId: "test-org", unitIds: [], roles: ["warehouse_staff"] }),
     resolveTenant: async () => "test-org",
     action: "trading:issue:create",
     idempotencyKey: key,

@@ -534,7 +534,7 @@ test("P08-T06 real projected lot QR remains private, expires and revokes with po
   const admin = { userId: "fixture-owner", organizationId: "fixture",
     unitIds: [], roles: ["administrator"] };
   const viewer = { ...admin, roles: ["auditor"] };
-  const scopedOut = { ...admin, unitIds: [randomUUID()], roles: ["inventory_clerk"] };
+  const scopedOut = { ...admin, unitIds: [randomUUID()], roles: ["warehouse_staff"] };
   const publication = createPassportService(app);
   const access = { organization: "public", product: "public", batch: "public",
     timeline: "public", evidence: "private" };
@@ -592,7 +592,7 @@ test("P08-T06 real projected lot QR remains private, expires and revokes with po
 test("P08-T07 clean public evidence is linked by checksum and short-lived access rechecks policy", async () => {
   const admin = { userId: "fixture-owner", organizationId: "fixture",
     unitIds: [], roles: ["administrator"] };
-  const staff = { ...admin, roles: ["inventory_clerk"], unitIds: [warehouseId] };
+  const staff = { ...admin, roles: ["warehouse_staff"], unitIds: [warehouseId] };
   const evidence = createTraceEvidenceService(app);
   const publication = createPassportService(app);
   const qr = createQrService(app, "https://passport.example");
@@ -694,7 +694,7 @@ test("P08-T08 M03 confirm flows through outbox to local trace and public QR", as
   const batchId = randomUUID();
   const originLotId = randomUUID();
   const actor: Actor = { userId: "gate-staff", organizationId: "fixture",
-    roles: ["inventory_clerk"], unitIds: [warehouseId] };
+    roles: ["warehouse_staff"], unitIds: [warehouseId] };
   const ownerActor: Actor = { ...actor, userId: "gate-owner",
     roles: ["administrator"], unitIds: [] };
   await owner.batch.create({ data: { id: batchId, productId, productVariantId: variantId,

@@ -1,26 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** Job-role codes from membership (ADR 0018 / policy.ts). */
+/** Job-role codes from membership (business roles / policy.ts). */
 export type AppRole =
   | "administrator"
-  | "catalog_manager"
-  | "inventory_clerk"
-  | "sales_clerk"
-  | "stocktake_clerk"
-  | "issue_approver"
-  | "quality_officer"
+  | "warehouse_staff"
+  | "warehouse_manager"
+  | "cashier"
   | "auditor"
   | string;
 
 const OPS_READ: AppRole[] = [
   "administrator",
-  "catalog_manager",
-  "inventory_clerk",
-  "sales_clerk",
-  "stocktake_clerk",
-  "issue_approver",
-  "quality_officer",
+  "warehouse_staff",
+  "warehouse_manager",
+  "cashier",
   "auditor",
+];
+
+const WAREHOUSE: AppRole[] = [
+  "administrator",
+  "warehouse_staff",
+  "warehouse_manager",
+  "auditor",
+];
+
+const MANAGERS: AppRole[] = [
+  "administrator",
+  "warehouse_manager",
+];
+
+const CASHIERS: AppRole[] = [
+  "administrator",
+  "cashier",
 ];
 
 export type NavLeaf = {
@@ -85,7 +96,7 @@ export const APP_NAV: NavGroup[] = [
       {
         href: "/trading/suppliers",
         labelKey: "nav.suppliers",
-        roles: ["administrator", "inventory_clerk", "catalog_manager", "auditor"],
+        roles: WAREHOUSE,
         descriptionKey: "nav.descSuppliers",
       },
     ],
@@ -106,13 +117,13 @@ export const APP_NAV: NavGroup[] = [
       {
         href: "/trading/stocktakes",
         labelKey: "nav.stocktakes",
-        roles: ["administrator", "stocktake_clerk", "auditor", "issue_approver"],
+        roles: WAREHOUSE,
         descriptionKey: "nav.descStocktakes",
       },
       {
         href: "/trading/inbound",
         labelKey: "nav.receivings",
-        roles: ["administrator", "inventory_clerk", "auditor", "issue_approver"],
+        roles: WAREHOUSE,
         descriptionKey: "nav.descReceivings",
       },
       {
@@ -133,25 +144,25 @@ export const APP_NAV: NavGroup[] = [
       {
         href: "/pos",
         labelKey: "nav.pos",
-        roles: ["administrator", "sales_clerk"],
+        roles: CASHIERS,
         descriptionKey: "nav.descPos",
       },
       {
         href: "/orders",
         labelKey: "nav.sales",
-        roles: ["administrator", "sales_clerk", "auditor", "issue_approver"],
+        roles: [...CASHIERS, "auditor", "warehouse_manager"],
         descriptionKey: "nav.descSales",
       },
       {
         href: "/trading/partner-outbound",
         labelKey: "nav.partnerOutbound",
-        roles: ["administrator", "inventory_clerk", "auditor", "issue_approver"],
+        roles: WAREHOUSE,
         descriptionKey: "nav.descPartnerOutbound",
       },
       {
         href: "/trading/approvals",
         labelKey: "nav.approvals",
-        roles: ["administrator", "issue_approver"],
+        roles: MANAGERS,
         descriptionKey: "nav.descApprovals",
       },
     ],
@@ -258,12 +269,9 @@ export function isAdministrator(roles: string[]): boolean {
 export function primaryRole(roles: string[]): string {
   const order = [
     "administrator",
-    "catalog_manager",
-    "inventory_clerk",
-    "sales_clerk",
-    "stocktake_clerk",
-    "issue_approver",
-    "quality_officer",
+    "warehouse_manager",
+    "warehouse_staff",
+    "cashier",
     "auditor",
   ];
   const lower = roles.map((r) => r.toLowerCase());

@@ -8,6 +8,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { isUuid, resolveInstanceTrustId } from "./instance-trust-id.mjs";
 
 const required = (name) => {
   if (!process.env[name]) throw new Error(`Missing ${name}`);
@@ -46,8 +47,11 @@ async function ensureDefaultWarehouse(prisma, instanceId, createdBySub) {
         {
           role: {
             in: [
-              "issue_approver",
+              "warehouse_staff",
+              "warehouse_manager",
+              "cashier",
               "approver",
+              "issue_approver",
               "catalog_manager",
               "inventory_clerk",
               "sales_clerk",
@@ -60,6 +64,9 @@ async function ensureDefaultWarehouse(prisma, instanceId, createdBySub) {
             some: {
               role: {
                 in: [
+                  "warehouse_staff",
+                  "warehouse_manager",
+                  "cashier",
                   "issue_approver",
                   "catalog_manager",
                   "inventory_clerk",
@@ -88,17 +95,26 @@ async function ensureDefaultWarehouse(prisma, instanceId, createdBySub) {
   return { warehouseId: warehouse.id, warehouseCode: warehouse.code, staffScoped };
 }
 
-/** Legacy seed labels → job-role bundles (ADR 0018). */
+/** Legacy seed labels → business job-role bundles. */
 function expandSeedRoles(label) {
   switch (label) {
     case "administrator":
       return ["administrator"];
     case "staff":
-      return ["catalog_manager", "inventory_clerk", "sales_clerk", "stocktake_clerk"];
+      return ["warehouse_staff"];
     case "approver":
-      return ["issue_approver", "auditor"];
+      return ["warehouse_manager", "auditor"];
     case "viewer":
       return ["auditor"];
+    case "catalog_manager":
+    case "issue_approver":
+    case "quality_officer":
+      return ["warehouse_manager"];
+    case "inventory_clerk":
+    case "stocktake_clerk":
+      return ["warehouse_staff"];
+    case "sales_clerk":
+      return ["cashier"];
     default:
       return [label];
   }
@@ -168,19 +184,44 @@ async function main() {
 
   const prisma = new PrismaClient();
   try {
-    const organization = await prisma.organization.upsert({
-      where: { singletonSlot: 1 },
-      create: {
-        id: randomUUID(),
-        singletonSlot: 1,
-        instanceId: `nexora-${instanceId}`,
-        code: orgCode,
-        name: `Nexora Org ${orgCode}`,
-        timezone: "Asia/Ho_Chi_Minh",
-        status: "active",
-      },
-      update: { updatedAt: new Date() },
-    });
+    const trustId = resolveInstanceTrustId(process.env);
+    if (!isUuid(trustId)) {
+      throw new Error("Resolved organization.instanceId must be a UUID (ADR 0021)");
+    }
+    // Persist trust id into process env for callers that read NEXORA_ISSUER_INSTANCE_ID next.
+    process.env.NEXORA_ISSUER_INSTANCE_ID = trustId;
+
+    const existing = await prisma.organization.findUnique({ where: { singletonSlot: 1 } });
+    let organization;
+    if (!existing) {
+      organization = await prisma.organization.create({
+        data: {
+          id: randomUUID(),
+          singletonSlot: 1,
+          instanceId: trustId,
+          code: orgCode,
+          name: `Nexora Org ${orgCode}`,
+          timezone: "Asia/Ho_Chi_Minh",
+          status: "active",
+        },
+      });
+    } else {
+      // Demo re-seed: upgrade legacy short ids (nexora-a) to UUID trust id.
+      const shouldUpgrade =
+        process.env.DEMO_ONLY === "true" && !isUuid(existing.instanceId);
+      organization = await prisma.organization.update({
+        where: { singletonSlot: 1 },
+        data: {
+          updatedAt: new Date(),
+          ...(shouldUpgrade ? { instanceId: trustId } : {}),
+        },
+      });
+      if (shouldUpgrade) {
+        console.log(
+          `Upgraded legacy organization.instanceId to UUID trust id (ADR 0021)`,
+        );
+      }
+    }
 
     const adminUsername = process.env.KC_ADMIN_USERNAME || staffUsername;
     let adminSub = staffSub;

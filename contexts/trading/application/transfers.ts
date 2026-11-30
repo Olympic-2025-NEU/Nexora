@@ -25,11 +25,17 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
     }
   };
   const partner = async (ctx: Context, id: string, confirming = false) => {
-    const row = await ctx.tx.partner.findUnique({ where: { id } });
+    const row = await ctx.tx.partner.findUnique({
+      where: { id },
+      include: { connection: { select: { status: true } } },
+    });
     if (!row) throw new DomainError("PARTNER_NOT_FOUND", 422);
     if (row.status !== "active") throw new DomainError("PARTNER_INACTIVE", confirming ? 409 : 422);
     if (!row.issuerInstanceId.trim()) throw new DomainError("PARTNER_NOT_FEDERATED", 422);
     if (row.issuerInstanceId === instanceId) throw new DomainError("PARTNER_SELF_TRANSFER", 422);
+    if (confirming && row.connection?.status !== "active") {
+      throw new DomainError("PARTNER_LINK_NOT_ACTIVE", 409);
+    }
     return row;
   };
   const view = async (ctx: Context, id: string) => {

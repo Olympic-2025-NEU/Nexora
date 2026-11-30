@@ -449,6 +449,10 @@ model PartnerConnection {
   /// Scope the partner must present on inbound tokens.
   allowedInboundScope  String    @default("federation:write") @map("allowed_inbound_scope")
   status               String    @default("active")
+  /// initiator = we sent the link request; responder = inbound request awaiting accept.
+  pendingRole          String?   @map("pending_role")
+  requestedAt          DateTime? @map("requested_at") @db.Timestamptz(6)
+  respondedAt          DateTime? @map("responded_at") @db.Timestamptz(6)
   lastVerifiedAt       DateTime? @map("last_verified_at") @db.Timestamptz(6)
   rotatedAt            DateTime? @map("rotated_at") @db.Timestamptz(6)
 

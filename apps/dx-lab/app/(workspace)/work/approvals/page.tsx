@@ -20,12 +20,15 @@ async function loadInbox(token: string): Promise<{ tasks?: ApprovalTask[]; error
 
 export default async function ApprovalsPage() {
   const actor = await currentActor();
-  if (!actor.roles.includes("issue_approver")) {
+  if (
+    !actor.roles.includes("warehouse_manager") &&
+    !actor.roles.includes("administrator")
+  ) {
     return (
       <section className="stack">
         <p className="eyebrow">P · Process</p>
         <h1>Hộp phê duyệt</h1>
-        <StatusBanner tone="info">Chỉ issue_approver mới mở inbox quyết định.</StatusBanner>
+        <StatusBanner tone="info">Chỉ quản lý kho hoặc quản trị viên mới mở inbox quyết định.</StatusBanner>
       </section>
     );
   }

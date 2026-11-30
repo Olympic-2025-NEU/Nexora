@@ -60,6 +60,36 @@ export function AppShell({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       const token = getAccessToken();
+      // #region agent log
+      fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
+        body: JSON.stringify({
+          sessionId: "b304ce",
+          runId: "post-fix",
+          hypothesisId: "A,C",
+          location: "AppShell.tsx:session-effect",
+          message: "session load start",
+          data: {
+            pathname,
+            hasToken: Boolean(token),
+            tokenIss: (() => {
+              try {
+                if (!token) return null;
+                const p = token.split(".")[1];
+                if (!p) return null;
+                const b64 = p.replace(/-/g, "+").replace(/_/g, "/");
+                const pad = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+                return (JSON.parse(atob(pad)) as { iss?: string }).iss ?? null;
+              } catch {
+                return "decode_failed";
+              }
+            })(),
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       if (!token) {
         await Promise.resolve();
         if (!cancelled) redirectToLogin(pathname, window.location.search);
@@ -81,9 +111,39 @@ export function AppShell({ children }: { children: ReactNode }) {
         try {
           const next = await fetchMe({ force: i > 0 });
           if (cancelled) return;
+          // #region agent log
+          fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
+            body: JSON.stringify({
+              sessionId: "b304ce",
+              runId: "post-fix",
+              hypothesisId: "A,B",
+              location: "AppShell.tsx:fetchMe-result",
+              message: "fetchMe returned",
+              data: { attempt: i, ok: Boolean(next), hasUserId: Boolean(next?.userId) },
+              timestamp: Date.now(),
+            }),
+          }).catch(() => {});
+          // #endregion
           if (!next) {
             // Only definitive auth loss (401 after refresh) returns null.
             clearSession();
+            // #region agent log
+            fetch("http://127.0.0.1:7752/ingest/f2d8b1c6-96dd-4b73-9fe1-f1ba5a355340", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "b304ce" },
+              body: JSON.stringify({
+                sessionId: "b304ce",
+                runId: "post-fix",
+                hypothesisId: "A,B",
+                location: "AppShell.tsx:logout-redirect",
+                message: "clearSession + redirectToLogin after fetchMe null",
+                data: { pathname, attempt: i },
+                timestamp: Date.now(),
+              }),
+            }).catch(() => {});
+            // #endregion
             redirectToLogin(pathname, window.location.search);
             return;
           }
@@ -144,7 +204,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <div className="h-14 shrink-0 border-b border-border" />
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            {getAccessToken() ? t("shell.loadingSession") : t("shell.redirectLogin")}
+            {/* Always the same on SSR + first client paint: getAccessToken() is
+                sessionStorage-only and would hydrate as "redirectLogin" vs "loadingSession". */}
+            {t("shell.loadingSession")}
           </div>
         </div>
         <div className="hidden" aria-hidden>

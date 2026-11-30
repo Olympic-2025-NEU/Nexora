@@ -1,6 +1,6 @@
 # Nexora ADRs (P00)
 
-- **Canonical SoT:** numbered `0001`…`0020`.
+- **Canonical SoT:** numbered `0001`…`0022`.
 - **Evidence detail:** phase-00 `D0x-*.md` (spike write-ups). Mapping: `decision-log.md`.
 - **D03:** Prisma **CHỐT** — [`0003-database-prisma.md`](./0003-database-prisma.md). [`D03-database-transaction-migrations.md`](./D03-database-transaction-migrations.md) is **Superseded**.
 - G00 still required before treating P01 as unblocked.
@@ -27,3 +27,5 @@
 | D18 | [0018-rbac-multi-job-roles.md](./0018-rbac-multi-job-roles.md) (**Accepted**) | security.md; supersedes single-role membership | Members / policy / Keycloak |
 | D19 | [0019-commercial-sales-order.md](./0019-commercial-sales-order.md) (**Accepted**) | BRD/SRS sales-order; BRD-Trace FR-01/02 | Commercial Order / POS checkout / invoice QR |
 | D20 | [0020-unified-inbound-local-supplier.md](./0020-unified-inbound-local-supplier.md) (**Accepted**) | BRD-partner-link; SRS-UI-surfaces inbound | Unified inbound UI + LocalSupplier ≠ Partner |
+| D21 | [0021-partner-link-internet-url-uuid.md](./0021-partner-link-internet-url-uuid.md) (**Accepted**) | BRD-partner-link; federation-outbound; tutorial-ab-connect | Public URL + UUID trust; local loopback stand-in; no Docker-net dependency |
+| D22 | [0022-business-job-roles.md](./0022-business-job-roles.md) (**Accepted**) | security.md; amends 0018 role codes | Business roles / policy / Keycloak / Flowable |

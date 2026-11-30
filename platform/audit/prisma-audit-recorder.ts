@@ -96,12 +96,9 @@ export function sanitizeAuditSummary(input: unknown): Prisma.InputJsonObject {
     typeof value.role === "string" &&
     [
       "administrator",
-      "catalog_manager",
-      "inventory_clerk",
-      "sales_clerk",
-      "stocktake_clerk",
-      "issue_approver",
-      "quality_officer",
+      "warehouse_staff",
+      "warehouse_manager",
+      "cashier",
       "auditor",
     ].includes(value.role)
   ) {
