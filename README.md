@@ -94,6 +94,7 @@ Luật import và schema: [documents/referents/FOLDER_STRUCTURE.md](./documents/
 | Tài liệu | Mục đích |
 | --- | --- |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Kiến trúc tổng thể |
+| [documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md](./documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md) | Hướng dẫn sản phẩm, USP, MVP, liên kết A↔B, lộ trình sau MVP |
 | [AGENTS.md](./AGENTS.md) | Hướng dẫn AI Agent khi code |
 | [CHANGELOG.md](./CHANGELOG.md) | Lịch sử thay đổi và trạng thái release |
 | [documents/referents/](./documents/referents/) | Nguồn chân lý, catalog module, coding rules, glossary, AC |
