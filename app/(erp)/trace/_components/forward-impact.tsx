@@ -69,12 +69,13 @@ export function ForwardImpact(props: {
     if (!props.autoLoad || !props.initialBatchId || booted.current) return;
     if (!isUuid(props.initialBatchId)) return;
     booted.current = true;
+    const id = props.initialBatchId;
     startTransition(() => {
-      setActiveBatch(props.initialBatchId);
+      setActiveBatch(id);
       setGraph(null);
     });
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(props.initialBatchId);
+    void load(id);
   }, [props.autoLoad, props.initialBatchId]);
   return <section className="mt-8 space-y-4" aria-label="Truy xuôi và tác động">
     <h2 className="text-xl font-semibold">Truy xuôi và danh sách tác động</h2>

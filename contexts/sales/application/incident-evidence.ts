@@ -37,8 +37,9 @@ export type PreparedEvidence = {
 };
 
 function rootDir() {
-  return resolve(process.env.NEXORA_INCIDENT_EVIDENCE_DIR
-    ?? join(process.cwd(), "data", "incident-evidence"));
+  const override = process.env.NEXORA_INCIDENT_EVIDENCE_DIR;
+  if (override) return resolve(/* turbopackIgnore: true */ override);
+  return join(/* turbopackIgnore: true */ process.cwd(), "data", "incident-evidence");
 }
 
 export function prepareIncidentEvidenceFiles(files: { name: string; bytes: Buffer }[]): PreparedEvidence[] {
@@ -69,11 +70,11 @@ export async function persistIncidentEvidence(
   prepared: PreparedEvidence[],
 ): Promise<Omit<PreparedEvidence, "bytes">[]> {
   if (prepared.length === 0) return [];
-  const dir = join(rootDir(), incidentId);
+  const dir = join(/* turbopackIgnore: true */ rootDir(), incidentId);
   await mkdir(dir, { recursive: true });
   const saved: Omit<PreparedEvidence, "bytes">[] = [];
   for (const item of prepared) {
-    const absolute = join(dir, item.filePath);
+    const absolute = join(/* turbopackIgnore: true */ dir, item.filePath);
     await writeFile(absolute, item.bytes, { flag: "wx" });
     saved.push({
       id: item.id,

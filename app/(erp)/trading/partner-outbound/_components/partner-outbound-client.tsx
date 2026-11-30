@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
@@ -271,7 +271,7 @@ export function PartnerOutboundClient() {
   useEffect(() => {
     const ready = selected?.status === "confirmed" && selected.purpose === "partner_transfer";
     if (!ready || !selected) {
-      setTransferEligible(false);
+      startTransition(() => { setTransferEligible(false); });
       return;
     }
     let cancelled = false;

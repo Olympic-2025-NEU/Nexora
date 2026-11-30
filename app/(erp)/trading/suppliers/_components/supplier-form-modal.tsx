@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -36,25 +36,26 @@ export function SupplierFormModal({ open, onClose, supplier, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!open) return;
-    setError(null);
-    if (supplier) {
-      setDisplayName(supplier.displayName);
-      setCode(supplier.code);
-      setContactPhone(supplier.contactPhone ?? "");
-      setContactEmail(supplier.contactEmail ?? "");
-      setNote(supplier.note ?? "");
-      setStatus(supplier.status === "inactive" ? "inactive" : "active");
-    } else {
-      setDisplayName("");
-      setCode("");
-      setContactPhone("");
-      setContactEmail("");
-      setNote("");
-      setStatus("active");
-    }
+    startTransition(() => {
+      setError(null);
+      if (supplier) {
+        setDisplayName(supplier.displayName);
+        setCode(supplier.code);
+        setContactPhone(supplier.contactPhone ?? "");
+        setContactEmail(supplier.contactEmail ?? "");
+        setNote(supplier.note ?? "");
+        setStatus(supplier.status === "inactive" ? "inactive" : "active");
+      } else {
+        setDisplayName("");
+        setCode("");
+        setContactPhone("");
+        setContactEmail("");
+        setNote("");
+        setStatus("active");
+      }
+    });
   }, [open, supplier]);
 
   async function save() {

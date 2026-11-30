@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "@/app/lib/admin-api";
 import Link from "next/link";
 
@@ -109,12 +109,11 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
       }).catch((err: Error) => { if (!cancelled) setError(err.message); });
     return () => { cancelled = true; };
   }, [kind, batchId, warehouseId]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const ready = kind === "issues" && selected?.status === "confirmed"
       && selected.purpose === "partner_transfer";
     if (!ready || !selected) {
-      setTransferEligible(false);
+      startTransition(() => { setTransferEligible(false); });
       return;
     }
     let cancelled = false;

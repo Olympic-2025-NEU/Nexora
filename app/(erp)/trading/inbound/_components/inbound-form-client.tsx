@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
@@ -342,31 +342,31 @@ export function InboundFormClient({
     );
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (id || messagePrefillDone || !resolvedMessageId || messages.length === 0) return;
     const msg = messages.find((row) => row.messageId === resolvedMessageId);
     if (!msg) return;
-    setSourceKind("nexora");
-    setKindLocked(true);
-    setMessageId(resolvedMessageId);
-    setReason("");
-    setNexoraEntries(
-      msg.lots.map((lot) => ({
-        sourceLineId: lot.sourceLineId,
-        actualQuantity: lot.quantity,
-        warehouseId: warehouses[0]?.id ?? "",
-        unit: lot.unit,
-      })),
-    );
-    setMessagePrefillDone(true);
+    startTransition(() => {
+      setSourceKind("nexora");
+      setKindLocked(true);
+      setMessageId(resolvedMessageId);
+      setReason("");
+      setNexoraEntries(
+        msg.lots.map((lot) => ({
+          sourceLineId: lot.sourceLineId,
+          actualQuantity: lot.quantity,
+          warehouseId: warehouses[0]?.id ?? "",
+          unit: lot.unit,
+        })),
+      );
+      setMessagePrefillDone(true);
+    });
   }, [id, resolvedMessageId, messagePrefillDone, messages, warehouses]);
 
   // Sync kind from URL when creating (client navigation / soft nav).
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (id || kindLocked || !resolvedKind) return;
-    setSourceKind(resolvedKind);
+    startTransition(() => { setSourceKind(resolvedKind); });
   }, [id, kindLocked, resolvedKind]);
 
   function changeNexora(sourceLineId: string, field: keyof NexoraEntry, value: string) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { startTransition, useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/app/lib/admin-api";
@@ -60,10 +60,9 @@ export function TransfersClient({
       setOptions((await response.json()).data as Options);
     }).catch((err: Error) => setError(err.message));
   }, [creating]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!creating || !resolvedPresetIssueId || !options.issues.some((row) => row.id === resolvedPresetIssueId)) return;
-    setIssueId(resolvedPresetIssueId);
+    startTransition(() => { setIssueId(resolvedPresetIssueId); });
   }, [creating, resolvedPresetIssueId, options.issues]);
   useEffect(() => {
     if (!issueId) return;

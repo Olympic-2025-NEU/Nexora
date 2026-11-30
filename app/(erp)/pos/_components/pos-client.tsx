@@ -2,6 +2,7 @@
 "use client";
 
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -278,18 +279,19 @@ export function PosClient() {
     [warehouses],
   );
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const q = query.trim();
     if (!q) {
-      setSuggestions([]);
-      setSearching(false);
-      setSearchError(null);
+      startTransition(() => {
+        setSuggestions([]);
+        setSearching(false);
+        setSearchError(null);
+      });
       return;
     }
 
     let cancelled = false;
-    setSearching(true);
+    startTransition(() => { setSearching(true); });
     const handle = window.setTimeout(() => {
       void (async () => {
         try {
