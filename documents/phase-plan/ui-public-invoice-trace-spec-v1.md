@@ -1,5 +1,7 @@
 # UI Spec — Public Invoice Trace Portal v1 (P14 Track B)
 
+**Trạng thái:** Implemented MVP (P14-T05…T10); G14 formal còn mở.
+
 **Surface:** anonymous `/trace/{token}` (khách lẻ). **SoT:** [BRD-Trace.md](../requirements/BRD-Trace.md), [phase-14-invoice-public-trace.md](phase-14-invoice-public-trace.md), ADR 0019.  
 **Không nhầm với:** lot passport `/passport/{token}` (P08).
 
@@ -98,17 +100,18 @@ Reuse file pipeline (scan MIME, size caps: image ≤10MB, video ≤30MB, ≤5 fi
 
 ### 4.5 Form báo cáo
 
-- Loại lỗi (bắt buộc), số lượng, mô tả ≤1000, họ tên + SĐT/email, upload.  
+- Loại lỗi (bắt buộc), số lượng, mô tả ≤1000, họ tên + SĐT/email, upload ≤5 (JPEG/PNG/WebP/MP4; magic-byte + size; lưu local MVP — ClamAV/core-data = follow-up).  
 - Sau gửi: mã `INC-…`, trạng thái *Đã tiếp nhận* → cập nhật khi QA đổi (poll nhẹ hoặc reload).  
-- Cap spam: disable nút khi đã đủ số lần submit.
+- Cap spam: disable nút khi đã đủ số lần submit.  
+- **Runtime:** page client-fetch `GET /api/v1/public/orders/trace/{token}` (tránh `DYNAMIC_SERVER_USAGE` dưới Cache Components); submit `multipart/form-data` hoặc JSON.
 
 ## 5. ERP back-office (liên kết UX)
 
-Không nằm trên public page; staff dùng `/trace/incidents` (P14-T09):
+Không nằm trên public page; staff dùng `/trace/incidents` (P14-T09; nav **managers** / policy `trace:incident:*`):
 
 - List: code, lô, loại, status, createdAt  
-- Detail: reporter, evidence, deep-link `/trace?batchId=` (ERP hub), order id, peer incidents cùng lô  
-- Actions: investigating / resolved / rejected + note; đề xuất Quarantine khi threshold
+- Detail: reporter, evidence checksum/type, deep-link `/trace?batchId=` (ERP hub), order id, peer-count cùng lô  
+- Actions: investigating / resolved / rejected + note; Quarantine / Recall → `lot_status_audit` + chặn xuất
 
 ## 6. Redaction & gateway
 

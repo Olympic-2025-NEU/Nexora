@@ -16,7 +16,7 @@
 | QR URL | `{PUBLIC_BASE_URL}/trace/{token}` (`qr_path` = `/trace/{token}`) |
 | Lot ID | `catalog.batch.id` via `sales_order_line_lot.batch_id` |
 
-Reserved for follow-on: `lot_incidents.invoice_item_id` → `sales_order_line_lot.id` (FK not created in this slice).
+P14 shipped: `sales.lot_incident.invoice_item_id` → `sales.sales_order_line_lot.id` (+ `lot_incident_evidence`, `lot_status_audit`).
 
 ## 2. Status machine
 
@@ -49,6 +49,14 @@ Reserved for follow-on: `lot_incidents.invoice_item_id` → `sales_order_line_lo
 
 Authenticated order detail may include `qrUrl` only when raw token is available from the last mint response store or after staff reissue.
 
-## 6. Deferred
+## 6. Public invoice portal (P14)
 
-Public portal `GET /trace/{token}`, incident forms, quarantine automation — owned by [Phase 14](../phase-plan/phase-14-invoice-public-trace.md); this sales slice delivers schema + mint + QR path only.
+Owned by [Phase 14](../phase-plan/phase-14-invoice-public-trace.md) / [ui-public-invoice-trace-spec-v1.md](../phase-plan/ui-public-invoice-trace-spec-v1.md):
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| GET | `/api/v1/public/orders/trace/{token}` | anonymous |
+| POST | `/api/v1/public/orders/trace/{token}/incidents` | anonymous (JSON or multipart evidence) |
+| GET/PATCH | `/api/v1/trace/incidents` (+ `/{id}`) | `trace:incident:read` / `manage` (managers) |
+
+UI: anonymous `/trace/{token}`; ERP inbox `/trace/incidents`. Lot passport remains `/passport/{token}` (P08). G14 formal gate still open.

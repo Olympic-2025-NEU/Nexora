@@ -23,8 +23,8 @@ SoT: `phase-08-traceability.md`, `phase-10-ai.md`, `phase-14-invoice-public-trac
 | Provenance / projector | `contexts/traceability`, worker | `test:platform:trace` | OK |
 | Backward / forward | `backward.ts`, `forward.ts` | unit + platform | OK |
 | Passport / QR lô | `qr-token`, `/passport/{token}` | P08 | OK local |
-| Hub deep-links SP/chứng từ/đơn | P14-T01…T04 | phase-14 | **Planned** |
-| Invoice public `/trace/{token}` + incident | P14-T05…T10 | phase-14 / BRD-Trace | **Planned** (mint token đã có) |
+| Hub deep-links SP/chứng từ/đơn | P14-T01…T04 | phase-14 + hub UI | **OK** local (`/trace?batchId=&documentId=&direction=`) |
+| Invoice public `/trace/{token}` + incident | P14-T05…T10 | phase-14 / BRD-Trace | **OK** MVP (`test:sales:public-trace`; QA inbox `trace:incident:*`) |
 | AI getTrace / chat / security | `contexts/ai`, `test:ai:security` | 60 cases | OK baseline |
 | `QualityIssue` ops | P12 | unit lifecycle | OK — **≠** customer `lot_incident` |
 
@@ -51,21 +51,22 @@ flowchart LR
 | 3 | Backward / forward theo batchId | Nodes/edges/gaps; không private buyer/cost |
 | 4 | Passport QR → `/passport/{token}` | Allowlist; revoke → 404 |
 | 5 | `/assistant` hỏi lô | Số/unit/source; gap → verification missing / risk unknown |
-| 6 | (P14) Deep-link `/trace?batchId=` từ chứng từ/đơn/AI | Prefill hub — khi T01–T04 xong |
+| 6 | (P14) Deep-link `/trace?batchId=` từ chứng từ/đơn/AI | Prefill hub + lot picker |
 
-### B — Invoice QR khách lẻ (P14)
+### B — Invoice QR khách lẻ (P14 — đã ship MVP)
 
 | # | Bước | Expected |
 | --- | --- | --- |
 | 7 | Fulfill đơn POS lot-managed | Mint `OrderTraceToken`; QR = `{PUBLIC_BASE_URL}/trace/{raw}` |
-| 8 | Quét QR trên mobile | Portal: dòng **tách theo lô**; không giá/tồn |
-| 9 | Báo cáo vấn đề (qty hợp lệ) | Mã `INC-…`; status submitted |
-| 10 | QA inbox + threshold N≥3 | Cảnh báo; quarantine/recall chặn xuất; portal banner đỏ |
+| 8 | Quét QR trên mobile | Portal: dòng **tách theo lô**; không giá/tồn; client-fetch public API |
+| 9 | Báo cáo vấn đề (qty hợp lệ ± evidence) | Mã `INC-…`; status submitted; ≤5 file JPEG/PNG/WebP/MP4 |
+| 10 | QA inbox (`demo-approver-a` / manager) + N≥3 | Hint ngưỡng; quarantine/recall + portal banner đỏ |
 
 ## Automated commands
 
 ```bash
 npm run test:traceability:unit
+npm run test:sales:public-trace
 npm run test:ai:tools
 npm run test:ai:golden
 npm run test:ai:security
@@ -85,14 +86,15 @@ DEMO_ONLY=true node deploy/scripts/journey-p09-trace.mjs
 6. Worker lag banner = outbox traceability, không phải UI hỏng.  
 7. G09/G10/G14 formal — suite xanh ≠ gate đóng.
 
-### Kết quả automated (host trước P14 docs)
+### Kết quả automated / smoke (sau P14 MVP)
 
 | Kiểm tra | Kết quả |
 | --- | --- |
 | `test:ai:security` | pass — 60 |
-| `test:traceability:unit` | pass — 18 |
+| `test:traceability:unit` | pass |
+| `test:sales:public-trace` | pass — privacy, qty/cap, evidence MIME |
 | Platform Docker trên host win32+WSL esbuild | N/A (cần Linux `npm ci`) |
-| Invoice portal / hub deep-links | **Planned P14** — chưa ship UI/API public |
+| Invoice portal / hub / inbox | **OK** MVP trên instance A (Docker ERP); G14 formal còn mở |
 
 ## Out of scope (vẫn)
 

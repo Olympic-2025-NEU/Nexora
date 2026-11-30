@@ -67,4 +67,6 @@ Không giao theo `TASK_ID` phase. Mô tả mục tiêu sản phẩm / module pla
 | [12](./phase-12-operability.md) | Nguyên lý DX-OS, vận hành, an toàn | Minh chứng dữ liệu/IT-OT/lineage/GitOps/quan sát |
 | [13](./phase-13-release.md) | E2E, hardening, nguồn mở, showcase | AC-01…13 và tiêu chí nguồn mở có bằng chứng, release tái lập |
 
+**Sau G13 (sản phẩm, không mở lại hàng đợi phase):** [phase-14-invoice-public-trace.md](./phase-14-invoice-public-trace.md) — Trace hub deep-links + public invoice QR `/trace/{token}` + `lot_incident` inbox (`trace:incident:*`). Spec UI: [ui-trace-hub-spec-v1.md](./ui-trace-hub-spec-v1.md), [ui-public-invoice-trace-spec-v1.md](./ui-public-invoice-trace-spec-v1.md). Scenario: [`deploy/scenarios/trace-lot-ai.md`](../../deploy/scenarios/trace-lot-ai.md). Gate formal G14 còn mở.
+
 Không có ước lượng giờ/ngày cố định trong plan: tốc độ phụ thuộc quyết định P00, tài nguyên máy và kết quả tích hợp. Theo dõi tiến độ bằng gate và bằng chứng thay vì tỷ lệ phần trăm tự khai.

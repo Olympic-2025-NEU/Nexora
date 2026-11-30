@@ -57,5 +57,5 @@ Add: `sales:order:read|create|checkout|cancel|trace:revoke`. Staff/sales_clerk f
 
 - `/orders` and `/pos` retarget commercial orders API; POS drops mandatory pre-linked issue picker.
 - `/api/v1/sales-records` remains for lot-trace ops without money.
-- Full Public Trace Portal + lot incidents are owned by **[Phase 14](../phase-plan/phase-14-invoice-public-trace.md)** / [ui-public-invoice-trace-spec-v1.md](../phase-plan/ui-public-invoice-trace-spec-v1.md); schema reserves `invoice_item_id` (= line_lot.id) for FKs. Lot passport remains P08 (`/passport/{token}`).
+- Public Trace Portal + `lot_incident` (+ evidence, quarantine/recall audit) shipped under **[Phase 14](../phase-plan/phase-14-invoice-public-trace.md)** / [ui-public-invoice-trace-spec-v1.md](../phase-plan/ui-public-invoice-trace-spec-v1.md); `invoice_item_id` = `sales_order_line_lot.id`. Policy: `trace:incident:read|manage` (≠ P12 `ops:quality:*`). Lot passport remains P08 (`/passport/{token}`).
 - ADR 0006 remains authoritative for non-sale GI; this ADR documents the sale-purpose exception only.

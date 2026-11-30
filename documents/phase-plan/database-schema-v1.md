@@ -279,7 +279,19 @@ Schema mới `sales`, tách money-free `trading.sale_record`. Stock vẫn chỉ 
 
 `id`, `created_at`; `order_id uuid!→sales.sales_order.id`; `token_hash char(64)! UNIQUE` (`CHECK ~ '^[0-9a-f]{64}$'`); `status text! CHECK IN ('active','revoked')`; partial UNIQUE `(order_id) WHERE status='active'`; `snapshot_json jsonb!`; `qr_path text?`; `revoked_at timestamptz?`; `created_by_sub text!`. Không lưu raw token. Runtime: `SELECT/INSERT/UPDATE`; không `DELETE` token / fulfilled order rows.
 
-Grants: `USAGE` on schema `sales`; `SELECT,INSERT,UPDATE` on four tables for `app_runtime`.
+### `sales.lot_incident` (P14 — BRD `lot_incidents`; ≠ `traceability.quality_issue`)
+
+`id`, `created_at`, `updated_at`; `incident_code text! UNIQUE`; `order_trace_token_id uuid!→sales.order_trace_token.id`; `order_id uuid!→sales.sales_order.id`; `invoice_item_id uuid!→sales.sales_order_line_lot.id`; `batch_id uuid!→catalog.batch.id`; `issue_type text! CHECK IN ('damaged','expired','packaging_quantity','counterfeit_suspect','other')`; `affected_quantity numeric(20,3)! CHECK(>0)`; `description text!` (1…1000); `reporter_name` / `reporter_contact` text!; `status text! CHECK IN ('submitted','investigating','resolved','rejected') DEFAULT 'submitted'`; `resolution_note text?`; `resolved_by_sub text?`. Index `(batch_id, created_at DESC)`, `(status, created_at DESC)`, `(order_trace_token_id, invoice_item_id)`. Append-only: không hard-delete.
+
+### `sales.lot_incident_evidence`
+
+`id`, `created_at`; `incident_id uuid!→sales.lot_incident.id`; `file_path text!`; `file_type text! CHECK IN ('image','video')`; `checksum_sha256 char(64)!`. Index `(incident_id)`.
+
+### `sales.lot_status_audit`
+
+`id`, `created_at`; `batch_id uuid!→catalog.batch.id`; `previous_status text!`; `new_status text! CHECK IN ('available','restricted','inspect','quarantined','recalled')`; `reason text!`; `triggered_by_incident_id uuid?→sales.lot_incident.id`; `changed_by_sub text!`. Index `(batch_id, created_at DESC)`.
+
+Grants: `USAGE` on schema `sales`; `SELECT,INSERT,UPDATE` on sales tables for `app_runtime` (`lot_incident_evidence` / `lot_status_audit`: `SELECT,INSERT`).
 
 ## P12 — data quality vận hành
 

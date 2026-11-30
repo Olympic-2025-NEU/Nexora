@@ -1,5 +1,7 @@
 # UI Spec — Trace Hub ERP v1 (P14 Track A)
 
+**Trạng thái:** Implemented (P14-T01…T04). Inbox khách `/trace/incidents` = Track B (managers).
+
 **Surface:** authenticated `/trace` (ADR 0016). **Engine:** vẫn gọi M04 APIs theo **một batch UUID**; hub chỉ thêm lối vào nghiệp vụ. **SoT phase:** [phase-14-invoice-public-trace.md](phase-14-invoice-public-trace.md).
 
 ## 1. Mục tiêu UX

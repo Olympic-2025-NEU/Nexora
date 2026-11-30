@@ -1,5 +1,7 @@
 # Phase 14 — Trace Hub UX + Public Invoice QR & Lot Incidents
 
+**Trạng thái:** T01–T10 **shipped MVP** (2026-11-30); **G14 / T11** còn mở (AC BRD formal + `evidence/G14.md`). Evidence ClamAV/core-data = follow-up.
+
 **Mục tiêu:** (1) Tối ưu hub Trace ERP với lối vào theo sản phẩm / chứng từ / đơn POS — engine vẫn **theo lô**. (2) Ship Public Invoice Trace Portal cho khách lẻ quét QR hóa đơn, báo sự cố theo dòng lô; DN tiếp nhận, điều tra, quarantine/recall phản ánh lại portal. **Phụ thuộc:** G08 (lot passport), ADR 0019 (`OrderTraceToken` mint), G07 trading/sales fulfill, BRD-Trace. **AC:** BRD-Trace §5 + hub deep-link smoke. **Unblock:** CSKH/QA đóng vòng phản hồi chất lượng bán lẻ.
 
 **UI surfaces (ADR 0016):** ERP hub vẫn `/trace/*` (auth). Public invoice portal = `/trace/{token}` (anonymous). Lot passport giữ `/passport/{token}` (P08) — **không** gộp token.
