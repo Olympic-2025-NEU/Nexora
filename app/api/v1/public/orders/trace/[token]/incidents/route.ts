@@ -16,11 +16,7 @@ const headers = {
   "x-robots-tag": "noindex, nofollow",
 };
 
-function parseBody(value: unknown): PublicIncidentInput {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new DomainError("INCIDENT_FIELDS_REQUIRED", 422);
-  }
-  const row = value as Record<string, unknown>;
+function parseFields(row: Record<string, unknown>): PublicIncidentInput {
   const issueType = row.issueType;
   if (typeof row.lineKey !== "string" || typeof row.affectedQuantity !== "string"
     || typeof row.description !== "string" || typeof row.reporterName !== "string"
@@ -37,11 +33,39 @@ function parseBody(value: unknown): PublicIncidentInput {
   };
 }
 
+async function readPayload(request: NextRequest): Promise<{
+  input: PublicIncidentInput;
+  files: { name: string; bytes: Buffer }[];
+}> {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.includes("multipart/form-data")) {
+    const form = await request.formData();
+    const fields: Record<string, unknown> = {};
+    for (const key of ["lineKey", "issueType", "affectedQuantity", "description", "reporterName", "reporterContact"]) {
+      const value = form.get(key);
+      if (typeof value === "string") fields[key] = value;
+    }
+    const files: { name: string; bytes: Buffer }[] = [];
+    for (const entry of form.getAll("evidence")) {
+      if (typeof entry === "object" && entry !== null && "arrayBuffer" in entry) {
+        const blob = entry as File;
+        files.push({ name: blob.name || "upload.bin", bytes: Buffer.from(await blob.arrayBuffer()) });
+      }
+    }
+    return { input: parseFields(fields), files };
+  }
+  const json = await request.json() as unknown;
+  if (!json || typeof json !== "object" || Array.isArray(json)) {
+    throw new DomainError("INCIDENT_FIELDS_REQUIRED", 422);
+  }
+  return { input: parseFields(json as Record<string, unknown>), files: [] };
+}
+
 export async function POST(request: NextRequest, context: Context): Promise<NextResponse> {
   try {
     const { token } = await context.params;
-    const body = parseBody(await request.json());
-    const result = await submitPublicLotIncident(getPrismaClient(), token, body);
+    const { input, files } = await readPayload(request);
+    const result = await submitPublicLotIncident(getPrismaClient(), token, input, files);
     return NextResponse.json({ data: result, requestId: crypto.randomUUID() }, { status: 201, headers });
   } catch (error) {
     if (error instanceof DomainError) {

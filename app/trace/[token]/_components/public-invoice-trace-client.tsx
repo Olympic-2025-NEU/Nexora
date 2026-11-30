@@ -40,6 +40,7 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
   const [contact, setContact] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [files, setFiles] = useState<FileList | null>(null);
   const [submitted, setSubmitted] = useState<{ code: string; status: string } | null>(null);
 
   const recalled = view.lines.some((line) => line.safetyStatus === "recalled");
@@ -51,28 +52,28 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
     setBusy(true);
     setError("");
     try {
+      const form = new FormData();
+      form.set("lineKey", selected);
+      form.set("issueType", issueType);
+      form.set("affectedQuantity", qty);
+      form.set("description", description);
+      form.set("reporterName", name);
+      form.set("reporterContact", contact);
+      if (files) {
+        Array.from(files).slice(0, 5).forEach((file) => form.append("evidence", file));
+      }
       const response = await fetch(
         `/api/v1/public/orders/trace/${encodeURIComponent(props.token)}/incidents`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            lineKey: selected,
-            issueType,
-            affectedQuantity: qty,
-            description,
-            reporterName: name,
-            reporterContact: contact,
-          }),
-        },
+        { method: "POST", body: form },
       );
       const body = await response.json() as {
-        data?: { incidentCode: string; status: string };
+        data?: { incidentCode: string; status: string; evidenceCount?: number };
         error?: string;
       };
       if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
       setSubmitted({ code: body.data!.incidentCode, status: body.data!.status });
       setSelected(null);
+      setFiles(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "SUBMIT_FAILED");
     } finally {
@@ -203,6 +204,16 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
                 required
+              />
+            </label>
+            <label className="block text-sm">
+              Ảnh / video bằng chứng (tối đa 5; ảnh ≤10MB, video ≤30MB)
+              <input
+                className="mt-1 w-full rounded border p-2"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4"
+                multiple
+                onChange={(event) => setFiles(event.target.files)}
               />
             </label>
             {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}

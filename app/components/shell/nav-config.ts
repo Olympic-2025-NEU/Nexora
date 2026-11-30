@@ -135,7 +135,7 @@ export const APP_NAV: NavGroup[] = [
       {
         href: "/trace/incidents",
         labelKey: "nav.traceIncidents",
-        roles: WAREHOUSE,
+        roles: MANAGERS,
         descriptionKey: "nav.descTraceIncidents",
       },
     ],

@@ -29,6 +29,8 @@
 .DS_Store
 *.pem
 *.temp-*
+# P14 public incident evidence (local MVP storage)
+/data/incident-evidence/
 # Local scratch only — put ad-hoc scripts/logs/tokens under .tmp/
 .tmp/**
 !.tmp/.gitkeep

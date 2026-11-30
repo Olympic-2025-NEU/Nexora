@@ -143,6 +143,9 @@ const ACTION_POLICIES: Record<string, ActionPolicy> = {
   "trace:passport-policy:manage": { roles: ["administrator"], adminAlwaysAllowed: true },
   "trace:qr:manage": { roles: WAREHOUSE_OPS, adminAlwaysAllowed: true },
   "trace:evidence:manage": { roles: WAREHOUSE_OPS, adminAlwaysAllowed: true },
+  // P14 customer QR incidents (≠ P12 QualityIssue / ops:quality:*)
+  "trace:incident:read": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
+  "trace:incident:manage": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
   "ops:quality:read": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
   "ops:quality:manage": { roles: WAREHOUSE_MANAGERS, adminAlwaysAllowed: true },
   "ops:ot:ingest": { roles: WAREHOUSE_OPS, adminAlwaysAllowed: true },

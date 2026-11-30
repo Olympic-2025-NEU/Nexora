@@ -48,31 +48,31 @@
 ### P14-T05 — Public read API (invoice token)
 
 - [x] `GET /api/v1/public/orders/trace/{token}` + APISIX `public-invoice-trace-v1`; snapshot allowlist + live safetyStatus.
-- [x] Revoked/unknown → 404; không lộ giá/tồn/số đơn đầy đủ. OpenAPI sync còn follow-up.
+- [x] Revoked/unknown → 404; không lộ giá/tồn/số đơn đầy đủ. OpenAPI synced.
 - **Đầu ra:** public JSON; **kiểm chứng:** `npm run test:sales:public-trace`.
 
 ### P14-T06 — Public UI `/trace/[token]`
 
-- [x] Mobile-first portal + banner RECALLED + form báo cáo theo dòng lô.
-- [x] API `Cache-Control: no-store`.
+- [x] Mobile-first portal + banner RECALLED + form báo cáo theo dòng lô (+ file evidence).
+- [x] API `Cache-Control: no-store`; client-fetch dưới Cache Components.
 - **Đầu ra:** portal khách; **kiểm chứng:** quét QR sau fulfill.
 
 ### P14-T07 — Incident submit (public)
 
 - [x] `POST …/incidents` (qty bound, cap 3/line, mã `INC-…`).
-- [ ] Upload evidence đa file — defer MVP (text-only).
-- **Đầu ra:** public write; **kiểm chứng:** unit qty/cap.
+- [x] Upload evidence ≤5 (JPEG/PNG/WebP/MP4, magic + size); lưu `data/incident-evidence` (ClamAV core-data pipeline = follow-up).
+- **Đầu ra:** public write; **kiểm chứng:** unit qty/cap + MIME reject.
 
 ### P14-T08 — Schema `lot_incident` (+ evidence)
 
 - [x] Migration `20261130180000_lot_incident_public_trace` + Prisma (`sales` schema).
 - [x] Không tái dùng `QualityIssue`.
-- **Đầu ra:** DDL; **kiểm chứng:** migrate trên môi trường deploy (`prisma generate` cần file lock rảnh).
+- **Đầu ra:** DDL; **kiểm chứng:** migrate trên môi trường deploy.
 
 ### P14-T09 — ERP inbox QA / CSKH
 
-- [x] `/trace/incidents` + `GET/PATCH /api/v1/trace/incidents`; hint N≥3; link Trace/order.
-- **Đầu ra:** inbox MVP; **kiểm chứng:** manual QA.
+- [x] `/trace/incidents` + `GET/PATCH /api/v1/trace/incidents`; policy `trace:incident:*` (managers); nav MANAGERS; hint N≥3; evidence meta.
+- **Đầu ra:** inbox MVP; **kiểm chứng:** warehouse_manager/admin.
 
 ### P14-T10 — Quarantine / Recall wire + portal reflect
 

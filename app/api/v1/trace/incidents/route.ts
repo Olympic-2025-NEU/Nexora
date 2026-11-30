@@ -10,7 +10,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const actor = await resolveUserActor(request);
-    if (!checkPolicy(actor, "ops:quality:read").allowed) return fail("POLICY_DENIED", 403, requestId);
+    if (!checkPolicy(actor, "trace:incident:read").allowed) return fail("POLICY_DENIED", 403, requestId);
     const params = request.nextUrl.searchParams;
     const rows = await listLotIncidents(getPrismaClient(), {
       status: params.get("status") ?? undefined,

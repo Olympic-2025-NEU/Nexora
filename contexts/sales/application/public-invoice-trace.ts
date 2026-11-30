@@ -2,6 +2,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { DomainError } from "@/platform/kernel/errors";
+import {
+  persistIncidentEvidence,
+  prepareIncidentEvidenceFiles,
+} from "./incident-evidence";
 
 const sha = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 
@@ -118,6 +122,7 @@ export async function submitPublicLotIncident(
   db: PrismaClient,
   rawToken: string,
   input: PublicIncidentInput,
+  evidenceFiles: { name: string; bytes: Buffer }[] = [],
 ) {
   const portal = await getPublicInvoiceTrace(db, rawToken);
   if (!portal) throw new DomainError("NOT_FOUND", 404);
@@ -141,6 +146,8 @@ export async function submitPublicLotIncident(
   });
   if (prior >= 3) throw new DomainError("INCIDENT_SUBMIT_LIMIT", 429);
 
+  const prepared = prepareIncidentEvidenceFiles(evidenceFiles);
+
   const year = new Date().getUTCFullYear();
   const seq = await db.lotIncident.count({
     where: { incidentCode: { startsWith: `INC-${year}-` } },
@@ -163,7 +170,26 @@ export async function submitPublicLotIncident(
       status: "submitted",
     },
   });
-  return { incidentCode: row.incidentCode, status: row.status, id: row.id };
+
+  const saved = await persistIncidentEvidence(id, prepared);
+  if (saved.length > 0) {
+    await db.lotIncidentEvidence.createMany({
+      data: saved.map((item) => ({
+        id: item.id,
+        incidentId: id,
+        filePath: item.filePath,
+        fileType: item.fileType,
+        checksumSha256: item.checksumSha256,
+      })),
+    });
+  }
+
+  return {
+    incidentCode: row.incidentCode,
+    status: row.status,
+    id: row.id,
+    evidenceCount: saved.length,
+  };
 }
 
 export async function listLotIncidents(

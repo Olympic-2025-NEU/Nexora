@@ -77,6 +77,11 @@ function fakeDb(options: {
         return [];
       },
     },
+    lotIncidentEvidence: {
+      async createMany() {
+        return { count: 0 };
+      },
+    },
     lotStatusAudit: { async create() { return {}; } },
   };
   return { db: db as unknown as PrismaClient, raw, itemId, batchId, tokenHash: sha(raw) };

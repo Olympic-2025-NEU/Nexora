@@ -24,6 +24,7 @@ type Detail = Row & {
   resolutionNote: string | null;
   distinctOrderReports: number;
   thresholdHint: string | null;
+  evidences?: { id: string; fileType: string; checksumSha256: string; createdAt: string }[];
 };
 
 export function IncidentInboxClient() {
@@ -141,6 +142,17 @@ export function IncidentInboxClient() {
           <p className="text-sm text-muted-foreground">
             Liên hệ: {detail.reporterContact} · qty {detail.affectedQuantity}
           </p>
+          {detail.evidences && detail.evidences.length > 0 ? (
+            <ul className="text-sm text-muted-foreground">
+              {detail.evidences.map((item) => (
+                <li key={item.id} className="font-mono text-xs">
+                  {item.fileType} · {item.checksumSha256.slice(0, 12)}…
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Không có file bằng chứng.</p>
+          )}
           {detail.thresholdHint ? (
             <p role="status" className="rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900">
               {detail.thresholdHint} (độc lập: {detail.distinctOrderReports})

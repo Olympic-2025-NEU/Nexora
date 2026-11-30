@@ -283,6 +283,17 @@ doc.paths["/api/v1/public/evidence/{token}"].get.responses["200"] = {
   description: "Clean evidence bytes", content: Object.fromEntries(
     ["application/pdf", "image/png", "image/jpeg", "text/plain"].map((mime) =>
       [mime, { schema: str({ format: "binary" }) }])) };
+add("get", "/api/v1/public/orders/trace/{token}", "M04", "Public invoice trace by OrderTraceToken", "PublicInvoiceTrace", {
+  auth: "public", errors: [404, 429, 503],
+  description: "Anonymous invoice QR portal. Allowlisted snapshot + live batch safetyStatus. Revoked/unknown → 404; no prices, stock, full order number, or buyer PII. Gateway rate limit 20 req/s." });
+add("post", "/api/v1/public/orders/trace/{token}/incidents", "M04", "Submit customer lot incident", "PublicLotIncidentCreated", {
+  auth: "public", body: "PublicLotIncidentCreate", multipart: true, status: 201, errors: [404, 413, 415, 422, 429, 503],
+  description: "Anonymous draft incident for one invoice line-lot. Qty 1…purchased; max 3 submits per line; optional ≤5 evidence files (JPEG/PNG/WebP/MP4) with magic-byte validation. Does not reuse QualityIssue." });
+list("/api/v1/trace/incidents", "M04", "List customer lot incidents", "LotIncident", APPROVER, ["status", "batchId"]);
+detail("/api/v1/trace/incidents/{id}", "M04", "Get customer lot incident", "LotIncident", APPROVER);
+add("patch", "/api/v1/trace/incidents/{id}", "M04", "Update lot incident status / quarantine", "LotIncidentUpdated", {
+  body: "LotIncidentPatch", roles: APPROVER,
+  description: "QA/manager updates status; optional quarantineBatch/recallBatch appends lot_status_audit and blocks further issue of that batch." });
 add("post", "/api/v1/federation/events", "M04", "Accept federation event", "FederationAck", { auth: "m2m", body: "FederationEnvelope", raw: true, status: 202, errors: [401, 403, 409, 413, 422, 503], description: "Technical ACK after inbox commit; never confirms physical receiving or changes stock. Client ID and issuer must match partner mapping." });
 list("/api/v1/federation/deliveries", "M04", "List outbound delivery status", "FederationDelivery", ADMIN, ["status", "partnerId"]);
 action("/api/v1/federation/deliveries/{id}/retry", "M04", "Retry outbound delivery", "FederationRetryResult", { body: "Reason", roles: ADMIN, status: 202, ifMatch: false });

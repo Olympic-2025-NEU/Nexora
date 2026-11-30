@@ -25,7 +25,7 @@
     "test:identity": "node --test --require tsx/cjs platform/identity/token.test.ts platform/identity/partner-actor.test.ts",
     "test:catalog": "node --test --require tsx/cjs contexts/catalog/domain/quantity.test.ts contexts/catalog/domain/normalize-uom.test.ts contexts/catalog/domain/suggest-variant-code.test.ts contexts/inventory/application/adjust-stock.test.ts",
     "test:trading": "node --test --require tsx/cjs contexts/trading/domain/document.test.ts contexts/trading/application/inbound-announcements.test.ts contexts/trading/application/partner-inbound-catalog.test.ts",
-    "test:sales:public-trace": "node --test --require tsx/cjs contexts/sales/application/public-invoice-trace.test.ts",
+    "test:sales:public-trace": "node --test --require tsx/cjs contexts/sales/application/public-invoice-trace.test.ts contexts/sales/application/incident-evidence.test.ts",
     "test:federation:outbound": "node --test --require tsx/cjs workers/federation-outbound.test.ts",
     "test:http": "node --test --require tsx/cjs platform/http/pipeline.test.ts platform/http/idempotency.test.ts",
     "test:platform:schema": "node scripts/run-platform-test.mjs schema",

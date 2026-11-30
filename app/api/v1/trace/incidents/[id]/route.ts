@@ -16,9 +16,12 @@ export async function GET(request: NextRequest, context: Context): Promise<Respo
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const actor = await resolveUserActor(request);
-    if (!checkPolicy(actor, "ops:quality:read").allowed) return fail("POLICY_DENIED", 403, requestId);
+    if (!checkPolicy(actor, "trace:incident:read").allowed) return fail("POLICY_DENIED", 403, requestId);
     const { id } = await context.params;
-    const row = await getPrismaClient().lotIncident.findUnique({ where: { id } });
+    const row = await getPrismaClient().lotIncident.findUnique({
+      where: { id },
+      include: { evidences: { orderBy: { createdAt: "asc" } } },
+    });
     if (!row) throw new DomainError("INCIDENT_NOT_FOUND", 404);
     const distinctOrders = await countDistinctOrderIncidentsForBatch(getPrismaClient(), row.batchId);
     return ok({
@@ -26,6 +29,12 @@ export async function GET(request: NextRequest, context: Context): Promise<Respo
       affectedQuantity: row.affectedQuantity.toFixed(3),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
+      evidences: row.evidences.map((item) => ({
+        id: item.id,
+        fileType: item.fileType,
+        checksumSha256: item.checksumSha256,
+        createdAt: item.createdAt.toISOString(),
+      })),
       distinctOrderReports: distinctOrders,
       thresholdHint: distinctOrders >= 3
         ? "Đã đạt ngưỡng ≥3 hóa đơn độc lập — cân nhắc quarantine/recall."
@@ -40,7 +49,7 @@ export async function PATCH(request: NextRequest, context: Context): Promise<Res
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const actor = await resolveUserActor(request);
-    if (!checkPolicy(actor, "ops:quality:manage").allowed) return fail("POLICY_DENIED", 403, requestId);
+    if (!checkPolicy(actor, "trace:incident:manage").allowed) return fail("POLICY_DENIED", 403, requestId);
     const { id } = await context.params;
     const body = await readJson(request) as Record<string, unknown>;
     const status = body.status;
