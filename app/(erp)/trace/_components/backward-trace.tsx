@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminApi } from "@/app/lib/admin-api";
+import { isUuid } from "@/app/lib/trace-hub";
 
 type Node = { eventId: string; issuerInstanceId: string; batchId: string | null;
   originLot: { issuerInstanceId: string; lotId: string }; eventType: string;
@@ -28,13 +29,18 @@ const reasons: Record<string, string> = {
   partner_summary_stale: "Bản tóm tắt đối tác đã quá 24 giờ; cần đồng bộ lại",
 };
 
-export function BackwardTrace() {
-  const [batchId, setBatchId] = useState("");
-  const [documentId, setDocumentId] = useState("");
+export function BackwardTrace(props: {
+  initialBatchId?: string;
+  initialDocumentId?: string;
+  autoLoad?: boolean;
+} = {}) {
+  const [batchId, setBatchId] = useState(props.initialBatchId ?? "");
+  const [documentId, setDocumentId] = useState(props.initialDocumentId ?? "");
   const [graph, setGraph] = useState<Graph | null>(null);
   const [activeQuery, setActiveQuery] = useState<{ batchId: string; documentId: string } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const booted = useRef(false);
   async function load(queryInput: { batchId: string; documentId: string }, cursor?: string) {
     setLoading(true);
     setError("");
@@ -61,9 +67,33 @@ export function BackwardTrace() {
     event.preventDefault();
     setGraph(null);
     const input = { batchId: batchId.trim(), documentId: documentId.trim() };
+    if (!isUuid(input.batchId)) {
+      setError("BATCH_ID_INVALID");
+      return;
+    }
+    if (input.documentId && !isUuid(input.documentId)) {
+      setError("DOCUMENT_ID_INVALID");
+      return;
+    }
     setActiveQuery(input);
     void load(input);
   }
+  useEffect(() => {
+    setBatchId(props.initialBatchId ?? "");
+    setDocumentId(props.initialDocumentId ?? "");
+  }, [props.initialBatchId, props.initialDocumentId]);
+  useEffect(() => {
+    if (!props.autoLoad || !props.initialBatchId || booted.current) return;
+    if (!isUuid(props.initialBatchId)) return;
+    booted.current = true;
+    const input = {
+      batchId: props.initialBatchId,
+      documentId: props.initialDocumentId && isUuid(props.initialDocumentId)
+        ? props.initialDocumentId : "",
+    };
+    setActiveQuery(input);
+    void load(input);
+  }, [props.autoLoad, props.initialBatchId, props.initialDocumentId]);
   return <section className="mt-6 space-y-4" aria-label="Truy ngược lô">
     <h2 className="text-xl font-semibold">Truy ngược theo lô</h2>
     <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>

@@ -614,9 +614,26 @@ export function InboundFormClient({
         title={title}
         description={t("inbound.formHint")}
         actions={
-          <Button type="button" variant="outline" asChild>
-            <Link href="/trading/inbound">{t("inbound.backToList")}</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {readOnly
+              && (receipt?.status === "confirmed" || receiving?.status === "confirmed")
+              && (receipt?.lines?.[0]?.batchId || receiving?.lines?.[0]?.batchId) ? (
+              <Button type="button" variant="outline" asChild>
+                <Link
+                  href={`/trace?batchId=${encodeURIComponent(
+                    (receipt?.lines?.[0]?.batchId || receiving?.lines?.[0]?.batchId)!,
+                  )}&documentId=${encodeURIComponent(
+                    (receipt?.id || receiving?.id)!,
+                  )}&direction=backward`}
+                >
+                  Truy xuất nguồn gốc
+                </Link>
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" asChild>
+              <Link href="/trading/inbound">{t("inbound.backToList")}</Link>
+            </Button>
+          </div>
         }
       />
 

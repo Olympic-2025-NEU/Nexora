@@ -194,11 +194,20 @@ export function AssistantChat() {
             <p className="text-xs text-muted-foreground">
               {t("assistant.verifiedLine").replace("{count}", String(result.toolCalls ?? 0))}
             </p>
-            {answeredBatchId ? (
-              <Button type="button" variant="outline" onClick={() => openDraft(answeredBatchId)}>
-                {t("assistant.draft.prefill")}
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap gap-2">
+              {answeredBatchId ? (
+                <Button type="button" variant="outline" onClick={() => openDraft(answeredBatchId)}>
+                  {t("assistant.draft.prefill")}
+                </Button>
+              ) : null}
+              {answeredBatchId ? (
+                <Button type="button" variant="outline" asChild>
+                  <Link href={`/trace?batchId=${encodeURIComponent(answeredBatchId)}&direction=backward`}>
+                    Xem trên Trace
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
           </div>
 
           {result.aiUnavailable && !error ? (
@@ -228,7 +237,16 @@ export function AssistantChat() {
                     <span className="rounded border border-border px-2 py-0.5 text-xs">{verificationLabel(chip.verification)}</span>
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground space-y-0.5">
-                    <p>{t("assistant.sourceChip")}: <Link href="/trace" className="font-mono underline underline-offset-2">{chip.sourceId}</Link></p>
+                    <p>{t("assistant.sourceChip")}:{" "}
+                      <Link
+                        href={UUID_RE.test(chip.sourceId)
+                          ? `/trace?batchId=${encodeURIComponent(chip.sourceId)}&direction=backward`
+                          : "/trace"}
+                        className="font-mono underline underline-offset-2"
+                      >
+                        {chip.sourceId}
+                      </Link>
+                    </p>
                     <p>{t("assistant.asOf")}: <span className="font-mono">{chip.asOf}</span></p>
                     <p>{t("assistant.verification")}: {chip.verification}</p>
                   </div>

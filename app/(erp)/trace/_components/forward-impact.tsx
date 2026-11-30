@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminApi } from "@/app/lib/admin-api";
+import { isUuid } from "@/app/lib/trace-hub";
 
 type Impact = { eventId: string; sourceDocumentId: string; sourceLineId: string;
   kind: string; quantity: string; uomId: string; uomCode?: string;
@@ -19,12 +20,16 @@ type Graph = { nodes: { eventId: string; issuerInstanceId: string;
 const labels: Record<string, string> = { issue: "Xuất kho", transfer: "Chuyển đối tác",
   receiving: "Nhận hàng", sale: "Bán hàng" };
 
-export function ForwardImpact() {
-  const [batchId, setBatchId] = useState("");
+export function ForwardImpact(props: {
+  initialBatchId?: string;
+  autoLoad?: boolean;
+} = {}) {
+  const [batchId, setBatchId] = useState(props.initialBatchId ?? "");
   const [activeBatch, setActiveBatch] = useState("");
   const [graph, setGraph] = useState<Graph | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const booted = useRef(false);
   async function load(id: string, cursor?: string) {
     setLoading(true);
     setError("");
@@ -49,10 +54,25 @@ export function ForwardImpact() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const id = batchId.trim();
+    if (!isUuid(id)) {
+      setError("BATCH_ID_INVALID");
+      return;
+    }
     setActiveBatch(id);
     setGraph(null);
     void load(id);
   }
+  useEffect(() => {
+    setBatchId(props.initialBatchId ?? "");
+  }, [props.initialBatchId]);
+  useEffect(() => {
+    if (!props.autoLoad || !props.initialBatchId || booted.current) return;
+    if (!isUuid(props.initialBatchId)) return;
+    booted.current = true;
+    setActiveBatch(props.initialBatchId);
+    setGraph(null);
+    void load(props.initialBatchId);
+  }, [props.autoLoad, props.initialBatchId]);
   return <section className="mt-8 space-y-4" aria-label="Truy xuôi và tác động">
     <h2 className="text-xl font-semibold">Truy xuôi và danh sách tác động</h2>
     <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>

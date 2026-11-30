@@ -132,6 +132,12 @@ export const APP_NAV: NavGroup[] = [
         roles: OPS_READ,
         descriptionKey: "nav.descTrace",
       },
+      {
+        href: "/trace/incidents",
+        labelKey: "nav.traceIncidents",
+        roles: WAREHOUSE,
+        descriptionKey: "nav.descTraceIncidents",
+      },
     ],
   },
   {

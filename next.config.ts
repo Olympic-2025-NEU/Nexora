@@ -23,14 +23,23 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // Host Next behind APISIX (127.0.0.1:19080 → :3000) needs this for HMR/chunks.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {
-    return [{ source: "/passport/:token", headers: [
-      { key: "Cache-Control", value: "private, no-store, max-age=0" },
-      { key: "Referrer-Policy", value: "no-referrer" },
-      { key: "X-Robots-Tag", value: "noindex, nofollow" },
-    ] }];
+    return [
+      { source: "/passport/:token", headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ] },
+      { source: "/trace/:token", headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ] },
+    ];
   },
   /** ADR 0016 — legacy /admin and /catalog product mounts → /products. */
   async redirects() {

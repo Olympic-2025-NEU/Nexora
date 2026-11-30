@@ -146,6 +146,23 @@ routes:
         key: remote_addr
         rejected_code: 429
 
+  # P14 — public invoice trace + incident submit (anonymous)
+  - id: public-invoice-trace-v1
+    uri: /api/v1/public/orders/trace/*
+    methods: [GET, HEAD, POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
   - id: public-evidence-v1
     uri: /api/v1/public/evidence/*
     methods: [GET, HEAD]

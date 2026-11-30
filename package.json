@@ -25,6 +25,7 @@
     "test:identity": "node --test --require tsx/cjs platform/identity/token.test.ts platform/identity/partner-actor.test.ts",
     "test:catalog": "node --test --require tsx/cjs contexts/catalog/domain/quantity.test.ts contexts/catalog/domain/normalize-uom.test.ts contexts/catalog/domain/suggest-variant-code.test.ts contexts/inventory/application/adjust-stock.test.ts",
     "test:trading": "node --test --require tsx/cjs contexts/trading/domain/document.test.ts contexts/trading/application/inbound-announcements.test.ts contexts/trading/application/partner-inbound-catalog.test.ts",
+    "test:sales:public-trace": "node --test --require tsx/cjs contexts/sales/application/public-invoice-trace.test.ts",
     "test:federation:outbound": "node --test --require tsx/cjs workers/federation-outbound.test.ts",
     "test:http": "node --test --require tsx/cjs platform/http/pipeline.test.ts platform/http/idempotency.test.ts",
     "test:platform:schema": "node scripts/run-platform-test.mjs schema",
@@ -64,7 +65,7 @@
     "test:e2e:abc:a-api": "node tests/e2e/abc-journey.mjs a-api",
     "prep:release-archive": "node scripts/prep-release-archive.mjs",
     "slo:load": "node deploy/scripts/slo-load.mjs",
-    "test": "npm run check:spdx && npm run check:licenses && npm run check:secrets && npm run test:contracts && node --test deploy/config.test.mjs && npm run test:identity && npm run test:catalog && npm run test:trading && npm run test:federation:outbound && npm run test:traceability:unit && npm run test:ai:compose && npm run test:ai:tools && npm run test:ai:golden && npm run test:ai:draft && npm run test:ai:adversarial && npm run test:ai:risk && npm run test:gateway && npm run test:phase12:unit && npm run test:transaction:unit && npm run test:audit:unit && npm run test:http && node --test --require tsx/cjs platform/workflow/flowable-client.test.ts platform/workflow/approval-service.test.ts platform/workflow/flowable-decider.test.ts"
+    "test": "npm run check:spdx && npm run check:licenses && npm run check:secrets && npm run test:contracts && node --test deploy/config.test.mjs && npm run test:identity && npm run test:catalog && npm run test:trading && npm run test:sales:public-trace && npm run test:federation:outbound && npm run test:traceability:unit && npm run test:ai:compose && npm run test:ai:tools && npm run test:ai:golden && npm run test:ai:draft && npm run test:ai:adversarial && npm run test:ai:risk && npm run test:gateway && npm run test:phase12:unit && npm run test:transaction:unit && npm run test:audit:unit && npm run test:http && node --test --require tsx/cjs platform/workflow/flowable-client.test.ts platform/workflow/approval-service.test.ts platform/workflow/flowable-decider.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1172.0",

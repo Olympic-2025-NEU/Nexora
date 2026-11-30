@@ -51,4 +51,4 @@ Authenticated order detail may include `qrUrl` only when raw token is available 
 
 ## 6. Deferred
 
-Public portal `GET /trace/{token}`, incident forms, quarantine automation — schema + mint + QR delivery only in this slice.
+Public portal `GET /trace/{token}`, incident forms, quarantine automation — owned by [Phase 14](../phase-plan/phase-14-invoice-public-trace.md); this sales slice delivers schema + mint + QR path only.

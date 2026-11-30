@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-export type QualityStatus = "available" | "restricted" | "inspect";
+export type QualityStatus =
+  | "available"
+  | "restricted"
+  | "inspect"
+  | "quarantined"
+  | "recalled";
 export type UomKind = "count" | "mass" | "volume";
 export type PriceType = "purchase" | "retail" | "wholesale";
 

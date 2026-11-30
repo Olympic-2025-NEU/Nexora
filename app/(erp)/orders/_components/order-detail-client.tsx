@@ -340,12 +340,22 @@ export function OrderDetailClient({ id }: { id: string }) {
                     </td>
                     <td className="px-3 py-2.5 align-top text-sm text-muted-foreground">
                       {line.lots.length
-                        ? line.lots
-                            .map(
-                              (lot) =>
-                                `${lot.batchLocalCode || lot.batchId.slice(0, 8)} × ${formatQty(lot.quantity)}`,
-                            )
-                            .join(", ")
+                        ? (
+                          <ul className="space-y-1">
+                            {line.lots.map((lot) => (
+                              <li key={lot.id}>
+                                <Link
+                                  className="underline underline-offset-2"
+                                  href={`/trace?batchId=${encodeURIComponent(lot.batchId)}&direction=backward`}
+                                >
+                                  {(lot.batchLocalCode || lot.batchId.slice(0, 8))}
+                                  {" × "}
+                                  {formatQty(lot.quantity)}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        )
                         : "—"}
                     </td>
                   </tr>

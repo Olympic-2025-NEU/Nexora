@@ -1167,6 +1167,7 @@ model SalesOrder {
   activeToken  OrderTraceToken? @relation("SalesOrderActiveToken", fields: [activeTraceTokenId], references: [id])
   lines        SalesOrderLine[]
   tokens       OrderTraceToken[] @relation("SalesOrderTokens")
+  incidents    LotIncident[]
 
   @@index([status, soldAt(sort: Desc)], map: "idx_sales_order_status_sold")
   @@index([sellerMembershipId], map: "idx_sales_order_seller")
@@ -1242,8 +1243,72 @@ model OrderTraceToken {
 
   order            SalesOrder  @relation("SalesOrderTokens", fields: [orderId], references: [id])
   activeForOrders  SalesOrder[] @relation("SalesOrderActiveToken")
+  incidents        LotIncident[]
 
   @@index([orderId], map: "idx_sales_order_trace_token_order")
   @@map("order_trace_token")
+  @@schema("sales")
+}
+
+/// Customer lot incident from public invoice QR (BRD-Trace / P14). Not QualityIssue (P12 ops).
+model LotIncident {
+  id                 String    @id @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  incidentCode       String    @unique(map: "uq_lot_incident_code") @map("incident_code")
+  orderTraceTokenId  String    @map("order_trace_token_id") @db.Uuid
+  orderId            String    @map("order_id") @db.Uuid
+  invoiceItemId      String    @map("invoice_item_id") @db.Uuid
+  batchId            String    @map("batch_id") @db.Uuid
+  issueType          String    @map("issue_type")
+  affectedQuantity   Decimal   @map("affected_quantity") @db.Decimal(20, 3)
+  description        String
+  reporterName       String    @map("reporter_name")
+  reporterContact    String    @map("reporter_contact")
+  status             String    @default("submitted")
+  resolutionNote     String?   @map("resolution_note")
+  resolvedBySub      String?   @map("resolved_by_sub")
+
+  token OrderTraceToken @relation(fields: [orderTraceTokenId], references: [id])
+  order SalesOrder      @relation(fields: [orderId], references: [id])
+  evidences LotIncidentEvidence[]
+  statusAudits LotStatusAudit[]
+
+  @@index([batchId, createdAt(sort: Desc)], map: "idx_lot_incident_batch")
+  @@index([status, createdAt(sort: Desc)], map: "idx_lot_incident_status")
+  @@index([orderTraceTokenId, invoiceItemId], map: "idx_lot_incident_token_item")
+  @@map("lot_incident")
+  @@schema("sales")
+}
+
+model LotIncidentEvidence {
+  id           String   @id @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  incidentId   String   @map("incident_id") @db.Uuid
+  filePath     String   @map("file_path")
+  fileType     String   @map("file_type")
+  checksumSha256 String @map("checksum_sha256") @db.Char(64)
+
+  incident LotIncident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId], map: "idx_lot_incident_evidence_incident")
+  @@map("lot_incident_evidence")
+  @@schema("sales")
+}
+
+model LotStatusAudit {
+  id                     String   @id @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  batchId                String   @map("batch_id") @db.Uuid
+  previousStatus         String   @map("previous_status")
+  newStatus              String   @map("new_status")
+  reason                 String
+  triggeredByIncidentId  String?  @map("triggered_by_incident_id") @db.Uuid
+  changedBySub           String   @map("changed_by_sub")
+
+  incident LotIncident? @relation(fields: [triggeredByIncidentId], references: [id])
+
+  @@index([batchId, createdAt(sort: Desc)], map: "idx_lot_status_audit_batch")
+  @@map("lot_status_audit")
   @@schema("sales")
 }

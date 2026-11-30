@@ -2,7 +2,7 @@
 
 **Mục tiêu:** lịch sử lô dựa trên chứng từ/event có nguồn, truy ngược/truy xuôi, công bố theo policy. **Phụ thuộc:** G07, D08. **Unblock:** federation và DX-Lab. **AC:** AC-08/09 local; AC-07/09 xuyên A/B/C kết thúc ở P09.
 
-**UI surfaces (ADR 0016):** browser trace UI under **`/trace/*`**; public passport stays a public route. Do not mount under `/admin`.
+**UI surfaces (ADR 0016):** browser ERP trace hub under **`/trace`** (auth; query deep-links mở rộng ở **P14**); **lot** public passport stays **`/passport/{token}`**. Do not mount under `/admin`. **Invoice** public portal **`/trace/{token}`** + customer lot incidents = **[Phase 14](phase-14-invoice-public-trace.md)** (không gộp với lot `qr_token`).
 
 ## P08-T01 — Mô hình provenance và liên kết lô
 

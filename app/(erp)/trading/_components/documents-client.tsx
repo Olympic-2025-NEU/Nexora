@@ -10,7 +10,7 @@ type Document = { id: string; documentNumber: string; status: string; version: n
   purpose?: "other" | "sale" | "partner_transfer" | null; createdAt: string;
   approval?: { state: string; lineHash: string; processInstanceId: string | null;
     processDefinitionVersion: number | null; history: { action: string; at: string;
-      before: unknown; after: unknown }[] } | null; lines: { stockQuantity?: string; quantity: string;
+      before: unknown; after: unknown }[] } | null; lines: { id: string; stockQuantity?: string; quantity: string;
     warehouseId: string; batchId: string; productVariantId: string; uomId: string;
     sources?: { sourceLineId: string; quantity: string }[] }[] };
 type Batch = { id: string; productVariantId: string; localCode: string; expiresOn?: string };
@@ -402,6 +402,20 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
           onClick={() => void act("confirm")}>Xác nhận đã xuất kho</button>}
         {["draft", "pending_approval", "approved"].includes(selected.status) && <button disabled={busy} onClick={() => void act("cancel")}>Hủy</button>}
         <button type="button" onClick={() => void select(selected.id)}>Tải lại</button>
+        {selected.status === "confirmed" && selected.lines.some((line) => line.batchId) ? (
+          <ul className="w-full space-y-1 text-sm">
+            {selected.lines.filter((line) => line.batchId).map((line) => (
+              <li key={line.id}>
+                <Link
+                  className="underline"
+                  href={`/trace?batchId=${encodeURIComponent(line.batchId!)}&documentId=${encodeURIComponent(selected.id)}&direction=${kind === "issues" ? "forward" : "backward"}`}
+                >
+                  Truy xuất lô {line.batchId!.slice(0, 8)}…
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       {kind === "issues" && selected.status === "confirmed" && selected.purpose === "partner_transfer"
         && transferEligible && <section className="space-y-2 rounded border border-primary/40 bg-muted/30 p-3">
