@@ -40,7 +40,15 @@ function jsonSchemaAsOpenApi(file) {
       if (key === "const") result.enum = [child];
       else if (key === "$ref" && typeof child === "string" && child.startsWith("#/$defs/"))
         return convert(source.$defs[child.slice(8)]);
-      else result[key] = convert(child);
+      else if (key === "type" && Array.isArray(child)) {
+        const nonNull = child.filter((entry) => entry !== "null");
+        if (child.includes("null") && nonNull.length === 1) {
+          result.type = nonNull[0];
+          result.nullable = true;
+        } else {
+          result.type = convert(child);
+        }
+      } else result[key] = convert(child);
     }
     return result;
   };

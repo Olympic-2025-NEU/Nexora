@@ -10628,9 +10628,8 @@ components:
                     minLength: 1
                     maxLength: 200
                   sku:
-                    type:
-                      - string
-                      - "null"
+                    type: string
+                    nullable: true
                     maxLength: 64
               quantity:
                 type: string
