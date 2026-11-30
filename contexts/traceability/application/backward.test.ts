@@ -5,8 +5,10 @@ import { test } from "node:test";
 import type { Actor } from "../../../platform/identity/actor";
 import { backwardTrace, type BackwardEvent, type BackwardPort } from "./backward";
 
-const actor = (role: string): Actor => ({ userId: "user", organizationId: "org",
-  unitIds: [], roles: [role] });
+const actor = (role: string): Actor => ({
+  userId: "user", organizationId: "org", unitIds: [],
+  roles: [role === "viewer" ? "auditor" : role === "staff" ? "warehouse_staff" : role],
+});
 const batchId = randomUUID();
 const remoteBatch = randomUUID();
 const sharedLotCode = "LOT-SAME";

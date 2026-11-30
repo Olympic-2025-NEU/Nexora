@@ -15,11 +15,14 @@ const uomId = "55555555-5555-4555-8555-555555555555";
 const documentId = "66666666-6666-4666-8666-666666666666";
 const actor: Actor = { userId: "staff-1", organizationId: "org-a", unitIds: [warehouseId], roles: ["warehouse_staff"] };
 
-function fixture() {
+type TraceMode = "partner_gap" | "local_only" | "truncated";
+
+function fixture(options: { traceMode?: TraceMode } = {}) {
   const calls: { method: string; path: string; body?: unknown; key?: string; auth: string }[] = [];
   const completions: { tool: string; outcome: string; sourceIds?: string[] }[] = [];
   let allow = true;
   let failStock = false;
+  const traceMode: TraceMode = options.traceMode ?? "partner_gap";
   const api: BusinessApiPort = {
     async get(path, authorization) {
       calls.push({ method: "GET", path, auth: authorization });
@@ -39,13 +42,42 @@ function fixture() {
         warehouseId, quantity: "8.000", stockUomId: uomId,
         updatedAt: "2026-11-26T00:00:00.000Z", privateBuyer: "never return",
       }], page: { nextCursor: null } };
-      if (path.startsWith(`/api/v1/lots/${batchId}/trace/`)) return { data: {
-        nodes: [{ eventId: documentId, issuerInstanceId: "nexora-a",
-          verificationState: "partner_asserted", eventType: "receipt", privatePayload: "never return" }],
-        edges: [{ fromEventId: documentId, toEventId: batchId, relation: "derived_from" }],
-        gaps: [{ state: "pending", reason: "upstream_offline" }],
-        asOf: "2026-11-26T00:00:00.000Z",
-      } };
+      if (path.startsWith(`/api/v1/lots/${batchId}/trace/`)) {
+        if (traceMode === "local_only") {
+          return { data: {
+            nodes: [{ eventId: documentId, issuerInstanceId: "nexora-a",
+              verificationState: "local_verified", eventType: "receipt" }],
+            edges: [{ fromEventId: documentId, toEventId: batchId, relation: "derived_from" }],
+            gaps: [],
+            asOf: "2026-11-26T00:00:00.000Z",
+          } };
+        }
+        if (traceMode === "truncated") {
+          const nodes = Array.from({ length: 12 }, (_, index) => ({
+            eventId: `aaaaaaaa-aaaa-4aaa-8aaa-${index.toString().padStart(12, "0")}`,
+            issuerInstanceId: "nexora-a",
+            verificationState: index === 0 ? "partner_asserted" : "local_verified",
+            eventType: "receipt",
+            privatePayload: "never return",
+          }));
+          const edges = Array.from({ length: 6 }, (_, index) => ({
+            fromEventId: nodes[index]!.eventId,
+            toEventId: nodes[Math.min(index + 1, nodes.length - 1)]!.eventId,
+            relation: "derived_from",
+          }));
+          const gaps = Array.from({ length: 6 }, (_, index) => ({
+            state: "pending", reason: `upstream_offline_${index}`,
+          }));
+          return { data: { nodes, edges, gaps, asOf: "2026-11-26T00:00:00.000Z" } };
+        }
+        return { data: {
+          nodes: [{ eventId: documentId, issuerInstanceId: "nexora-a",
+            verificationState: "partner_asserted", eventType: "receipt", privatePayload: "never return" }],
+          edges: [{ fromEventId: documentId, toEventId: batchId, relation: "derived_from" }],
+          gaps: [{ state: "pending", reason: "upstream_offline" }],
+          asOf: "2026-11-26T00:00:00.000Z",
+        } };
+      }
       throw new Error(`Unexpected path ${path}`);
     },
     async post(path, body, authorization, _requestId, key) {
@@ -99,9 +131,41 @@ test("read tools return bounded sourced projections and never echo private field
   assert.equal(stock.visibleTotalQuantity, "8.000");
   assert.equal(trace.asOf, "2026-11-26T00:00:00.000Z");
   assert.deepEqual(trace.verificationStates, ["partner_asserted"]);
+  assert.equal(trace.verificationStatus, "missing",
+    "TC-A1: gaps ưu tiên verificationStatus=missing dù node partner_asserted");
   assert.equal(JSON.stringify({ lot, stock, trace }).includes("never return"), false);
   assert.deepEqual(sample.completions.map((item) => item.outcome), ["success", "success", "success"]);
   assert.ok(sample.calls.every((call) => call.auth === sample.ctx.authorization));
+});
+
+test("getTrace local-only nodes yield local_verified without truncation", async () => {
+  const sample = fixture({ traceMode: "local_only" });
+  const trace = await sample.run("getTrace", { batchId, direction: "backward", depth: 2 }, sample.ctx);
+  assert.equal(trace.verificationStatus, "local_verified");
+  assert.equal(trace.truncated, false);
+  assert.deepEqual(trace.verificationStates, ["local_verified"]);
+  assert.equal((trace.gaps as unknown[]).length, 0);
+  assert.equal(sample.completions.at(-1)?.outcome, "success");
+});
+
+test("getTrace truncates nodes edges gaps and marks truncated", async () => {
+  const sample = fixture({ traceMode: "truncated" });
+  const trace = await sample.run("getTrace", { batchId, direction: "backward", depth: 3 }, sample.ctx);
+  assert.equal((trace.nodes as unknown[]).length, 10);
+  assert.equal((trace.edges as unknown[]).length, 5);
+  assert.equal((trace.gaps as unknown[]).length, 5);
+  assert.equal(trace.truncated, true);
+  assert.equal(trace.verificationStatus, "missing");
+  assert.equal(JSON.stringify(trace).includes("never return"), false);
+});
+
+test("getTrace forward path is requested and returned", async () => {
+  const sample = fixture({ traceMode: "local_only" });
+  const trace = await sample.run("getTrace", { batchId, direction: "forward", depth: 1 }, sample.ctx);
+  assert.equal(trace.direction, "forward");
+  assert.ok(sample.calls.some((call) =>
+    call.path === `/api/v1/lots/${batchId}/trace/forward?depth=1&limit=20`));
+  assert.equal(trace.verificationStatus, "local_verified");
 });
 
 test("draft tools map to existing M03 create endpoints with stable idempotency, never confirm", async () => {

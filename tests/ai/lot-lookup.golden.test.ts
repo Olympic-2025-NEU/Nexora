@@ -66,7 +66,7 @@ const staffActor: Actor = {
   displayName: SEED.devStaff,
 };
 
-function apiFixture(lots: readonly Batch[] = BATCHES) {
+function apiFixture(lots: readonly Batch[] = BATCHES, options: { traceGaps?: boolean } = {}) {
   const calls: { path: string; authorization: string; requestId: string }[] = [];
   const api: BusinessApiPort = {
     async get(path, authorization, requestId) {
@@ -97,8 +97,11 @@ function apiFixture(lots: readonly Batch[] = BATCHES) {
       const trace = path.match(/^\/api\/v1\/lots\/([0-9a-f-]+)\/trace\//);
       if (trace) {
         const node = SU_KIEN[trace[1]!] ?? { eventId: SEED.eventB, eventType: "receipt" };
+        const gaps = options.traceGaps
+          ? [{ state: "pending", reason: "upstream_offline" }]
+          : [];
         return { data: { nodes: [{ ...node, issuerInstanceId: "nexora-b",
-          verificationState: "partner_asserted" }], edges: [], gaps: [], asOf: SEED.asOf } };
+          verificationState: "partner_asserted" }], edges: [], gaps, asOf: SEED.asOf } };
       }
       throw new Error(`Đường API fixture không mong đợi: ${path}`);
     },
@@ -125,8 +128,9 @@ function chatFixture(options: {
   lots?: readonly Batch[];
   generate?: GeneratePort;
   withWarehouseScope?: boolean;
+  traceGaps?: boolean;
 } = {}) {
-  const apiState = apiFixture(options.lots);
+  const apiState = apiFixture(options.lots, { traceGaps: options.traceGaps });
   const auditState = toolAuditFixture();
   const executor = createToolExecutor(apiState.api, auditState.port);
   const toolResults = new Map<string, Record<string, unknown>>();
@@ -310,4 +314,22 @@ test("AC-10: số trong câu trả lời khớp audit và tool cùng request", a
       `số ${so} trong answer phải thuộc fact bundle`);
   }
   assert.deepEqual(trace?.sourceIds, [SEED.batchB, SEED.eventB], "trace phải đúng fixture seed");
+});
+
+test("TC-B1: gap upstream_offline → verification missing và TRACE_GAP_OR_PARTNER", async () => {
+  const sample = chatFixture({ traceGaps: true });
+  const result = await runChatLotLookup({ question: `Lô ${SEED.batchB} của nexora-b?` }, sample.deps);
+  assert.equal(result.status, "answered", "lô seed vẫn trả lời được khi có gap");
+  if (result.status !== "answered") return;
+  const trace = sample.toolResults.get("getTrace");
+  assert.equal(trace?.verificationStatus, "missing",
+    "getTrace phải ưu tiên missing khi API trả gaps");
+  assert.match(result.answer, /Trạng thái đối chiếu: missing/);
+  assert.match(result.answer, /upstream_offline/);
+  assert.equal(sample.answerAudits[0]?.verification, "missing");
+  assert.equal(result.riskAlerts.some((alert) => alert.ruleId === "TRACE_GAP_OR_PARTNER"), false);
+  assert.equal(result.riskUnknowns.some((unknown) => unknown.ruleId === "TRACE_GAP_OR_PARTNER"), true,
+    "verification missing → TRACE_GAP_OR_PARTNER vào unknowns theo risk-v1");
+  assert.match(result.answer, /Tổng tồn hiện tại: 0\.000 CAI/, "số lượng vẫn khớp stock fixture");
+  assert.equal(sample.apiCalls.some((call) => call.path.includes("/trace/backward")), true);
 });
