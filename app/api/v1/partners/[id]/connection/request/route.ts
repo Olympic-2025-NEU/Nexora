@@ -11,15 +11,31 @@ import { fail, mapRouteError, ok, projectConnectionView } from "@/contexts/syste
 import { resolveUserActor } from "@/composition/system";
 import { DomainError } from "@/platform/kernel/errors";
 import { validatePartnerUrl } from "@/platform/security/ssrf";
+import {
+  callerReachableUrl,
+  peerReachableOrigin,
+} from "@/platform/federation/partner-url-reachability";
 
 type Params = { params: Promise<{ id: string }> };
 
 function helloUrl(endpointUrl: string): string {
-  return `${new URL(endpointUrl).origin}/api/v1/federation/hello`;
+  const reachable = callerReachableUrl(endpointUrl);
+  return `${new URL(reachable).origin}/api/v1/federation/hello`;
 }
 
 function linkRequestUrl(endpointUrl: string): string {
-  return `${new URL(endpointUrl).origin}/api/v1/federation/link-requests`;
+  const reachable = callerReachableUrl(endpointUrl);
+  return `${new URL(reachable).origin}/api/v1/federation/link-requests`;
+}
+
+function isAbortTimeout(err: unknown): boolean {
+  return (
+    (err instanceof Error && err.name === "TimeoutError") ||
+    (err instanceof Error && err.name === "AbortError") ||
+    (typeof DOMException !== "undefined" &&
+      err instanceof DOMException &&
+      (err.name === "TimeoutError" || err.name === "AbortError"))
+  );
 }
 
 export async function POST(request: NextRequest, context: Params): Promise<Response> {
@@ -47,14 +63,19 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
     const localBase = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
     if (!localBase) throw new DomainError("PUBLIC_BASE_URL_REQUIRED", 500);
 
-    // Prefer host-reachable origin when calling from this process (may be host Next).
-    const probeBase = new URL(conn.endpointUrl).origin;
-    const helloRes = await fetch(helloUrl(conn.endpointUrl), {
-      method: "GET",
-      headers: { "x-request-id": requestId },
-      signal: AbortSignal.timeout(8_000),
-      redirect: "error",
-    });
+    const probeBase = new URL(callerReachableUrl(conn.endpointUrl)).origin;
+    let helloRes: Response;
+    try {
+      helloRes = await fetch(helloUrl(conn.endpointUrl), {
+        method: "GET",
+        headers: { "x-request-id": requestId },
+        signal: AbortSignal.timeout(8_000),
+        redirect: "error",
+      });
+    } catch (err) {
+      if (isAbortTimeout(err)) throw new DomainError("LINK_HELLO_TIMEOUT", 502);
+      throw new DomainError("LINK_HELLO_FAILED", 502);
+    }
     if (!helloRes.ok) throw new DomainError("LINK_HELLO_FAILED", 502);
     const hello = (await helloRes.json()) as {
       instanceId?: string;
@@ -75,12 +96,13 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
       rotatedAt: now,
     });
 
-    // Peer reaches us via our published PUBLIC_BASE_URL (ADR 0021).
-    const tokenUrl = `${localBase}/realms/nexora/protocol/openid-connect/token`;
+    // Peer (often Docker) must reach our published gateway — rewrite loopback.
+    const advertiseBase = peerReachableOrigin(localBase);
+    const tokenUrl = `${advertiseBase}/realms/nexora/protocol/openid-connect/token`;
 
     const payload = {
       requesterInstanceId: org.instanceId,
-      requesterPublicBaseUrl: localBase,
+      requesterPublicBaseUrl: advertiseBase,
       displayName: org.name,
       code: org.code,
       requesterTokenUrl: tokenUrl,
@@ -89,16 +111,22 @@ export async function POST(request: NextRequest, context: Params): Promise<Respo
       proposedResponderInboundClientId: conn.outboundClientId,
     };
 
-    const remoteRes = await fetch(linkRequestUrl(conn.endpointUrl), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-request-id": requestId,
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(12_000),
-      redirect: "error",
-    });
+    let remoteRes: Response;
+    try {
+      remoteRes = await fetch(linkRequestUrl(conn.endpointUrl), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-request-id": requestId,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(12_000),
+        redirect: "error",
+      });
+    } catch (err) {
+      if (isAbortTimeout(err)) throw new DomainError("LINK_REQUEST_TIMEOUT", 502);
+      throw new DomainError("LINK_REQUEST_FAILED", 502);
+    }
     if (!remoteRes.ok && remoteRes.status !== 202) {
       const errBody = (await remoteRes.json().catch(() => null)) as { error?: string } | null;
       throw new DomainError(errBody?.error ?? "LINK_REQUEST_FAILED", 502);
