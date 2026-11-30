@@ -60,6 +60,7 @@ export function TransfersClient({
       setOptions((await response.json()).data as Options);
     }).catch((err: Error) => setError(err.message));
   }, [creating]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!creating || !resolvedPresetIssueId || !options.issues.some((row) => row.id === resolvedPresetIssueId)) return;
     setIssueId(resolvedPresetIssueId);

@@ -26,7 +26,7 @@ const scanner = createClamAvScanner({ host: process.env.CLAMAV_HOST,
   port: Number(process.env.CLAMAV_PORT) });
 const worker = createScanWorker(core, scannerStore, scanner);
 const files = createFileService(core, coreStore);
-const staff = { sub: 'p03-scan-staff', role: 'staff' };
+const staff = { sub: 'p03-scan-staff', role: 'warehouse_staff' };
 const administrator = { sub: 'p03-scan-admin', role: 'administrator' };
 after(async () => { await Promise.all([admin.$disconnect(), core.$disconnect()]); });
 

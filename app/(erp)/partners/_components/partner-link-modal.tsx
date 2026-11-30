@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -43,15 +43,17 @@ export function PartnerLinkModal({ open, onClose, partner, onSaved }: Props) {
 
   useEffect(() => {
     if (!open || !partner) return;
-    setStep(2);
-    setError(null);
-    setNotice(null);
-    setAuthUrl("");
-    setOutboundClientId("");
-    setOutboundSecretRef("");
-    setOutboundAudience("");
-    setInboundClientId("");
-    setInboundScope("federation:write");
+    startTransition(() => {
+      setStep(2);
+      setError(null);
+      setNotice(null);
+      setAuthUrl("");
+      setOutboundClientId("");
+      setOutboundSecretRef("");
+      setOutboundAudience("");
+      setInboundClientId("");
+      setInboundScope("federation:write");
+    });
     void (async () => {
       const connRes = await adminApi(`/api/v1/partners/${partner.id}/connection`);
       if (connRes.status === 404) {

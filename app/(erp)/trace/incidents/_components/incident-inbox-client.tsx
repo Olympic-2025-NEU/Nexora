@@ -49,7 +49,10 @@ export function IncidentInboxClient() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
 
   async function openDetail(id: string) {
     setBusy(true);

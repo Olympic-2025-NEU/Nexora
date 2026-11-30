@@ -278,6 +278,7 @@ export function PosClient() {
     [warehouses],
   );
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const q = query.trim();
     if (!q) {

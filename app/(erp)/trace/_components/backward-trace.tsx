@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { adminApi } from "@/app/lib/admin-api";
 import { isUuid } from "@/app/lib/trace-hub";
 
@@ -79,8 +79,10 @@ export function BackwardTrace(props: {
     void load(input);
   }
   useEffect(() => {
-    setBatchId(props.initialBatchId ?? "");
-    setDocumentId(props.initialDocumentId ?? "");
+    startTransition(() => {
+      setBatchId(props.initialBatchId ?? "");
+      setDocumentId(props.initialDocumentId ?? "");
+    });
   }, [props.initialBatchId, props.initialDocumentId]);
   useEffect(() => {
     if (!props.autoLoad || !props.initialBatchId || booted.current) return;
@@ -91,7 +93,8 @@ export function BackwardTrace(props: {
       documentId: props.initialDocumentId && isUuid(props.initialDocumentId)
         ? props.initialDocumentId : "",
     };
-    setActiveQuery(input);
+    startTransition(() => { setActiveQuery(input); });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(input);
   }, [props.autoLoad, props.initialBatchId, props.initialDocumentId]);
   return <section className="mt-6 space-y-4" aria-label="Truy ngược lô">

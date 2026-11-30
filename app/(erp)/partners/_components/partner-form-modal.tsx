@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -37,20 +37,22 @@ export function PartnerFormModal({ open, onClose, partner, onSaved }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    setError(null);
-    if (partner) {
-      setDisplayName(partner.displayName);
-      setCode(partner.code);
-      setSystemId(partner.issuerInstanceId);
-      setStatus(partner.status === "suspended" ? "suspended" : "active");
-      setContactEmail(partner.contactEmail ?? "");
-    } else {
-      setDisplayName("");
-      setCode("");
-      setSystemId("");
-      setContactEmail("");
-      setStatus("active");
-    }
+    startTransition(() => {
+      setError(null);
+      if (partner) {
+        setDisplayName(partner.displayName);
+        setCode(partner.code);
+        setSystemId(partner.issuerInstanceId);
+        setStatus(partner.status === "suspended" ? "suspended" : "active");
+        setContactEmail(partner.contactEmail ?? "");
+      } else {
+        setDisplayName("");
+        setCode("");
+        setSystemId("");
+        setContactEmail("");
+        setStatus("active");
+      }
+    });
   }, [open, partner]);
 
   async function save() {

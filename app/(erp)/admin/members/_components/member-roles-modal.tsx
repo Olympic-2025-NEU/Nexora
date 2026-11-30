@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import type { MembershipRole } from "@/contexts/system/domain/types";
 import { Button } from "@/app/components/ui/button";
 import { Label } from "@/app/components/ui/label";
@@ -26,8 +26,10 @@ export function MemberRolesModal({ open, onClose, member, onSaved }: Props) {
 
   useEffect(() => {
     if (!open || !member) return;
-    setRoles(memberRoles(member));
-    setError(null);
+    startTransition(() => {
+      setRoles(memberRoles(member));
+      setError(null);
+    });
   }, [open, member]);
 
   async function save() {

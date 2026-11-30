@@ -210,7 +210,8 @@ export function createDocumentService(ports: TradingPorts) {
       throw new DomainError("WRONG_STATE", 409);
     }
     if (kind === "goods_receipt" && actionName === "confirm" &&
-        doc.status === "draft" && !ctx.actor.roles.includes("administrator")) {
+        doc.status === "draft" &&
+        !ctx.actor.roles.some((r) => ["administrator", "warehouse_manager", "warehouse_staff"].includes(r))) {
       throw new DomainError("WRONG_STATE", 409);
     }
     try {

@@ -15,11 +15,11 @@ function evidence(ownerId, attachmentId) {
 
 function fixture() {
   const organizationId = randomUUID();
-  const owner = { sub: `owner-${randomUUID()}`, role: 'staff',
+  const owner = { sub: `owner-${randomUUID()}`, role: 'warehouse_staff',
     membershipId: randomUUID(), organizationId };
-  const colleague = { sub: `colleague-${randomUUID()}`, role: 'staff',
+  const colleague = { sub: `colleague-${randomUUID()}`, role: 'warehouse_staff',
     membershipId: randomUUID(), organizationId };
-  const outsider = { sub: `outsider-${randomUUID()}`, role: 'staff',
+  const outsider = { sub: `outsider-${randomUUID()}`, role: 'warehouse_staff',
     membershipId: randomUUID(), organizationId: randomUUID() };
   const attachmentId = randomUUID();
   const attachments = new Map([[attachmentId, { id: attachmentId, ownerType: 'core_record',
@@ -176,8 +176,8 @@ test('PostgreSQL: owned private evidence, scan revocation, IDOR and audit', {
     const createMember = async (role) => admin.membership.create({ data: {
       id: randomUUID(), organizationId: organization.id, keycloakSub: `evidence-${randomUUID()}`,
       displayName: 'Core evidence integration', role, status: 'active' } });
-    const member = await createMember('staff');
-    const other = await createMember('staff');
+    const member = await createMember('warehouse_staff');
+    const other = await createMember('warehouse_staff');
     const actor = (row) => ({ sub: row.keycloakSub, membershipId: row.id,
       organizationId: row.organizationId, role: row.role });
     const attachment = await admin.attachment.create({ data: { id: randomUUID(),

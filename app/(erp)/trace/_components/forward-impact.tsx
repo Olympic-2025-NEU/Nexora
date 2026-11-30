@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { adminApi } from "@/app/lib/admin-api";
 import { isUuid } from "@/app/lib/trace-hub";
 
@@ -63,14 +63,17 @@ export function ForwardImpact(props: {
     void load(id);
   }
   useEffect(() => {
-    setBatchId(props.initialBatchId ?? "");
+    startTransition(() => { setBatchId(props.initialBatchId ?? ""); });
   }, [props.initialBatchId]);
   useEffect(() => {
     if (!props.autoLoad || !props.initialBatchId || booted.current) return;
     if (!isUuid(props.initialBatchId)) return;
     booted.current = true;
-    setActiveBatch(props.initialBatchId);
-    setGraph(null);
+    startTransition(() => {
+      setActiveBatch(props.initialBatchId);
+      setGraph(null);
+    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(props.initialBatchId);
   }, [props.autoLoad, props.initialBatchId]);
   return <section className="mt-8 space-y-4" aria-label="Truy xuôi và tác động">

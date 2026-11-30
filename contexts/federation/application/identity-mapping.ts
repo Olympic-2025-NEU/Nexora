@@ -196,7 +196,7 @@ export async function resolveInbox(tx: Tx, inboxId: string): Promise<"validated"
 /** Staff binding uses the issuer-qualified identifiers in a verified inbox, never SKU/name. */
 export async function bindExternalLotInTx(tx: Tx, input: { inboxId: string; sourceLineId: string;
   localBatchId: string }, roles: readonly string[]): Promise<string> {
-  if (!roles.some((role) => ["administrator", "staff"].includes(role.toLowerCase())))
+  if (!roles.some((role) => ["administrator", "warehouse_staff", "warehouse_manager"].includes(role.toLowerCase())))
     throw new MappingError("MAPPING_FORBIDDEN", 403);
   await tx.$queryRaw`SELECT id FROM federation.inbox_message WHERE id = ${input.inboxId}::uuid FOR UPDATE`;
   const inbox = await tx.inboxMessage.findUnique({ where: { id: input.inboxId } });

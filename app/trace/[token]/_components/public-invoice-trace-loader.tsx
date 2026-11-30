@@ -29,12 +29,12 @@ export function PublicInvoiceTraceLoader() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) {
-      setError("NOT_FOUND");
-      return;
-    }
     let cancelled = false;
     void (async () => {
+      if (!token) {
+        if (!cancelled) setError("NOT_FOUND");
+        return;
+      }
       try {
         const response = await fetch(
           `/api/v1/public/orders/trace/${encodeURIComponent(token)}`,

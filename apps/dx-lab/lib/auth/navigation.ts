@@ -7,10 +7,10 @@ const shared = [
 ] as const;
 
 export function navigationForRoles(roles: readonly string[]) {
-  const canOperate = roles.some((role) => ["administrator", "staff", "approver"].includes(role));
+  const canOperate = roles.some((role) => ["administrator", "warehouse_manager", "warehouse_staff", "cashier"].includes(role));
   const canAdmin = roles.includes("administrator");
   const canReadPartners = roles.some((role) =>
-    ["administrator", "staff", "approver", "viewer"].includes(role));
+    ["administrator", "warehouse_staff", "warehouse_manager", "cashier", "auditor"].includes(role));
   return [
     shared[0],
     ...(canOperate ? [{ href: "/operations", label: "P · Giao dịch" }] : []),

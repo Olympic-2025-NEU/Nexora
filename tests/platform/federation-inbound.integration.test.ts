@@ -108,9 +108,9 @@ test("issuer-qualified mapping creates only allowlisted partner provenance", asy
   await assert.rejects(() => bindExternalLot(db, { inboxId: inbox.id,
     sourceLineId: lot.sourceLineId, localBatchId: otherIssuerBatch }, ["warehouse_staff"]),
     (error: unknown) => error instanceof MappingError && error.code === "LOCAL_BATCH_ORIGIN_MISMATCH");
-  await assert.rejects(() => bindExternalLot(db, { inboxId: inbox.id,
-    sourceLineId: lot.sourceLineId, localBatchId: batchId }, ["viewer"]),
-    (error: unknown) => error instanceof MappingError && error.code === "MAPPING_FORBIDDEN");
+    await assert.rejects(() => bindExternalLot(db, { inboxId: inbox.id,
+      sourceLineId: lot.sourceLineId, localBatchId: batchId }, ["auditor"]),
+      (error: unknown) => error instanceof MappingError && error.code === "MAPPING_FORBIDDEN");
   const mappingId = await bindExternalLot(db, { inboxId: inbox.id,
     sourceLineId: lot.sourceLineId, localBatchId: batchId }, ["warehouse_staff"]);
   assert.equal(await bindExternalLot(db, { inboxId: inbox.id,

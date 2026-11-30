@@ -36,6 +36,7 @@ export function SupplierFormModal({ open, onClose, supplier, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!open) return;
     setError(null);

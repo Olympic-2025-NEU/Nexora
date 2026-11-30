@@ -3,7 +3,7 @@
 export interface Me {
   userId: string;
   organizationId: string;
-  roles: ("administrator" | "staff" | "approver" | "viewer")[];
+  roles: ("administrator" | "warehouse_staff" | "warehouse_manager" | "cashier" | "auditor")[];
   unitIds: (string)[];
   displayName: string;
 }
@@ -32,7 +32,8 @@ export interface Member {
   keycloakSub: string;
   displayName: string;
   email?: string;
-  role: "administrator" | "staff" | "approver" | "viewer";
+  role: "administrator" | "warehouse_staff" | "warehouse_manager" | "cashier" | "auditor";
+  roles: ("administrator" | "warehouse_staff" | "warehouse_manager" | "cashier" | "auditor")[];
   status: string;
   warehouseIds?: (string)[];
   version: number;
@@ -43,12 +44,12 @@ export interface MemberCreate {
   username: string;
   displayName: string;
   email?: string;
-  role: "administrator" | "staff" | "approver" | "viewer";
+  roles: ("administrator" | "warehouse_staff" | "warehouse_manager" | "cashier" | "auditor")[];
   warehouseIds?: (string)[];
   temporaryPassword?: string;
 }
 export interface MemberPatch {
-  role?: "administrator" | "staff" | "approver" | "viewer";
+  roles?: ("administrator" | "warehouse_staff" | "warehouse_manager" | "cashier" | "auditor")[];
   status?: "active" | "disabled";
   displayName?: string;
   email?: (string) | null;

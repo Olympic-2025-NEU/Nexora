@@ -15,7 +15,7 @@ export function authorizeKind(actor, kind, action) {
   if (!actor?.sub || !actor.membershipId || !actor.organizationId) {
     throw new RecordError('POLICY_DENIED', 403);
   }
-  if (['create', 'update'].includes(action) && !['administrator', 'staff'].includes(actor.role)) {
+  if (['create', 'update'].includes(action) && !['administrator', 'warehouse_staff', 'warehouse_manager'].includes(actor.role)) {
     throw new RecordError('POLICY_DENIED', 403);
   }
   if (!['create', 'read', 'update'].includes(action)) throw new RecordError('POLICY_DENIED', 403);
@@ -36,7 +36,7 @@ export async function authorizeEvidence(db, actor, payload, action) {
   } else {
     const owner = await db.organization(ownerId);
     if (!owner || owner.status !== 'active' || owner.id !== actor.organizationId ||
-        !['administrator', 'staff'].includes(actor.role)) {
+        !['administrator', 'warehouse_staff', 'warehouse_manager'].includes(actor.role)) {
       throw new RecordError('RECORD_NOT_FOUND', 404);
     }
   }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Shield } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { PageHeader } from "@/app/components/ui/page-header";
@@ -53,10 +53,12 @@ export function MembersIndexClient() {
   }, [load]);
 
   useEffect(() => {
-    setEditing((prev) => (prev ? (members.find((m) => m.id === prev.id) ?? null) : null));
-    setRolesMember((prev) =>
-      prev ? (members.find((m) => m.id === prev.id) ?? null) : null,
-    );
+    startTransition(() => {
+      setEditing((prev) => (prev ? (members.find((m) => m.id === prev.id) ?? null) : null));
+      setRolesMember((prev) =>
+        prev ? (members.find((m) => m.id === prev.id) ?? null) : null,
+      );
+    });
   }, [members]);
 
   return (

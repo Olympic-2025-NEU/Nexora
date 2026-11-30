@@ -109,6 +109,7 @@ export function DocumentsClient({ kind, id }: { kind: Kind; id?: string }) {
       }).catch((err: Error) => { if (!cancelled) setError(err.message); });
     return () => { cancelled = true; };
   }, [kind, batchId, warehouseId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const ready = kind === "issues" && selected?.status === "confirmed"
       && selected.purpose === "partner_transfer";

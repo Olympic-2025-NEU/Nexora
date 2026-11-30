@@ -60,4 +60,12 @@ GRANT SELECT, INSERT, UPDATE ON sales.lot_incident TO app_runtime;
 GRANT SELECT, INSERT ON sales.lot_incident_evidence TO app_runtime;
 GRANT SELECT, INSERT ON sales.lot_status_audit TO app_runtime;
 
+-- Extend batch quality_status to include quarantined/recalled (incident resolution).
+ALTER TABLE catalog.batch
+  DROP CONSTRAINT IF EXISTS batch_quality_status_check;
+ALTER TABLE catalog.batch
+  ADD CONSTRAINT batch_quality_status_check CHECK (
+    quality_status IN ('available', 'restricted', 'inspect', 'quarantined', 'recalled')
+  );
+
 COMMIT;

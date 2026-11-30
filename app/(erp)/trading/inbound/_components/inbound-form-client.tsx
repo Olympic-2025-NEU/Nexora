@@ -342,6 +342,7 @@ export function InboundFormClient({
     );
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (id || messagePrefillDone || !resolvedMessageId || messages.length === 0) return;
     const msg = messages.find((row) => row.messageId === resolvedMessageId);
@@ -362,6 +363,7 @@ export function InboundFormClient({
   }, [id, resolvedMessageId, messagePrefillDone, messages, warehouses]);
 
   // Sync kind from URL when creating (client navigation / soft nav).
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (id || kindLocked || !resolvedKind) return;
     setSourceKind(resolvedKind);

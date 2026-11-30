@@ -6,14 +6,14 @@ import type { Member } from "../../lib/api-client/openapi-types";
 import { inviteMemberAction, patchMemberAction } from "../../lib/h/actions";
 import { StatusBanner } from "./status-banner";
 
-const roles = ["administrator", "staff", "approver", "viewer"] as const;
+const roles = ["administrator", "warehouse_staff", "warehouse_manager", "cashier", "auditor"] as const;
 
 export function MembersPanel({ initialMembers }: { initialMembers: Member[] }) {
   const [members, setMembers] = useState(initialMembers);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<(typeof roles)[number]>("staff");
+  const [role, setRole] = useState<(typeof roles)[number]>("warehouse_staff");
   const [provisionalPassword, setProvisionalPassword] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -27,7 +27,7 @@ export function MembersPanel({ initialMembers }: { initialMembers: Member[] }) {
       const result = await inviteMemberAction({
         username: username.trim(),
         displayName: displayName.trim(),
-        role,
+        roles: [role],
         ...(email.trim() ? { email: email.trim() } : {}),
       });
       if (!result.ok) {
@@ -41,7 +41,7 @@ export function MembersPanel({ initialMembers }: { initialMembers: Member[] }) {
       setUsername("");
       setDisplayName("");
       setEmail("");
-      setRole("staff");
+      setRole("warehouse_staff");
     });
   }
 

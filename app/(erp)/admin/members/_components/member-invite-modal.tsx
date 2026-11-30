@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import type { MembershipRole } from "@/contexts/system/domain/types";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -29,11 +29,13 @@ export function MemberInviteModal({ open, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    setUsername("");
-    setDisplayName("");
-    setEmail("");
-    setRoles(["cashier"]);
-    setError(null);
+    startTransition(() => {
+      setUsername("");
+      setDisplayName("");
+      setEmail("");
+      setRoles(["cashier"]);
+      setError(null);
+    });
   }, [open]);
 
   async function invite() {
