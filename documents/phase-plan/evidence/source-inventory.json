@@ -596,6 +596,8 @@
     "services/ai/config/__init__.py",
     "services/ai/config/settings.py",
     "services/ai/provider/__init__.py",
+    "services/ai/provider/deepseek.py",
+    "services/ai/provider/fallback.py",
     "services/ai/provider/ollama.py",
     "services/ai/tests/test_circuit_breaker.py",
     "services/ai/tests/test_service.py",
