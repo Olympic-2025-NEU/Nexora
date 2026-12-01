@@ -110,7 +110,7 @@ export function validateConfig(env, service) {
   const config = {};
   for (const [name, type] of Object.entries(fields)) config[name] = check(name, env[name], type);
   if (service === "erp") {
-    if (!["none", "ollama"].includes(env.AI_PROVIDER)) fail("AI_PROVIDER");
+    if (!["none", "ollama", "deepseek"].includes(env.AI_PROVIDER)) fail("AI_PROVIDER");
     if (env.AI_PROVIDER === "ollama" && (!env.AI_INTERNAL_TOKEN ||
         env.AI_INTERNAL_TOKEN.length < 32 || env.AI_INTERNAL_TOKEN.startsWith("CHANGE_ME_"))) {
       fail("AI_INTERNAL_TOKEN");
@@ -187,7 +187,7 @@ export function validateConfig(env, service) {
     const key = env[name].slice(4);
     if (env[name].startsWith("env:") && (!env[key] || env[key].startsWith("CHANGE_ME_"))) fail(name);
   }
-  if (!["none", "ollama"].includes(env.AI_PROVIDER)) fail("AI_PROVIDER");
+  if (!["none", "ollama", "deepseek"].includes(env.AI_PROVIDER)) fail("AI_PROVIDER");
   if (!["none", "redacted"].includes(env.AI_PROMPT_RETENTION ?? "none")) fail("AI_PROMPT_RETENTION");
   if (env.AI_KEY_REF) check("AI_KEY_REF", env.AI_KEY_REF, "ref");
   if (env.AI_PROVIDER === "ollama" && (!env.AI_INTERNAL_TOKEN ||

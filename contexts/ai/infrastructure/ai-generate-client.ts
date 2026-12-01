@@ -6,7 +6,7 @@ const INTERNAL_HOSTS = new Set(["ai", "127.0.0.1", "localhost"]);
 export function createAiGenerateClient(fetcher: typeof fetch = fetch): GeneratePort {
   return {
     async generate(question: string, facts: ChatFact[]): Promise<{ answer: string } | null> {
-      if (process.env.AI_PROVIDER !== "ollama") return null;
+      if (process.env.AI_PROVIDER !== "ollama" && process.env.AI_PROVIDER !== "deepseek") return null;
       const base = process.env.AI_BASE_URL;
       const token = process.env.AI_INTERNAL_TOKEN;
       if (!base || !token || token.length < 32 || token.startsWith("CHANGE_ME_")) return null;

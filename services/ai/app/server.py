@@ -3,15 +3,25 @@
 
 import hmac
 import json
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from app.policy import PolicyViolation, validate_input
 from config.settings import load_settings
+from provider.deepseek import DeepSeekProvider
+from provider.fallback import FallbackProvider
 from provider.ollama import OllamaProvider, ProviderUnavailable
 
 
 def create_server(settings, provider=None, host="0.0.0.0"):
-    model = provider if provider is not None else OllamaProvider(settings)
+    if provider is not None:
+        model = provider
+    elif settings.provider == "deepseek":
+        fallback_settings = replace(settings, provider="ollama", model="qwen3:0.6b",
+                                    model_base_url="http://ollama:11434")
+        model = FallbackProvider(DeepSeekProvider(settings), OllamaProvider(fallback_settings))
+    else:
+        model = OllamaProvider(settings)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, _format, *_args):
@@ -32,7 +42,7 @@ def create_server(settings, provider=None, host="0.0.0.0"):
             if self.path != "/ready":
                 return self.respond(404, {"error": "NOT_FOUND"})
             try:
-                ready = settings.provider == "ollama" and model.ready()
+                ready = model.ready()
             except ProviderUnavailable:
                 ready = False
             return self.respond(200 if ready else 503,

@@ -790,6 +790,9 @@
     "error": "Không tra cứu được. Vui lòng thử lại.",
     "retry": "Thử lại",
     "lookupTab": "Tra cứu",
+    "expand": "Phóng to",
+    "collapse": "Thu nhỏ",
+    "help": "Mình tra cứu lô hàng, tồn kho và lịch sử truy xuất từ dữ liệu đã đối chiếu. Mình không trò chuyện tự do. Ví dụ: “Lô LOT-A-001 của nexora-a còn bao nhiêu?”",
     "risk": {
       "title": "Cảnh báo rủi ro",
       "unknownTitle": "Chưa đủ dữ liệu để kiểm tra",

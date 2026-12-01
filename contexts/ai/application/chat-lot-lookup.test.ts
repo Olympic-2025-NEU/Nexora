@@ -107,6 +107,53 @@ test("resolver reports missing lot with trace hint and no generation", async () 
   assert.equal(sample.audits.length, 0);
 });
 
+test("missing lot code returns needs_input instead of 422", async () => {
+  const sample = fixture({ allowedIssuers: ["a"] });
+  const result = await runChatLotLookup({ question: "Tra cứu lô" }, sample.deps);
+  assert.deepEqual(result, {
+    status: "needs_input",
+    missing: ["lotCode"],
+    prompt: "Bạn muốn tra cứu lô nào? Vui lòng cung cấp mã lô.",
+    requestId: "request-1",
+  });
+  assert.equal(sample.calls.length, 0);
+  assert.equal(sample.audits.length, 0);
+});
+
+test("missing issuer returns needs_input instead of 422", async () => {
+  const sample = fixture();
+  const result = await runChatLotLookup({ question: "Lô LOT-A-001?" }, sample.deps);
+  assert.deepEqual(result, {
+    status: "needs_input",
+    missing: ["issuer"],
+    prompt: "Lô này thuộc tổ chức phát hành nào? Vui lòng cung cấp issuer (ví dụ nexora-a).",
+    requestId: "request-1",
+  });
+  assert.equal(sample.calls.length, 0);
+  assert.equal(sample.audits.length, 0);
+});
+
+test("missing code and issuer returns both fields in one ask-back", async () => {
+  const sample = fixture();
+  const result = await runChatLotLookup({ question: "Kiểm tra tồn kho" }, sample.deps);
+  assert.equal(result.status, "needs_input");
+  if (result.status !== "needs_input") return;
+  assert.deepEqual(result.missing, ["lotCode", "issuer"]);
+  assert.match(result.prompt, /mã lô và tổ chức phát hành/);
+  assert.equal(sample.calls.length, 0);
+});
+
+test("non-lookup message returns help without tools or generation", async () => {
+  let generated = false;
+  const generate: GeneratePort = { async generate() { generated = true; return { answer: "ignored" }; } };
+  const sample = fixture({ allowedIssuers: ["a"], generate });
+  const result = await runChatLotLookup({ question: "Chào bạn, bạn làm được gì?" }, sample.deps);
+  assert.deepEqual(result, { status: "help", requestId: "request-1" });
+  assert.equal(generated, false);
+  assert.equal(sample.calls.length, 0);
+  assert.equal(sample.audits.length, 0);
+});
+
 test("renderer derives every number, source and timestamp from the fact bundle", () => {
   const bundle = buildFactBundle(lotResult(lots[0]!), stock, trace, asOf);
   const answer = renderAnswer(bundle);

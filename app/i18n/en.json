@@ -790,6 +790,9 @@
     "error": "Lookup failed. Please try again.",
     "retry": "Retry",
     "lookupTab": "Lookup",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "help": "I look up lots, stock and trace history from verified data. I do not do free-form chat. Example: “How much of LOT-A-001 from nexora-a remains?”",
     "risk": {
       "title": "Risk alerts",
       "unknownTitle": "Not enough data to check",

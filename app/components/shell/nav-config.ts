@@ -181,13 +181,6 @@ export const APP_NAV: NavGroup[] = [
     icon: "reports",
   },
   {
-    id: "assistant",
-    labelKey: "nav.assistant",
-    href: "/assistant",
-    roles: OPS_READ,
-    icon: "assistant",
-  },
-  {
     id: "settings",
     labelKey: "nav.settings",
     roles: OPS_READ,
