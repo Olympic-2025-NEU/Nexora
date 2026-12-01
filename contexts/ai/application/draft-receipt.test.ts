@@ -13,7 +13,7 @@ import {
   type DraftAuditEntry,
   type DraftWarehouse,
 } from "./draft-receipt";
-import type { ToolContext } from "./ports";
+import type { BusinessApiPort, ToolContext } from "./ports";
 
 const batchA = "11111111-1111-4111-8111-111111111111";
 const batchB = "22222222-2222-4222-8222-222222222222";
@@ -47,10 +47,12 @@ const trace = {
 
 function fixture(options: {
   allowedIssuers?: string[];
+  warehouses?: DraftWarehouse[];
   stock?: Record<string, unknown>;
   trace?: Record<string, unknown>;
 } = {}) {
   const calls: { name: string; input: Record<string, unknown>; ctx: ToolContext }[] = [];
+  const apiCalls: string[] = [];
   const audits: DraftAuditEntry[] = [];
   const runTool: Parameters<typeof runDraftProposal>[1]["runTool"] = async (name, input, ctx) => {
     calls.push({ name, input: input as Record<string, unknown>, ctx });
@@ -70,13 +72,24 @@ function fixture(options: {
       sourceIds: [batchA, documentId], asOf, gaps: [], verificationStatus: "local_verified" };
     throw new Error(`Unexpected tool ${name}`);
   };
+  const api: BusinessApiPort = {
+    async get(path) {
+      apiCalls.push(path);
+      if (path.startsWith("/api/v1/warehouses?")) {
+        return { data: options.warehouses ?? warehouses, page: { nextCursor: null } };
+      }
+      throw new Error(`Unexpected API ${path}`);
+    },
+    async post() { throw new Error("Unexpected API post"); },
+  };
   const deps = {
-    actor, authorization: "Bearer user.jwt.token", requestId, runTool,
-    allowedIssuers: options.allowedIssuers ?? ["a", "nexora-b"], warehouses,
+    actor, authorization: "Bearer user.jwt.token", requestId, runTool, api,
+    allowedIssuers: options.allowedIssuers ?? ["a", "nexora-b"],
+    warehouses: options.warehouses ?? warehouses,
     auditDraft: { async record(entry: DraftAuditEntry) { audits.push(entry); } },
     now: () => new Date(asOf),
   };
-  return { deps, calls, audits };
+  return { deps, calls, apiCalls, audits };
 }
 
 test("trích xuất số lượng, đơn vị, mã lô và gợi ý kho từ tiếng Việt", () => {
@@ -212,4 +225,37 @@ test("tạo draft dùng proposalId làm idempotency key, bóc field lạ và kh�
   assert.equal(storedCreated.draftDocumentId, documentId);
   assert.equal(storedCreated.proposalId, proposal.proposalId);
   assert.equal("request" in storedCreated, false);
+});
+
+test("trường warehouseId nhận mã kho không phải UUID", async () => {
+  const sample = fixture();
+  const result = await runDraftProposal({
+    request: "Nhập 5 kg lô LOT-A-001 của a",
+    fields: { warehouseId: "wh-a" },
+  }, sample.deps);
+  assert.equal(result.status, "proposed");
+  if (result.status !== "proposed") return;
+  assert.equal(result.fields.warehouseId, warehouse);
+  assert.ok(sample.apiCalls.some((path) => path.startsWith("/api/v1/warehouses?limit=100")));
+});
+
+test("mã kho trong yêu cầu được phân giải qua API", async () => {
+  const sample = fixture();
+  const result = await runDraftProposal({
+    request: "Nhập 5 kg lô LOT-A-001 của a vào kho WH-A",
+  }, sample.deps);
+  assert.equal(result.status, "proposed");
+  if (result.status !== "proposed") return;
+  assert.equal(result.fields.warehouseId, warehouse);
+  assert.ok(sample.apiCalls.some((path) => path.startsWith("/api/v1/warehouses?limit=100")));
+});
+
+test("mã kho không tồn tại giữ trạng thái incomplete", async () => {
+  const sample = fixture();
+  const result = await runDraftProposal({
+    request: "Nhập 5 kg lô LOT-A-001 của a vào kho WH-UNKNOWN",
+  }, sample.deps);
+  assert.equal(result.status, "incomplete");
+  if (result.status !== "incomplete") return;
+  assert.equal(result.fields.warehouseId, "");
 });

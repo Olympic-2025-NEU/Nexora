@@ -821,7 +821,7 @@
       "phaseAfter": "Draft #{id} created — stock unchanged",
       "steps": "1 · AI proposes → 2 · You review & create Draft → 3 · Approve/confirm in M03",
       "fieldsTitle": "Proposed fields (editable)",
-      "warehouse": "Warehouse id",
+      "warehouse": "Warehouse (code or id)",
       "batch": "Batch id or lot code",
       "quantity": "Quantity",
       "unit": "Unit",
