@@ -15,8 +15,9 @@ class FallbackProvider:
         try:
             answer = self.primary.generate(question, facts)
         except ProviderUnavailable:
+            answer = self.fallback.generate(question, facts)
             print("ai-provider=ollama", file=sys.stderr)
-            return self.fallback.generate(question, facts)
+            return answer
         print("ai-provider=deepseek", file=sys.stderr)
         return answer
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Provider failure and data-boundary tests without downloading a model."""
 
+import http.client
 import io
 import json
 import threading
@@ -162,6 +163,16 @@ class ConfigurationTest(unittest.TestCase):
             provider.generate("Hi", [FACT])
         self.assertNotIn("SECRET", str(error.exception))
 
+    def test_http_exception_is_bounded(self):
+        def broken_connection(*_args, **_kwargs):
+            raise http.client.BadStatusLine("SECRET upstream status")
+
+        provider = OllamaProvider(Settings("ollama", "qwen3:0.6b", "http://ollama:11434",
+                                           "A" * 32), broken_connection)
+        with self.assertRaisesRegex(ProviderUnavailable, "MODEL_UNAVAILABLE") as error:
+            provider.generate("Hi", [FACT])
+        self.assertNotIn("SECRET", str(error.exception))
+
 
 class DeepSeekProviderTest(unittest.TestCase):
     def settings(self):
@@ -190,6 +201,19 @@ class DeepSeekProviderTest(unittest.TestCase):
             provider.generate("Stock?", [FACT])
         self.assertEqual(len(factory.calls), 3)
 
+    def test_http_exception_from_primary_falls_back(self):
+        def broken_connection(*_args, **_kwargs):
+            raise http.client.BadStatusLine("bad status")
+
+        primary = DeepSeekProvider(self.settings(), broken_connection)
+        fallback = FakeProvider()
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            answer = FallbackProvider(primary, fallback).generate("Stock?", [FACT])
+        self.assertEqual(answer, "4 EA from document-123")
+        self.assertEqual(len(fallback.calls), 1)
+        self.assertEqual(stderr.getvalue(), "ai-provider=ollama\n")
+
 
 class FallbackProviderTest(unittest.TestCase):
     def test_primary_served_logs_deepseek(self):
@@ -211,6 +235,15 @@ class FallbackProviderTest(unittest.TestCase):
         self.assertEqual(answer, "4 EA from document-123")
         self.assertEqual(len(fallback.calls), 1)
         self.assertEqual(stderr.getvalue(), "ai-provider=ollama\n")
+
+    def test_failed_fallback_logs_nothing(self):
+        primary = FakeProvider(unavailable=True)
+        fallback = FakeProvider(unavailable=True)
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            with self.assertRaises(ProviderUnavailable):
+                FallbackProvider(primary, fallback).generate("Stock?", [FACT])
+        self.assertEqual(stderr.getvalue(), "")
 
     def test_ready_when_only_fallback_ready(self):
         primary = FakeProvider(unavailable=True)

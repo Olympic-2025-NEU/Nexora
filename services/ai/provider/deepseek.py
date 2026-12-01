@@ -39,7 +39,7 @@ class DeepSeekProvider:
             if len(raw) > 65536:
                 raise ProviderUnavailable("MODEL_RESPONSE_TOO_LARGE")
             return json.loads(raw)
-        except (OSError, TimeoutError, ValueError, json.JSONDecodeError) as error:
+        except (OSError, TimeoutError, ValueError, json.JSONDecodeError, http.client.HTTPException) as error:
             raise ProviderUnavailable("MODEL_UNAVAILABLE") from error
         finally:
             if connection is not None:
