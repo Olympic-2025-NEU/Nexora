@@ -201,6 +201,45 @@ test("lô không tồn tại trả not_found, không gọi generation", async ()
   assert.equal(sample.apiCalls.some((call) => call.path.includes("/inventory/balances")), false);
 });
 
+test("thiếu mã lô trả needs_input, không gọi tool hay model", async () => {
+  const sample = chatFixture();
+  const result = await runChatLotLookup({ question: "Tra cứu lô" }, sample.deps);
+  assert.equal(result.status, "needs_input");
+  if (result.status !== "needs_input") return;
+  assert.deepEqual(result.missing, ["lotCode"]);
+  assert.match(result.prompt, /cung cấp mã lô/);
+  assert.equal(sample.apiCalls.length, 0);
+  assert.equal(sample.storedAudits.length, 0);
+});
+
+test("thiếu issuer trả needs_input, không gọi tool hay model", async () => {
+  const sample = chatFixture();
+  sample.deps.allowedIssuers = [];
+  const result = await runChatLotLookup({ question: `Lô ${SEED.maLotTrung}?` }, sample.deps);
+  assert.equal(result.status, "needs_input");
+  if (result.status !== "needs_input") return;
+  assert.deepEqual(result.missing, ["issuer"]);
+  assert.match(result.prompt, /cung cấp issuer/);
+  assert.equal(sample.apiCalls.length, 0);
+  assert.equal(sample.storedAudits.length, 0);
+});
+
+test("câu không có ý định tra cứu trả help, không đưa vào model", async () => {
+  let generated = false;
+  const generate: GeneratePort = {
+    async generate() {
+      generated = true;
+      return { answer: "Không nên dùng" };
+    },
+  };
+  const sample = chatFixture({ generate });
+  const result = await runChatLotLookup({ question: "Chào bạn, bạn làm được gì?" }, sample.deps);
+  assert.deepEqual(result, { status: "help", requestId: SEED.requestId });
+  assert.equal(generated, false);
+  assert.equal(sample.apiCalls.length, 0);
+  assert.equal(sample.storedAudits.length, 0);
+});
+
 test("mã lô trùng giữa hai issuer bắt buộc chọn lại ứng viên", async () => {
   const sample = chatFixture();
   const result = await runChatLotLookup({

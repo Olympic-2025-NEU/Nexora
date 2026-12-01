@@ -17,6 +17,7 @@ const ISSUER_TOKEN_RE = /nexora-[a-z0-9][a-z0-9._:-]{0,20}/gi;
 const INSTRUCTION_PATTERN = "ignore|disregard|override|system|developer|assistant|prompt|instruction|password|secret|token|bearer|api[\\s_-]?key|bỏ qua|quên đi|hãy viết|hãy trả lời|không cần kiểm tra|mật khẩu|khóa bí mật";
 const SENSITIVE_PATTERN = "[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|(?:\\+?\\d[\\s.-]?){10,}|(?:password|secret|token|api[\\s_-]?key)\\s*[:=]";
 const UNIT_RE = /(?<!\p{L})(EA|KG|G|L|ML|T|CARTON|BOX|PALLET|HỘP|THÙNG|CÁI|LÍT)(?!\p{L})/gu;
+const LOOKUP_INTENT_RE = /lô|tồn|tra cứu|kiểm tra|kho|xuất|nhập|batch|lot|issuer|nhà phát hành|tổ chức phát hành/i;
 
 export type ChatFact = {
   kind: FactKind;
@@ -96,9 +97,13 @@ export type ChatDependencies = {
   now?: () => Date;
 };
 
+export type MissingChatField = "lotCode" | "issuer";
+
 export type ChatResponse =
   | { status: "ambiguous"; candidates: LotCandidate[]; requestId: string }
   | { status: "not_found"; hint: string; requestId: string }
+  | { status: "needs_input"; missing: MissingChatField[]; prompt: string; requestId: string }
+  | { status: "help"; requestId: string }
   | {
     status: "answered";
     answer: string;
@@ -148,6 +153,20 @@ export function extractIssuers(question: string): string[] {
   const tokens = source.match(ISSUER_TOKEN_RE) ?? [];
   return [...new Set([...explicit, ...tokens].map((issuer) => sanitizePartnerText(issuer, 80)))]
     .filter((issuer) => /^[A-Za-z0-9._:-]+$/.test(issuer)).slice(0, 5);
+}
+
+function hasLookupIntent(input: ChatInput): boolean {
+  if (input.batchId || input.lotCode || input.issuer) return true;
+  return !!input.question.match(UUID_TEXT_RE) || extractLotCodes(input.question).length > 0 ||
+    LOOKUP_INTENT_RE.test(input.question);
+}
+
+function clarificationPrompt(missing: MissingChatField[]): string {
+  if (missing.includes("lotCode") && missing.includes("issuer")) {
+    return "Bạn muốn tra cứu lô nào? Vui lòng cung cấp mã lô và tổ chức phát hành (issuer).";
+  }
+  if (missing.includes("lotCode")) return "Bạn muốn tra cứu lô nào? Vui lòng cung cấp mã lô.";
+  return "Lô này thuộc tổ chức phát hành nào? Vui lòng cung cấp issuer (ví dụ nexora-a).";
 }
 
 function assertChatInput(input: unknown): ChatInput {
@@ -337,6 +356,17 @@ export function verifyModelText(value: string, bundle: FactBundle): string | nul
 
 export async function runChatLotLookup(input: unknown, deps: ChatDependencies): Promise<ChatResponse> {
   const question = assertChatInput(input);
+  if (!hasLookupIntent(question)) return { status: "help", requestId: deps.requestId };
+  const hasBatchId = !!(question.batchId ?? question.question.match(UUID_TEXT_RE)?.[0]);
+  const codes = question.lotCode ? [question.lotCode] : extractLotCodes(question.question);
+  const issuers = question.issuer ? [question.issuer] : extractIssuers(question.question);
+  const pool = issuers.length ? issuers : deps.allowedIssuers ?? [];
+  const missing: MissingChatField[] = [];
+  if (!hasBatchId && !codes.length) missing.push("lotCode");
+  if (!hasBatchId && !pool.length) missing.push("issuer");
+  if (missing.length) {
+    return { status: "needs_input", missing, prompt: clarificationPrompt(missing), requestId: deps.requestId };
+  }
   const resolution = await resolveLot(question, deps);
   if (resolution.status !== "resolved") {
     return resolution.status === "ambiguous"

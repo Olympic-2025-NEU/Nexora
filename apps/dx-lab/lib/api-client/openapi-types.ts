@@ -128,12 +128,14 @@ export interface AiChatInput {
   issuer?: string;
 }
 export interface AiChatResult {
-  status: "answered" | "ambiguous" | "not_found";
+  status: "answered" | "ambiguous" | "not_found" | "needs_input" | "help";
   requestId: string;
   answer?: string;
   sources?: (Record<string, unknown>)[];
   candidates?: (Record<string, unknown>)[];
   hint?: string;
+  missing?: ("lotCode" | "issuer")[];
+  prompt?: string;
   aiUnavailable?: boolean;
   riskAlerts?: (Record<string, unknown>)[];
 }

@@ -9436,6 +9436,8 @@ components:
             - answered
             - ambiguous
             - not_found
+            - needs_input
+            - help
         requestId:
           type: string
         answer:
@@ -9450,13 +9452,22 @@ components:
             type: object
         hint:
           type: string
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - lotCode
+              - issuer
+        prompt:
+          type: string
         aiUnavailable:
           type: boolean
         riskAlerts:
           type: array
           items:
             type: object
-      description: Discriminated by status; answered includes answer/sources, ambiguous includes candidates.
+      description: Discriminated by status; answered includes answer/sources, ambiguous includes candidates, needs_input includes missing/prompt, help carries canned guidance.
     AiDraftProposeInput:
       type: object
       additionalProperties: false
