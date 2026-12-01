@@ -5,6 +5,9 @@ import { startTransition, useCallback, useEffect, useMemo, useState, type FormEv
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { PageHeader } from "@/app/components/ui/page-header";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
 import {
@@ -517,32 +520,34 @@ export function PartnerOutboundClient() {
   const stockKeepingUom = uoms.find((unit) => unit.isStockKeeping)?.uomId ?? uomId;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">{t("trading.partnerOutboundTitle")}</h1>
-        <p className="text-sm text-muted-foreground">{t("trading.partnerOutboundHint")}</p>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>{t("trading.partnerOutboundStepCreate")}</li>
-          <li>{t("trading.partnerOutboundStepApprove")}</li>
-          <li>{t("trading.partnerOutboundStepConfirm")}</li>
-          <li>{t("trading.partnerOutboundStepNotify")}</li>
-        </ol>
-        <div className="flex flex-wrap gap-2 pt-1">
+    <section className="w-full space-y-6">
+      <PageHeader
+        title={t("trading.partnerOutboundTitle")}
+        description={t("trading.partnerOutboundHint")}
+        actions={<>
           <Button type="button" variant="outline" asChild>
             <Link href="/trading/approvals">{t("trading.partnerOutboundApprovals")}</Link>
           </Button>
           <Button type="button" variant="outline" asChild>
             <Link href="/pos">{t("nav.pos")}</Link>
           </Button>
-        </div>
-      </header>
+        </>}
+      />
+      <div className="rounded-lg border border-border bg-card p-4">
+        <ol className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 xl:grid-cols-4">
+          <li>{t("trading.partnerOutboundStepCreate")}</li>
+          <li>{t("trading.partnerOutboundStepApprove")}</li>
+          <li>{t("trading.partnerOutboundStepConfirm")}</li>
+          <li>{t("trading.partnerOutboundStepNotify")}</li>
+        </ol>
+      </div>
 
-      <form onSubmit={createDraft} className="grid gap-3 rounded border p-4 sm:grid-cols-2">
+      <form onSubmit={createDraft} className="grid gap-4 rounded-lg border border-border bg-card p-5 sm:grid-cols-2">
         <h2 className="sm:col-span-2 font-semibold">{t("trading.partnerOutboundCreateIssue")}</h2>
         <label className="text-sm sm:col-span-2">
           {t("trading.partnerOutboundRecipient")}
-          <select
-            className="mt-1 w-full border p-2"
+          <NativeSelect
+            className="mt-1"
             required
             value={createPartnerId}
             onChange={(event) => setCreatePartnerId(event.target.value)}
@@ -553,7 +558,7 @@ export function PartnerOutboundClient() {
                 {partner.displayName}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <span className="mt-1 block text-xs text-muted-foreground">
             {transferPartners.length
               ? t("trading.partnerOutboundRecipientHint")
@@ -561,9 +566,9 @@ export function PartnerOutboundClient() {
           </span>
         </label>
         <label className="text-sm">
-          Product / variant
-          <select
-            className="mt-1 w-full border p-2"
+          {t("trading.issueVariant")}
+          <NativeSelect
+            className="mt-1"
             value={variantId}
             required
             onChange={(event) => {
@@ -580,12 +585,12 @@ export function PartnerOutboundClient() {
                 {row.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="text-sm">
-          Warehouse
-          <select
-            className="mt-1 w-full border p-2"
+          {t("inbound.colWarehouse")}
+          <NativeSelect
+            className="mt-1"
             value={warehouseId}
             required
             onChange={(event) => {
@@ -601,17 +606,17 @@ export function PartnerOutboundClient() {
                 {row.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {warehouses.length === 0 && (
             <p className="mt-1 text-sm text-destructive" role="status">
-              No warehouse in scope. Admin must assign membership warehouse, then re-login.
+              {t("trading.issueNoWarehouse")}
             </p>
           )}
         </label>
         <label className="text-sm">
-          Quantity
-          <input
-            className="mt-1 w-full border p-2"
+          {t("inbound.colQty")}
+          <Input
+            className="mt-1"
             required
             type="text"
             inputMode="decimal"
@@ -620,22 +625,22 @@ export function PartnerOutboundClient() {
           />
         </label>
         <label className="text-sm sm:col-span-2">
-          UoM
-          <select
-            className="mt-1 w-full border p-2"
+          {t("inbound.colUom")}
+          <NativeSelect
+            className="mt-1"
             value={uomId}
             required
             onChange={(event) => setUomId(event.target.value)}
           >
             {uoms.map((row) => (
               <option key={row.uomId} value={row.uomId}>
-                {row.isStockKeeping ? "Stock UoM" : "Pack UoM"} · {row.factorToStockUom}
+                {row.isStockKeeping ? t("trading.issueStockUom") : t("trading.issuePackUom")} · {row.factorToStockUom}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <p className="sm:col-span-2 text-sm text-muted-foreground">
-          {t("trading.purposePartnerTransfer")} — purpose locked for this wizard.
+          {t("trading.purposePartnerTransfer")}
         </p>
         <p className="sm:col-span-2 text-xs text-muted-foreground">{t("trading.lotAutoHint")}</p>
         <label className="sm:col-span-2 flex items-center gap-2 text-sm">
@@ -659,8 +664,8 @@ export function PartnerOutboundClient() {
           <>
             <label className="text-sm sm:col-span-2">
               {t("trading.lotManualLabel")}
-              <select
-                className="mt-1 w-full border p-2"
+              <NativeSelect
+                className="mt-1"
                 value={batchId}
                 required
                 onChange={(event) => {
@@ -678,14 +683,15 @@ export function PartnerOutboundClient() {
                       {row.localCode}
                     </option>
                   ))}
-              </select>
+              </NativeSelect>
             </label>
-            <section className="space-y-2 rounded border p-3 sm:col-span-2">
+            <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4 sm:col-span-2">
               <h3 className="font-semibold">{t("trading.issueSourcesTitle")}</h3>
               {sourceRows.map((row, index) => (
                 <div key={index} className="flex flex-wrap gap-2">
-                  <select
-                    className="min-w-56 flex-1 border p-2"
+                  <NativeSelect
+                    className="min-w-56 flex-1"
+                    aria-label={`${t("trading.issueSourcesTitle")} ${index + 1}`}
                     required
                     value={row.sourceLineId}
                     onChange={(event) =>
@@ -704,9 +710,10 @@ export function PartnerOutboundClient() {
                           {source.documentNumber} · {source.availableQuantity}
                         </option>
                       ))}
-                  </select>
-                  <input
-                    className="w-36 border p-2"
+                  </NativeSelect>
+                  <Input
+                    className="w-36"
+                    aria-label={`${t("inbound.colQty")} ${index + 1}`}
                     type="text"
                     inputMode="decimal"
                     required
@@ -724,7 +731,7 @@ export function PartnerOutboundClient() {
                     variant="outline"
                     onClick={() => setSourceRows((previous) => previous.filter((_, i) => i !== index))}
                   >
-                    Remove
+                    {t("trading.issueRemoveSource")}
                   </Button>
                 </div>
               ))}
@@ -737,11 +744,11 @@ export function PartnerOutboundClient() {
                     setSourceRows((previous) => [...previous, { sourceLineId: "", quantity: "" }])
                   }
                 >
-                  Add source
+                  {t("trading.issueAddSource")}
                 </Button>
                 {nextSourceCursor && (
                   <Button type="button" variant="outline" onClick={() => void moreSources()}>
-                    Load more
+                    {t("trading.issueLoadMoreSources")}
                   </Button>
                 )}
               </div>
@@ -753,15 +760,11 @@ export function PartnerOutboundClient() {
         </Button>
       </form>
 
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {noticeMessage && <p className="text-sm text-muted-foreground">{noticeMessage}</p>}
 
       {selected && (
-        <section className="space-y-3 rounded border p-4">
+        <section className="space-y-3 rounded-lg border border-border bg-card p-5">
           <p>
             <strong>{selected.documentNumber}</strong> · {statusLabel(t, selected.status)}
           </p>
@@ -830,12 +833,12 @@ export function PartnerOutboundClient() {
             </Button>
           </div>
           {selected.status === "confirmed" && transferEligible && (
-            <div className="rounded border border-primary/40 bg-muted/30 p-3 space-y-2">
+            <div className="space-y-2 rounded-lg border border-primary/40 bg-muted/30 p-4">
               <p className="text-sm font-medium">{t("trading.partnerOutboundStepNotify")}</p>
               <label className="block text-sm">
                 {t("trading.partnerOutboundRecipient")}
-                <select
-                  className="mt-1 w-full border p-2"
+                <NativeSelect
+                  className="mt-1"
                   value={destinationPartnerId}
                   onChange={(event) => setDestinationPartnerId(event.target.value)}
                 >
@@ -845,15 +848,15 @@ export function PartnerOutboundClient() {
                       {partner.displayName}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <span className="mt-1 block text-xs text-muted-foreground">
                   {t("trading.partnerOutboundRecipientHint")}
                 </span>
               </label>
               <label className="block text-sm">
                 {t("inbound.note")}
-                <input
-                  className="mt-1 w-full border p-2"
+                <Input
+                  className="mt-1"
                   value={transferNote}
                   onChange={(event) => setTransferNote(event.target.value)}
                 />
@@ -868,22 +871,22 @@ export function PartnerOutboundClient() {
         </section>
       )}
 
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">{t("trading.partnerOutboundListHint")}</h2>
-        <ul className="space-y-2">
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold">{t("trading.partnerOutboundListHint")}</h2>
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {partnerDocs.map((doc) => (
-            <li key={doc.id} className="flex flex-wrap items-center gap-3">
-              <button type="button" className="underline" onClick={() => void select(doc.id)}>
+            <li key={doc.id} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted/20">
+              <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-400" onClick={() => void select(doc.id)}>
                 {doc.documentNumber} · {statusLabel(t, doc.status)} ·{" "}
                 {new Date(doc.createdAt).toLocaleDateString()}
               </button>
-              <Link className="text-sm underline" href={`/trading/issues/${doc.id}`}>
+              <Link className="text-sm text-muted-foreground underline-offset-2 hover:underline" href={`/trading/issues/${doc.id}`}>
                 {t("trading.partnerOutboundOpenIssue")}
               </Link>
             </li>
           ))}
           {partnerDocs.length === 0 && (
-            <li className="text-sm text-muted-foreground">{t("trading.emptyHistory")}</li>
+            <li className="px-4 py-8 text-sm text-muted-foreground">{t("trading.emptyHistory")}</li>
           )}
         </ul>
         {manualLot && batchId ? (
@@ -894,6 +897,6 @@ export function PartnerOutboundClient() {
           </p>
         ) : null}
       </section>
-    </main>
+    </section>
   );
 }

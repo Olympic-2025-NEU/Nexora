@@ -4,7 +4,7 @@ import { PartnerOutboundClient } from "./_components/partner-outbound-client";
 
 export default function PartnerOutboundPage() {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-5xl p-4 text-sm text-muted-foreground">…</main>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
       <PartnerOutboundClient />
     </Suspense>
   );

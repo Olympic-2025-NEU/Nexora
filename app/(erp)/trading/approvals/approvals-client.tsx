@@ -3,6 +3,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
+import { PageHeader } from "@/app/components/ui/page-header";
 import { adminApi } from "@/app/lib/admin-api";
 import { useT } from "@/app/i18n/LocaleProvider";
 
@@ -73,23 +76,15 @@ export function ApprovalsClient() {
     }
   }
   return (
-    <main className="mx-auto max-w-5xl space-y-5">
-      <h1 className="text-2xl font-semibold">{t("trading.approvalsTitle")}</h1>
-      <div className="flex flex-wrap gap-4 text-sm">
-        <Link className="underline" href="/trading/partner-outbound">
-          {t("trading.approvalsOutboundLink")}
-        </Link>
-        <Link className="underline" href="/trading/issues">
-          {t("trading.approvalsIssuesLink")}
-        </Link>
-        <button
-          type="button"
-          className="underline"
-          onClick={() => void refresh().catch((cause: Error) => setError(cause.message))}
-        >
-          {t("trading.approvalsReload")}
-        </button>
-      </div>
+    <section className="w-full space-y-6">
+      <PageHeader
+        title={t("trading.approvalsTitle")}
+        actions={<>
+          <Button type="button" variant="outline" asChild><Link href="/trading/partner-outbound">{t("trading.approvalsOutboundLink")}</Link></Button>
+          <Button type="button" variant="outline" asChild><Link href="/trading/issues">{t("trading.approvalsIssuesLink")}</Link></Button>
+          <Button type="button" variant="outline" onClick={() => void refresh().catch((cause: Error) => setError(cause.message))}>{t("trading.approvalsReload")}</Button>
+        </>}
+      />
       {error ? (
         <p role="alert" className="text-destructive">
           {error}
@@ -106,21 +101,20 @@ export function ApprovalsClient() {
           </Link>
         </p>
       ))}
-      {!tasks.length ? <p>{t("trading.approvalsEmpty")}</p> : null}
-      <ul className="space-y-4">
+      {!tasks.length ? <p className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">{t("trading.approvalsEmpty")}</p> : null}
+      <ul className="space-y-3">
         {tasks.map((task) => (
-          <li key={task.approvalRequestId} className="space-y-2 rounded border p-4">
-            <Link className="font-medium underline" href={`/trading/issues/${task.documentId}`}>
+          <li key={task.approvalRequestId} className="space-y-3 rounded-lg border border-border bg-card p-5">
+            <Link className="font-medium text-orange-700 hover:underline dark:text-orange-400" href={`/trading/issues/${task.documentId}`}>
               {task.documentNumber}
             </Link>
             <p className="text-sm text-muted-foreground">
               {t("trading.approvalsCreator")}: {task.creatorSub} · {t("trading.approvalsAgeMinutes")}:{" "}
               {Math.floor(task.ageSeconds / 60)}
             </p>
-            <label className="block text-sm">
+            <label className="block space-y-1.5 text-sm font-medium">
               {t("trading.approvalsNote")}
-              <input
-                className="mt-1 block w-full border p-2"
+              <Input
                 maxLength={2000}
                 value={notes[task.approvalRequestId] ?? ""}
                 onChange={(event) =>
@@ -131,16 +125,17 @@ export function ApprovalsClient() {
                 }
               />
             </label>
-            <div className="flex gap-4">
-              <button
+            <div className="flex flex-wrap gap-2">
+              <Button
                 type="button"
                 disabled={!!busy || !!waiting[task.approvalRequestId]}
                 onClick={() => void decide(task, "approve")}
               >
                 {t("trading.approvalsApprove")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
                 disabled={
                   !!busy ||
                   !!waiting[task.approvalRequestId] ||
@@ -149,11 +144,11 @@ export function ApprovalsClient() {
                 onClick={() => void decide(task, "reject")}
               >
                 {t("trading.approvalsReject")}
-              </button>
+              </Button>
             </div>
           </li>
         ))}
       </ul>
-    </main>
+    </section>
   );
 }
