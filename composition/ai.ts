@@ -87,11 +87,13 @@ async function draftDependencies(request: NextRequest) {
     where: actor.roles.includes("administrator") ? undefined : { id: { in: [...actor.unitIds] } },
     select: { id: true, code: true, name: true },
   });
+  const api = createBusinessApi();
   return {
     actor,
     authorization: request.headers.get("authorization") ?? "",
     requestId,
-    runTool: createToolExecutor(createBusinessApi(), toolAudit),
+    runTool: createToolExecutor(api, toolAudit),
+    api,
     warehouses,
     auditDraft: draftAudit,
   };

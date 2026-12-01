@@ -4,7 +4,7 @@ import canonicalize from "canonicalize";
 import { checkPolicy } from "@/platform/access/policy";
 import type { Actor } from "@/platform/identity/actor";
 import { DomainError } from "@/platform/kernel/errors";
-import type { ToolContext } from "./ports";
+import type { BusinessApiPort, ToolContext } from "./ports";
 import {
   buildFactBundle,
   buildRiskBundle,
@@ -22,6 +22,7 @@ type Row = Record<string, unknown>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UUID_TEXT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
 const WAREHOUSE_CODE_RE = /(?<![\p{L}\d])WH[-_]?[A-Z0-9]+(?:[-_][A-Z0-9]+)*(?![\p{L}\d])/giu;
+const WAREHOUSE_TOKEN_RE = /(?<![\p{L}\d])[A-Za-z0-9][A-Za-z0-9._-]{0,39}(?![\p{L}\d])/gu;
 const WAREHOUSE_PHRASE_RE = /(?:[Kk][Hh][Oo]|[Ww][Aa][Rr][Ee][Hh][Oo][Uu][Ss][Ee])\s*(?:mã\s*)?[:=]?\s*([A-Z][A-Z0-9._-]{0,39})(?![\p{L}\d])/u;
 const QUANTITY_PHRASE_RE = /(?<![\p{L}\d])(?:số\s*lượng|nhập\s*kho|nhập|vào\s*kho|qty|sl)\s*[:=]?\s*(\d+(?:[.,]\d{1,3})?)(?!\d)/iu;
 const QUANTITY_TOKEN_RE = /(?<![\d\p{L}])\d+(?:[.,]\d{1,3})?(?![\d\p{L}])/u;
@@ -114,6 +115,7 @@ export type DraftDependencies = {
   authorization: string;
   requestId: string;
   runTool: ToolRun;
+  api?: BusinessApiPort;
   allowedIssuers?: readonly string[];
   warehouses?: readonly DraftWarehouse[];
   auditDraft?: DraftAuditPort;
@@ -194,10 +196,12 @@ function parseProposalInput(input: unknown): {
   batchId?: string;
   lotCode?: string;
   issuer?: string;
+  warehouseCode?: string;
   fields?: Partial<DraftFields>;
 } {
   const body = row(input);
   const fields = pickDraftFields(body.fields);
+  const rawWarehouseId = text(row(body.fields).warehouseId);
   const request = typeof body.request === "string" ? sanitizePartnerText(body.request, 300)
     : typeof body.question === "string" ? sanitizePartnerText(body.question, 300) : "";
   return {
@@ -205,6 +209,8 @@ function parseProposalInput(input: unknown): {
     ...(UUID_RE.test(text(body.batchId)) ? { batchId: text(body.batchId) } : {}),
     ...(typeof body.lotCode === "string" ? { lotCode: sanitizePartnerText(body.lotCode, 100) } : {}),
     ...(typeof body.issuer === "string" ? { issuer: sanitizePartnerText(body.issuer, 80) } : {}),
+    ...(rawWarehouseId && !UUID_RE.test(rawWarehouseId)
+      ? { warehouseCode: sanitizePartnerText(rawWarehouseId, 40) } : {}),
     ...(Object.keys(fields).length ? { fields } : {}),
   };
 }
@@ -310,24 +316,99 @@ function inWarehouseScope(warehouseId: string, deps: DraftDependencies): boolean
   return deps.actor.roles.includes("administrator") || deps.actor.unitIds.includes(warehouseId);
 }
 
-function resolveWarehouseId(hint: string, override: string | undefined, deps: DraftDependencies): string {
-  if (override) {
-    if (!inWarehouseScope(override, deps)) throw new DomainError("WAREHOUSE_SCOPE_REQUIRED", 403);
-    return override;
-  }
-  const available = (deps.warehouses ?? []).filter((warehouse) =>
-    UUID_RE.test(warehouse.id) && inWarehouseScope(warehouse.id, deps));
-  if (hint) {
-    const upper = hint.toLocaleUpperCase("vi");
-    const match = available.find((warehouse) => warehouse.id.toLocaleUpperCase("vi") === upper ||
-      warehouse.code?.toLocaleUpperCase("vi") === upper ||
-      warehouse.name?.toLocaleLowerCase("vi") === hint.toLocaleLowerCase("vi"));
-    if (match) return match.id;
-    if (UUID_RE.test(hint)) {
-      if (!inWarehouseScope(hint, deps)) throw new DomainError("WAREHOUSE_SCOPE_REQUIRED", 403);
-      return hint;
+async function listDraftWarehouses(deps: DraftDependencies): Promise<DraftWarehouse[] | null> {
+  if (!deps.api) return [...(deps.warehouses ?? [])];
+  const found: DraftWarehouse[] = [];
+  let cursor: string | null = null;
+  try {
+    for (let step = 0; step < 10; step++) {
+      const query = `/api/v1/warehouses?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const envelope = row(await deps.api.get(query, deps.authorization, deps.requestId));
+      for (const value of items(envelope.data)) {
+        const source = row(value);
+        const id = text(source.id);
+        if (!UUID_RE.test(id)) continue;
+        found.push({ id,
+          ...(typeof source.code === "string" ? { code: source.code } : {}),
+          ...(typeof source.name === "string" ? { name: source.name } : {}) });
+      }
+      const next = row(envelope.page).nextCursor;
+      if (next === null || next === undefined) return found;
+      if (typeof next !== "string" || step === 9) return [];
+      cursor = next;
     }
+  } catch { return null; }
+  return found;
+}
+
+function requestWarehouseCodes(request: string, warehouses: readonly DraftWarehouse[],
+  lotCodes: readonly string[]): string[] {
+  const known = new Set(warehouses.map((warehouse) => warehouse.code?.toLocaleUpperCase("vi"))
+    .filter((code): code is string => !!code));
+  if (!known.size) return [];
+  const excluded = new Set(lotCodes.map((code) => code.toLocaleUpperCase("vi")));
+  const tokens = request.match(WAREHOUSE_TOKEN_RE) ?? [];
+  return [...new Set(tokens.filter((token) => {
+    const upper = token.toLocaleUpperCase("vi");
+    return known.has(upper) && !excluded.has(upper);
+  }))];
+}
+
+function idsForWarehouseCodes(codes: readonly string[],
+  warehouses: readonly DraftWarehouse[]): string[] | null {
+  const ids = new Set<string>();
+  let matched = false;
+  for (const code of codes) {
+    if (!code || UUID_RE.test(code)) continue;
+    const upper = code.toLocaleUpperCase("vi");
+    const lower = code.toLocaleLowerCase("vi");
+    const matches = warehouses.filter((warehouse) =>
+      warehouse.code?.toLocaleUpperCase("vi") === upper ||
+      warehouse.id.toLocaleUpperCase("vi") === upper ||
+      warehouse.name?.toLocaleLowerCase("vi") === lower);
+    if (matches.length > 1) return null;
+    if (matches.length === 1) {
+      matched = true;
+      ids.add(matches[0]!.id);
+    }
+  }
+  return matched && ids.size === 1 ? [...ids] : [];
+}
+
+async function resolveWarehouseId(input: {
+  hint: string;
+  override?: string;
+  code?: string;
+  request: string;
+  lotCodes: string[];
+}, deps: DraftDependencies): Promise<string> {
+  if (input.override && UUID_RE.test(input.override)) {
+    if (!inWarehouseScope(input.override, deps)) throw new DomainError("WAREHOUSE_SCOPE_REQUIRED", 403);
+    return input.override;
+  }
+  const listed = await listDraftWarehouses(deps);
+  const available = (listed ?? [...(deps.warehouses ?? [])]).filter((warehouse) =>
+    UUID_RE.test(warehouse.id) && inWarehouseScope(warehouse.id, deps));
+  if (input.override) {
+    const ids = idsForWarehouseCodes([input.override], available);
+    return ids?.length === 1 ? ids[0]! : "";
+  }
+  if (input.hint && UUID_RE.test(input.hint)) {
+    const upper = input.hint.toLocaleUpperCase("vi");
+    if (available.some((warehouse) => warehouse.id.toLocaleUpperCase("vi") === upper)) {
+      return input.hint;
+    }
+    if (inWarehouseScope(input.hint, deps)) return input.hint;
     return "";
+  }
+  const codes = [...new Set([
+    ...(input.code ? [input.code] : []),
+    ...(input.hint ? [input.hint] : []),
+    ...requestWarehouseCodes(input.request, available, input.lotCodes),
+  ])];
+  if (codes.length) {
+    const ids = idsForWarehouseCodes(codes, available);
+    return ids?.length === 1 ? ids[0]! : "";
   }
   if (available.length === 1) return available[0]!.id;
   if (deps.actor.unitIds.length === 1) return deps.actor.unitIds[0]!;
@@ -425,7 +506,13 @@ export async function runDraftProposal(input: unknown, deps: DraftDependencies):
   const batchId = text(lot.batchId) || resolution.candidates[0]!.batchId;
   const fields: DraftFields = {
     batchId,
-    warehouseId: resolveWarehouseId(extraction.warehouseHint, parsed.fields?.warehouseId, deps),
+    warehouseId: await resolveWarehouseId({
+      hint: extraction.warehouseHint,
+      ...(parsed.fields?.warehouseId ? { override: parsed.fields.warehouseId } : {}),
+      ...(parsed.warehouseCode ? { code: parsed.warehouseCode } : {}),
+      request: extraction.request,
+      lotCodes: extraction.lotCodes,
+    }, deps),
     quantity: parsed.fields?.quantity ?? extraction.quantity,
     unit: parsed.fields?.unit ?? extraction.unit,
   };

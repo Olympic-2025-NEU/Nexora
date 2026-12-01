@@ -68,12 +68,11 @@ function statusText(result: ChatResult, t: (key: string) => string): string {
   return t("assistant.help");
 }
 
-function ResultView({ result, loading, onPick, onOpenDraft, onRetry }: {
+function ResultView({ result, loading, onPick, onOpenDraft }: {
   result: ChatResult;
   loading: boolean;
   onPick: (candidate: Candidate) => void;
   onOpenDraft: (batchId: string) => void;
-  onRetry: () => void;
 }) {
   const t = useT();
   if (result.status === "needs_input" || result.status === "help") return null;
@@ -81,16 +80,6 @@ function ResultView({ result, loading, onPick, onOpenDraft, onRetry }: {
   const answeredBatchId = result.status === "answered"
     ? result.facts.find((fact) => fact.kind === "batchCode" && UUID_RE.test(fact.sourceId))?.sourceId ?? null
     : null;
-  const retryButton = (
-    <Button type="button" variant="outline" disabled={loading} onClick={onRetry}>
-      {t("assistant.retry")}
-    </Button>
-  );
-  const directDataLink = (
-    <Link href="/inventory/balances" className="text-primary underline underline-offset-4">
-      {t("assistant.directDataLink")}
-    </Link>
-  );
 
   if (result.status === "not_found") {
     return (
@@ -146,16 +135,6 @@ function ResultView({ result, loading, onPick, onOpenDraft, onRetry }: {
           ) : null}
         </div>
       </div>
-
-      {result.aiUnavailable && !loading ? (
-        <div role="alert" className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <p>{t("assistant.aiUnavailable")}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            {retryButton}
-            {directDataLink}
-          </div>
-        </div>
-      ) : null}
 
       {result.connector ? (
         <div className="text-sm text-muted-foreground">
@@ -330,7 +309,7 @@ export function AssistantChat() {
               </div>
               {message.result ? (
                 <ResultView result={message.result} loading={loading} onPick={(candidate) => void pick(candidate)}
-                  onOpenDraft={openDraft} onRetry={retry} />
+                  onOpenDraft={openDraft} />
               ) : null}
             </div>
           ))}

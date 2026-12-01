@@ -15,6 +15,7 @@ type Warning = { code: string; message: string; sourceId?: string; ruleId?: Risk
   ruleVersion?: string; severity?: RiskAlertView["severity"]; asOf?: string; fingerprint?: string };
 type Candidate = { batchId: string; lotCode: string; issuer: string; productName: string; sourceId: string };
 type Created = { proposalId: string; draftDocumentId: string };
+type WarehouseOption = { id: string; code: string; name: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMPTY_FIELDS: Fields = { warehouseId: "", batchId: "", quantity: "", unit: "" };
@@ -116,6 +117,8 @@ export function AssistantDraft({ batchId }: { batchId?: string | null }) {
   const [created, setCreated] = useState<Created | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [warehouseLoadFailed, setWarehouseLoadFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRequestId = useRef<string | null>(null);
   const proposeInFlight = useRef(false);
@@ -123,6 +126,36 @@ export function AssistantDraft({ batchId }: { batchId?: string | null }) {
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await adminApi("/api/v1/warehouses?limit=100");
+        if (!res.ok) throw new Error("load failed");
+        const data = unwrap(await res.json().catch(() => null));
+        const rows = Array.isArray(data) ? data : [];
+        const next = rows.filter(isRecord)
+          .filter((row) => row.status === "active" && typeof row.id === "string")
+          .map((row) => ({
+            id: row.id as string,
+            code: typeof row.code === "string" ? row.code : "",
+            name: typeof row.name === "string" ? row.name : "",
+          }))
+          .filter((row) => row.code || row.name);
+        if (!cancelled) {
+          setWarehouses(next);
+          setWarehouseLoadFailed(next.length === 0);
+        }
+      } catch {
+        if (!cancelled) {
+          setWarehouses([]);
+          setWarehouseLoadFailed(true);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   async function propose(next: { request?: string; fields?: Fields; batchId?: string | null }): Promise<void> {
@@ -235,6 +268,11 @@ export function AssistantDraft({ batchId }: { batchId?: string | null }) {
   }
 
   const busy = proposing || creating;
+  const warehouseSelectValue = fields.warehouseId;
+  const knownWarehouse = warehouses.some((warehouse) => warehouse.id === warehouseSelectValue);
+  const warehouseOptions = !warehouseSelectValue || knownWarehouse
+    ? warehouses
+    : [{ id: warehouseSelectValue, code: warehouseSelectValue, name: "" }, ...warehouses];
 
   function warningText(warning: Warning): string {
     const key = `assistant.draft.warning.${warning.code}`;
@@ -320,8 +358,24 @@ export function AssistantDraft({ batchId }: { batchId?: string | null }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1">
             <span className="text-sm font-medium">{t("assistant.draft.warehouse")}</span>
-            <Input value={fields.warehouseId} onChange={(event) => changeField("warehouseId", event.target.value)}
-              maxLength={80} disabled={busy || !!created} className="font-mono text-xs" />
+            {warehouseLoadFailed ? (
+              <Input value={fields.warehouseId} onChange={(event) => changeField("warehouseId", event.target.value)}
+                maxLength={80} disabled={busy || !!created} className="font-mono text-xs" />
+            ) : (
+              <select
+                value={warehouseSelectValue}
+                onChange={(event) => changeField("warehouseId", event.target.value)}
+                disabled={busy || !!created}
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="">{t("assistant.draft.warehousePlaceholder")}</option>
+                {warehouseOptions.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {warehouse.code && warehouse.name ? `${warehouse.code} — ${warehouse.name}` : warehouse.code || warehouse.name || warehouse.id}
+                  </option>
+                ))}
+              </select>
+            )}
           </label>
           <label className="space-y-1">
             <span className="text-sm font-medium">{t("assistant.draft.batch")}</span>
