@@ -26,7 +26,7 @@ function TraceHubBody() {
       <TraceStatus />
       {invalidBatch ? (
         <p role="alert" className="mt-4 text-sm text-destructive">
-          batchId trên URL không hợp lệ. Hãy chọn lô từ danh sách hoặc dán UUID đúng.
+          Mã lô trên đường dẫn không hợp lệ. Hãy chọn sản phẩm và lô từ công cụ tìm kiếm bên dưới.
         </p>
       ) : null}
       <LotPicker />

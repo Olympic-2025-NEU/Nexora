@@ -39,17 +39,78 @@ export async function approvalInbox(actor: Actor) {
           .map((task) => task.id),
       },
     },
-    include: { document: true },
+    include: {
+      document: {
+        include: {
+          lines: { orderBy: { lineNo: "asc" } },
+        },
+      },
+    },
     take: 200,
   });
   const documentIds = rows.map((row) => row.documentId);
-  const evidenceRows = documentIds.length
-    ? await db.traceEvidence.findMany({
-      where: { documentId: { in: documentIds }, state: "active" },
-      select: { documentId: true, attachmentId: true },
-      take: 1000,
-    })
-    : [];
+  const creatorSubs = [...new Set(rows.map((r) => r.creatorSub))];
+  const allLines = rows.flatMap((r) => r.document.lines);
+  const warehouseIds = [...new Set(allLines.map((l) => l.warehouseId))];
+  const productIds = [...new Set(allLines.map((l) => l.productId))];
+  const variantIds = [...new Set(allLines.map((l) => l.productVariantId))];
+  const batchIds = [...new Set(allLines.map((l) => l.batchId))];
+  const uomIds = [...new Set(allLines.map((l) => l.uomId))];
+
+  const [evidenceRows, memberships, warehouses, products, variants, batches, uoms] =
+    await Promise.all([
+      documentIds.length
+        ? db.traceEvidence.findMany({
+            where: { documentId: { in: documentIds }, state: "active" },
+            select: { documentId: true, attachmentId: true },
+            take: 1000,
+          })
+        : Promise.resolve([]),
+      creatorSubs.length
+        ? db.membership.findMany({
+            where: { keycloakSub: { in: creatorSubs } },
+            select: { keycloakSub: true, displayName: true },
+          })
+        : Promise.resolve([]),
+      warehouseIds.length
+        ? db.warehouse.findMany({
+            where: { id: { in: warehouseIds } },
+            select: { id: true, code: true, name: true },
+          })
+        : Promise.resolve([]),
+      productIds.length
+        ? db.product.findMany({
+            where: { id: { in: productIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+      variantIds.length
+        ? db.productVariant.findMany({
+            where: { id: { in: variantIds } },
+            select: { id: true, sku: true, barcode: true },
+          })
+        : Promise.resolve([]),
+      batchIds.length
+        ? db.batch.findMany({
+            where: { id: { in: batchIds } },
+            select: { id: true, localCode: true },
+          })
+        : Promise.resolve([]),
+      uomIds.length
+        ? db.uom.findMany({
+            where: { id: { in: uomIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+  const creatorBySub = new Map(memberships.map((m) => [m.keycloakSub, m.displayName]));
+  const warehouseById = new Map(warehouses.map((w) => [w.id, `${w.code} · ${w.name}`]));
+  const productById = new Map(products.map((p) => [p.id, p.name]));
+  const variantById = new Map(variants.map((v) => [v.id, v.sku ?? v.barcode]));
+  const batchById = new Map(batches.map((b) => [b.id, b.localCode]));
+  const uomById = new Map(uoms.map((u) => [u.id, u.name]));
+
   const evidenceByDocument = new Map<string, string[]>();
   for (const evidence of evidenceRows) {
     const list = evidenceByDocument.get(evidence.documentId) ?? [];
@@ -72,7 +133,9 @@ export async function approvalInbox(actor: Actor) {
       documentId: row.documentId,
       documentNumber: row.document.documentNumber,
       documentType: row.document.documentType,
+      issuePurpose: row.document.issuePurpose,
       creatorSub: row.creatorSub,
+      creatorDisplayName: creatorBySub.get(row.creatorSub) ?? null,
       submittedAt: row.createdAt.toISOString(),
       ageSeconds: Math.max(0, Math.floor((now - row.createdAt.getTime()) / 1000)),
       warehouseIds: row.warehouseIds,
@@ -81,6 +144,15 @@ export async function approvalInbox(actor: Actor) {
       processDefinitionVersion: row.flowableDefinitionVersion,
       approvalVersion: row.version,
       evidenceFileIds: evidenceByDocument.get(row.documentId) ?? [],
+      linesSummary: row.document.lines.map((l) => ({
+        lineNo: l.lineNo,
+        warehouseName: warehouseById.get(l.warehouseId) ?? l.warehouseId.slice(0, 8),
+        productName: productById.get(l.productId) ?? null,
+        variantSku: variantById.get(l.productVariantId) ?? null,
+        batchLocalCode: batchById.get(l.batchId) ?? l.batchId.slice(0, 8),
+        quantity: l.quantity?.toFixed(3) ?? "0",
+        uomName: uomById.get(l.uomId) ?? "",
+      })),
     }));
 }
 

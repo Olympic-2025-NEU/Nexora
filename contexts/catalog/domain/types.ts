@@ -131,6 +131,9 @@ export type BatchRecord = {
   qualityStatus: QualityStatus;
   sourcePartnerId: string | null;
   version: number;
+  productName?: string;
+  variantSku?: string | null;
+  variantBarcode?: string | null;
 };
 
 /** @deprecated P06 identifier — removed after P065 */

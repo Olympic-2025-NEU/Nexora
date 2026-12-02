@@ -16,6 +16,20 @@ type Batch = {
   originLot: { issuerInstanceId: string; lotId: string };
 };
 
+const qualityLabels: Record<string, string> = {
+  available: "Khả dụng",
+  inspect: "Đang kiểm",
+  restricted: "Hạn chế",
+};
+
+function mapLookupError(raw: string, fallback: string) {
+  if (raw === "BATCH_ID_INVALID") return "Mã lô không hợp lệ. Hãy chọn lại từ danh sách.";
+  if (raw === "PRODUCT_LOOKUP_FAILED") return "Không tìm được sản phẩm. Thử lại với từ khóa khác.";
+  if (raw === "BATCH_LOOKUP_FAILED") return "Không tải được danh sách lô của sản phẩm.";
+  if (raw.startsWith("HTTP ") || /^[A-Z][A-Z0-9_]+$/.test(raw)) return fallback;
+  return raw;
+}
+
 export function LotPicker() {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -44,7 +58,8 @@ export function LotPicker() {
       setProducts(body.data);
       if (!body.data.length) setError("Không tìm thấy sản phẩm.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "PRODUCT_LOOKUP_FAILED");
+      const raw = cause instanceof Error ? cause.message : "PRODUCT_LOOKUP_FAILED";
+      setError(mapLookupError(raw, "Không tìm được sản phẩm. Thử lại với từ khóa khác."));
     } finally {
       setLoading(false);
     }
@@ -65,7 +80,8 @@ export function LotPicker() {
       setBatches(body.data);
       if (!body.data.length) setError("Sản phẩm chưa có lô.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "BATCH_LOOKUP_FAILED");
+      const raw = cause instanceof Error ? cause.message : "BATCH_LOOKUP_FAILED";
+      setError(mapLookupError(raw, "Không tải được danh sách lô của sản phẩm."));
     } finally {
       setLoading(false);
     }
@@ -73,7 +89,7 @@ export function LotPicker() {
 
   function openBatch(batchId: string) {
     if (!isUuid(batchId)) {
-      setError("BATCH_ID_INVALID");
+      setError("Mã lô không hợp lệ. Hãy chọn lại từ danh sách.");
       return;
     }
     router.push(traceHubHref({ batchId, direction: "backward" }));
@@ -83,7 +99,7 @@ export function LotPicker() {
     <section className="mt-6 space-y-3" aria-label="Tìm lô theo sản phẩm">
       <h2 className="text-xl font-semibold">Tìm lô theo sản phẩm</h2>
       <p className="text-sm text-muted-foreground">
-        Chọn một sản phẩm, rồi chọn đúng lô trước khi mở graph truy xuất.
+        Chọn sản phẩm và lô hàng để xem hành trình nguồn gốc hoặc phân phối đầu ra.
       </p>
       <form className="flex flex-wrap items-end gap-3" onSubmit={searchProducts}>
         <label className="flex min-w-72 flex-col gap-1 text-sm">
@@ -116,38 +132,39 @@ export function LotPicker() {
                 onClick={() => void loadBatches(product.id)}
               >
                 <span className="font-medium">{product.name}</span>
-                <span className="ml-2 font-mono text-xs text-muted-foreground">{product.id}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : null}
       {batches.length > 0 ? (
-        <div className="overflow-x-auto rounded border">
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b bg-muted/30">
-                <th className="p-2">Mã lô</th>
-                <th className="p-2">Issuer / origin</th>
-                <th className="p-2">Chất lượng</th>
-                <th className="p-2">HSD</th>
-                <th className="p-2" />
+            <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2.5 font-medium">Mã lô</th>
+                <th className="px-3 py-2.5 font-medium">Nguồn gốc lô</th>
+                <th className="px-3 py-2.5 font-medium">Chất lượng</th>
+                <th className="px-3 py-2.5 font-medium">HSD</th>
+                <th className="px-3 py-2.5 font-medium" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/70">
               {batches.map((batch) => (
-                <tr key={batch.id} className="border-b">
-                  <td className="p-2 font-medium">{batch.localCode}</td>
-                  <td className="p-2 font-mono text-xs">
-                    {batch.originLot.issuerInstanceId}/{batch.originLot.lotId}
+                <tr key={batch.id}>
+                  <td className="px-3 py-2.5 font-medium">{batch.localCode}</td>
+                  <td className="px-3 py-2.5 text-muted-foreground">
+                    {batch.originLot.issuerInstanceId}
                   </td>
-                  <td className="p-2">{batch.qualityStatus}</td>
-                  <td className="p-2">
+                  <td className="px-3 py-2.5">
+                    {qualityLabels[batch.qualityStatus] ?? batch.qualityStatus}
+                  </td>
+                  <td className="px-3 py-2.5">
                     {batch.expiresOn
                       ? new Date(batch.expiresOn).toLocaleDateString("vi-VN")
                       : "—"}
                   </td>
-                  <td className="p-2">
+                  <td className="px-3 py-2.5">
                     <button
                       type="button"
                       className="rounded border px-2 py-1 text-xs"

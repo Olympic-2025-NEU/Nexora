@@ -239,6 +239,9 @@ export function projectBatch(batch: BatchRecord) {
     qualityStatus: batch.qualityStatus,
     ...(batch.manufacturedOn ? { manufacturedOn: batch.manufacturedOn } : {}),
     ...(batch.expiresOn ? { expiresOn: batch.expiresOn } : {}),
+    ...(batch.productName ? { productName: batch.productName } : {}),
+    ...(batch.variantSku !== undefined ? { variantSku: batch.variantSku } : {}),
+    ...(batch.variantBarcode !== undefined ? { variantBarcode: batch.variantBarcode } : {}),
     version: batch.version,
   };
 }

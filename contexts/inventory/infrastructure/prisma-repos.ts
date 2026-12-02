@@ -36,8 +36,13 @@ function mapBalance(row: {
   quantity: Prisma.Decimal;
   version: number;
   updatedAt: Date;
+  warehouse?: { code: string; name: string };
+  batch?: { localCode: string; expiresOn: Date | null; qualityStatus: string };
   variant: {
-    uoms: { uomId: string; isStockKeeping: boolean; uom: { kind: string } }[];
+    sku?: string | null;
+    barcode?: string | null;
+    product?: { name: string };
+    uoms: { uomId: string; isStockKeeping: boolean; uom: { kind: string; name?: string } }[];
   };
 }): StockBalanceRecord {
   const stock = row.variant.uoms.find((u) => u.isStockKeeping);
@@ -51,6 +56,18 @@ function mapBalance(row: {
     quantity: row.quantity,
     version: row.version,
     updatedAt: row.updatedAt,
+    ...(row.warehouse ? { warehouseCode: row.warehouse.code, warehouseName: row.warehouse.name } : {}),
+    ...(row.variant.product ? { productName: row.variant.product.name } : {}),
+    ...(row.variant.sku !== undefined ? { variantSku: row.variant.sku } : {}),
+    ...(row.variant.barcode !== undefined ? { variantBarcode: row.variant.barcode } : {}),
+    ...(row.batch
+      ? {
+          batchLocalCode: row.batch.localCode,
+          batchExpiresOn: row.batch.expiresOn,
+          batchQualityStatus: row.batch.qualityStatus,
+        }
+      : {}),
+    ...(stock?.uom.name ? { stockUomName: stock.uom.name } : {}),
   };
 }
 
@@ -68,7 +85,15 @@ export function mapMovement(row: {
   actorSub: string;
   correlationId: string;
   reversalOf: string | null;
+  warehouse?: { code: string; name: string };
+  batch?: { localCode: string };
+  variant?: {
+    sku: string | null;
+    product?: { name: string };
+    uoms?: { isStockKeeping: boolean; uom: { name: string } }[];
+  };
 }): StockMovementRecord {
+  const stockUomName = row.variant?.uoms?.find((u) => u.isStockKeeping)?.uom.name;
   return {
     id: row.id,
     createdAt: row.createdAt,
@@ -83,6 +108,11 @@ export function mapMovement(row: {
     actorSub: row.actorSub,
     correlationId: row.correlationId,
     reversalOf: row.reversalOf,
+    ...(row.warehouse ? { warehouseCode: row.warehouse.code, warehouseName: row.warehouse.name } : {}),
+    ...(row.variant?.product ? { productName: row.variant.product.name } : {}),
+    ...(row.variant ? { variantSku: row.variant.sku } : {}),
+    ...(row.batch ? { batchLocalCode: row.batch.localCode } : {}),
+    ...(stockUomName ? { stockUomName } : {}),
   };
 }
 
@@ -192,11 +222,20 @@ export function createInventoryRepos(db: Db) {
           ...(filters.batchId ? { batchId: filters.batchId } : {}),
         },
         include: {
+          warehouse: { select: { code: true, name: true } },
+          batch: { select: { localCode: true, expiresOn: true, qualityStatus: true } },
           variant: {
             select: {
+              sku: true,
+              barcode: true,
+              product: { select: { name: true } },
               uoms: {
                 where: { isStockKeeping: true },
-                select: { uomId: true, isStockKeeping: true, uom: { select: { kind: true } } },
+                select: {
+                  uomId: true,
+                  isStockKeeping: true,
+                  uom: { select: { kind: true, name: true } },
+                },
               },
             },
           },
@@ -237,6 +276,20 @@ export function createInventoryRepos(db: Db) {
         where: {
           ...(warehouse !== undefined ? { warehouseId: warehouse } : {}),
           ...(filters.batchId ? { batchId: filters.batchId } : {}),
+        },
+        include: {
+          warehouse: { select: { code: true, name: true } },
+          batch: { select: { localCode: true } },
+          variant: {
+            select: {
+              sku: true,
+              product: { select: { name: true } },
+              uoms: {
+                where: { isStockKeeping: true },
+                select: { isStockKeeping: true, uom: { select: { name: true } } },
+              },
+            },
+          },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: filters.limit + 1,

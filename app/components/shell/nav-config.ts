@@ -46,6 +46,7 @@ export type NavIcon =
   | "products"
   | "warehouse"
   | "orders"
+  | "trace"
   | "reports"
   | "assistant"
   | "settings";
@@ -67,78 +68,6 @@ export const APP_NAV: NavGroup[] = [
     href: "/dashboard",
     roles: "*",
     icon: "dashboard",
-  },
-  {
-    id: "products",
-    labelKey: "nav.products",
-    roles: OPS_READ,
-    icon: "products",
-    flyoutTitleKey: "nav.flyoutProducts",
-    children: [
-      {
-        href: "/products",
-        labelKey: "nav.products",
-        roles: OPS_READ,
-        descriptionKey: "nav.descProducts",
-      },
-      {
-        href: "/categories",
-        labelKey: "nav.categories",
-        roles: OPS_READ,
-        descriptionKey: "nav.descCategories",
-      },
-      {
-        href: "/uom",
-        labelKey: "nav.uom",
-        roles: OPS_READ,
-        descriptionKey: "nav.descUom",
-      },
-      {
-        href: "/trading/suppliers",
-        labelKey: "nav.suppliers",
-        roles: WAREHOUSE,
-        descriptionKey: "nav.descSuppliers",
-      },
-    ],
-  },
-  {
-    id: "warehouse",
-    labelKey: "nav.warehouses",
-    roles: OPS_READ,
-    icon: "warehouse",
-    flyoutTitleKey: "nav.flyoutWarehouse",
-    children: [
-      {
-        href: "/inventory/warehouses",
-        labelKey: "nav.warehouses",
-        roles: OPS_READ,
-        descriptionKey: "nav.descWarehouses",
-      },
-      {
-        href: "/trading/stocktakes",
-        labelKey: "nav.stocktakes",
-        roles: WAREHOUSE,
-        descriptionKey: "nav.descStocktakes",
-      },
-      {
-        href: "/trading/inbound",
-        labelKey: "nav.receivings",
-        roles: WAREHOUSE,
-        descriptionKey: "nav.descReceivings",
-      },
-      {
-        href: "/trace",
-        labelKey: "nav.trace",
-        roles: OPS_READ,
-        descriptionKey: "nav.descTrace",
-      },
-      {
-        href: "/trace/incidents",
-        labelKey: "nav.traceIncidents",
-        roles: MANAGERS,
-        descriptionKey: "nav.descTraceIncidents",
-      },
-    ],
   },
   {
     id: "orders",
@@ -174,11 +103,115 @@ export const APP_NAV: NavGroup[] = [
     ],
   },
   {
-    id: "reports",
-    labelKey: "nav.reports",
-    href: "/dashboard#reports",
+    id: "products",
+    labelKey: "nav.products",
+    roles: OPS_READ,
+    icon: "products",
+    flyoutTitleKey: "nav.flyoutProducts",
+    children: [
+      {
+        href: "/products",
+        labelKey: "nav.products",
+        roles: OPS_READ,
+        descriptionKey: "nav.descProducts",
+      },
+      {
+        href: "/categories",
+        labelKey: "nav.categories",
+        roles: OPS_READ,
+        descriptionKey: "nav.descCategories",
+      },
+      {
+        href: "/uom",
+        labelKey: "nav.uom",
+        roles: OPS_READ,
+        descriptionKey: "nav.descUom",
+      },
+      {
+        href: "/pricing",
+        labelKey: "nav.pricing",
+        roles: OPS_READ,
+        descriptionKey: "nav.descPricing",
+      },
+      {
+        href: "/batches",
+        labelKey: "nav.batches",
+        roles: OPS_READ,
+        descriptionKey: "nav.descBatches",
+      },
+    ],
+  },
+  {
+    id: "warehouse",
+    labelKey: "nav.warehouses",
+    roles: OPS_READ,
+    icon: "warehouse",
+    flyoutTitleKey: "nav.flyoutWarehouse",
+    children: [
+      {
+        href: "/inventory/warehouses",
+        labelKey: "nav.warehouses",
+        roles: OPS_READ,
+        descriptionKey: "nav.descWarehouses",
+      },
+      {
+        href: "/inventory/balances",
+        labelKey: "nav.inventory",
+        roles: OPS_READ,
+        descriptionKey: "nav.descInventory",
+      },
+      {
+        href: "/trading/inbound",
+        labelKey: "nav.receivings",
+        roles: WAREHOUSE,
+        descriptionKey: "nav.descReceivings",
+      },
+      {
+        href: "/trading/stocktakes",
+        labelKey: "nav.stocktakes",
+        roles: WAREHOUSE,
+        descriptionKey: "nav.descStocktakes",
+      },
+      {
+        href: "/trading/history",
+        labelKey: "nav.history",
+        roles: OPS_READ,
+        descriptionKey: "nav.descHistory",
+      },
+    ],
+  },
+  {
+    id: "traceability",
+    labelKey: "nav.traceGroup",
     roles: "*",
-    icon: "reports",
+    icon: "trace",
+    flyoutTitleKey: "nav.flyoutTrace",
+    children: [
+      {
+        href: "/trace",
+        labelKey: "nav.trace",
+        roles: OPS_READ,
+        descriptionKey: "nav.descTrace",
+      },
+      {
+        href: "/trace/incidents",
+        labelKey: "nav.traceIncidents",
+        roles: MANAGERS,
+        descriptionKey: "nav.descTraceIncidents",
+      },
+      {
+        href: "/partners",
+        labelKey: "nav.partners",
+        roles: "*",
+        descriptionKey: "nav.descPartners",
+      },
+      {
+        href: "/trading/suppliers",
+        labelKey: "nav.suppliers",
+        roles: WAREHOUSE,
+        descriptionKey: "nav.descSuppliers",
+      },
+    ],
   },
   {
     id: "settings",
@@ -198,12 +231,6 @@ export const APP_NAV: NavGroup[] = [
         labelKey: "nav.members",
         roles: ["administrator"],
         descriptionKey: "nav.descMembers",
-      },
-      {
-        href: "/partners",
-        labelKey: "nav.partners",
-        roles: "*",
-        descriptionKey: "nav.descPartners",
       },
     ],
   },

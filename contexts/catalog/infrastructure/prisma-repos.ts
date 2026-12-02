@@ -164,6 +164,8 @@ function mapBatch(row: {
   qualityStatus: string;
   sourcePartnerId: string | null;
   version: number;
+  product?: { name: string };
+  variant?: { sku: string | null; barcode: string | null };
 }): BatchRecord {
   return {
     id: row.id,
@@ -177,6 +179,8 @@ function mapBatch(row: {
     qualityStatus: row.qualityStatus as QualityStatus,
     sourcePartnerId: row.sourcePartnerId,
     version: row.version,
+    ...(row.product ? { productName: row.product.name } : {}),
+    ...(row.variant ? { variantSku: row.variant.sku, variantBarcode: row.variant.barcode } : {}),
   };
 }
 
@@ -1038,12 +1042,18 @@ export function createCatalogRepos(db: Db) {
               OR: [
                 { localCode: { contains: q, mode: "insensitive" } },
                 { originIssuerInstanceId: { contains: q, mode: "insensitive" } },
+                { product: { name: { contains: q, mode: "insensitive" } } },
+                { variant: { sku: { contains: q, mode: "insensitive" } } },
                 ...(/^[0-9a-f-]{36}$/i.test(q)
                   ? [{ id: q }, { originLotId: q }, { productId: q }, { productVariantId: q }]
                   : []),
               ],
             }
             : {}),
+        },
+        include: {
+          product: { select: { name: true } },
+          variant: { select: { sku: true, barcode: true } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: filters.limit + 1,
