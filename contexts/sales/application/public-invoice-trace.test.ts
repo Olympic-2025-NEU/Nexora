@@ -56,7 +56,8 @@ function fakeDb(options: {
     },
     batch: {
       async findMany() {
-        return [{ id: batchId, qualityStatus: options.qualityStatus ?? "available" }];
+        return [{ id: batchId, qualityStatus: options.qualityStatus ?? "available",
+          passportProjection: null }];
       },
       async findUnique() {
         return { id: batchId, qualityStatus: options.qualityStatus ?? "available" };
@@ -65,6 +66,7 @@ function fakeDb(options: {
         return {};
       },
     },
+    passportPolicy: { async findMany() { return []; } },
     lotIncident: {
       async count() {
         return incidents.length;

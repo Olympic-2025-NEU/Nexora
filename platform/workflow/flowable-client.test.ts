@@ -35,3 +35,21 @@ test("POST network failure has unknown outcome; HTTP errors retain status", asyn
   const failed = new FlowableClient({ baseUrl: "http://flowable:8080", user: "service", password: "secret" }, (async () => new Response(null, { status: 401 })) as typeof fetch);
   await assert.rejects(failed.latestDefinition(), (error: unknown) => error instanceof FlowableHttpError && error.status === 401);
 });
+
+test("task listing fetches every Flowable page", async () => {
+  const starts: number[] = [];
+  const client = new FlowableClient({ baseUrl: "http://flowable:8080", user: "service", password: "secret" },
+    (async (url: string) => {
+      const params = new URL(url).searchParams;
+      const start = Number(params.get("start"));
+      starts.push(start);
+      assert.equal(params.get("size"), "200");
+      return Response.json({ total: 201, data: Array.from({ length: start === 0 ? 200 : 1 }, (_, index) => ({
+        id: `task-${start + index}`,
+      })) });
+    }) as typeof fetch);
+  const tasks = await client.queryTasks();
+  assert.equal(tasks.length, 201);
+  assert.equal(tasks.at(-1)?.id, "task-200");
+  assert.deepEqual(starts, [0, 200]);
+});

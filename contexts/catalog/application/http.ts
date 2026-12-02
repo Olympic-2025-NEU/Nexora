@@ -237,6 +237,8 @@ export function projectBatch(batch: BatchRecord) {
       lotId: batch.originLotId,
     },
     qualityStatus: batch.qualityStatus,
+    sourceLocalSupplierId: batch.sourceLocalSupplierId,
+    supplierLotCode: batch.supplierLotCode,
     ...(batch.manufacturedOn ? { manufacturedOn: batch.manufacturedOn } : {}),
     ...(batch.expiresOn ? { expiresOn: batch.expiresOn } : {}),
     version: batch.version,

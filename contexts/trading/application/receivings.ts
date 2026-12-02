@@ -10,7 +10,7 @@ import { bindExternalLotInTx, MappingError } from "@/contexts/federation/applica
 import { createTradingRepos } from "../infrastructure/prisma-repos";
 import { createAnnouncementService, type Announcement } from "./inbound-announcements";
 import { createPrismaAnnouncementSource } from "../infrastructure/inbound-announcements";
-import { ensureLocalBatchForPartnerLot } from "./partner-inbound-catalog";
+import { ensureLocalBatchForPartnerLot, inboundSourceKey } from "./partner-inbound-catalog";
 
 type Context = { tx: Prisma.TransactionClient; actor: Actor; requestId: string; emit(event: OutboxEventInput): void };
 export type ReceivingPorts = { audit(tx: Prisma.TransactionClient, input: { actorSub: string; action: string; id: string;
@@ -46,7 +46,7 @@ function scope(ctx: Context, warehouseId: string) {
 export function createReceivingService(ports: ReceivingPorts, instanceId: string) {
   const source = (ctx: Context) => createAnnouncementService(createPrismaAnnouncementSource(ctx.tx), instanceId);
   const repo = (ctx: Context) => createTradingRepos(ctx.tx);
-  async function mapping(ctx: Context, lot: Announcement["lots"][number], warehouseId: string, unit: string,
+  async function mapping(ctx: Context, message: Announcement, lot: Announcement["lots"][number], warehouseId: string, unit: string,
     preferredBatchId?: string) {
     scope(ctx, warehouseId);
     const warehouse = await repo(ctx).findWarehouse(warehouseId);
@@ -56,11 +56,12 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
       const preferred = await repo(ctx).findBatch(batchId);
       if (!preferred) throw new DomainError("BATCH_NOT_FOUND", 422);
       if (preferred.originIssuerInstanceId !== lot.originLot.issuerInstanceId ||
-          preferred.originLotId !== lot.originLot.lotId) {
+          preferred.originLotId !== lot.originLot.lotId ||
+          (preferred.inboundSourceKey && preferred.inboundSourceKey !== inboundSourceKey(message, lot))) {
         throw new DomainError("ORIGIN_MISMATCH", 422);
       }
     } else {
-      const ensured = await ensureLocalBatchForPartnerLot(ctx.tx, lot, ctx.actor.userId);
+      const ensured = await ensureLocalBatchForPartnerLot(ctx.tx, lot, ctx.actor.userId, message);
       batchId = ensured.id;
     }
     const batch = await repo(ctx).findBatch(batchId);
@@ -77,12 +78,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
   async function enrichLots(ctx: Context, message: Announcement) {
     return Promise.all(message.lots.map(async (lot) => {
       const local = await ctx.tx.batch.findUnique({
-        where: {
-          originIssuerInstanceId_originLotId: {
-            originIssuerInstanceId: lot.originLot.issuerInstanceId,
-            originLotId: lot.originLot.lotId,
-          },
-        },
+        where: { inboundSourceKey: inboundSourceKey(message, lot) },
         include: { product: { select: { id: true, name: true } }, variant: { select: { id: true, sku: true } } },
       });
       return {
@@ -207,7 +203,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
       const message = await source(ctx).resolveVerifiedAnnouncement(messageId);
       return Promise.all(message.lots.map(async (lot) => ({ sourceLineId: lot.sourceLineId,
         batches: await ctx.tx.batch.findMany({ where: {
-          originIssuerInstanceId: lot.originLot.issuerInstanceId, originLotId: lot.originLot.lotId },
+          inboundSourceKey: inboundSourceKey(message, lot) },
         select: { id: true, localCode: true, productVariantId: true } }) })));
     },
     async list(ctx: Context) {
@@ -227,7 +223,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         const inputLine = input.actualLines.find((line) => line.sourceLineId === lot.sourceLineId)!;
         const actual = quantity(inputLine.actualQuantity, lot.unit);
         if (actual.gt(new Decimal(lot.quantity))) throw new DomainError("OVER_RECEIPT", 422);
-        return { ...await mapping(ctx, lot, inputLine.warehouseId, inputLine.unit, inputLine.localBatchId),
+        return { ...await mapping(ctx, message, lot, inputLine.warehouseId, inputLine.unit, inputLine.localBatchId),
           actual, inputLine };
       }));
       const id = randomUUID();
@@ -279,7 +275,7 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         const actual = quantity(patch?.actualQuantity ?? line.actualQuantity!.toFixed(), lot.unit);
         if (actual.gt(line.quantity)) throw new DomainError("OVER_RECEIPT", 422);
         const warehouseId = patch?.warehouseId ?? line.warehouseId;
-        const valid = await mapping(ctx, lot, warehouseId, lot.unit, patch?.localBatchId ?? line.batchId);
+        const valid = await mapping(ctx, message, lot, warehouseId, lot.unit, patch?.localBatchId ?? line.batchId);
         return { line, actual, warehouseId, ...valid };
       }));
       if (!await repo(ctx).updateDraft(id, version, {})) throw new DomainError("VERSION_CONFLICT", 409);
@@ -316,12 +312,13 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
         const lot = message.lots.find((item) => item.sourceLineId === line.sourceLineRef)!;
         if (!line.quantity || !line.quantity.eq(lot.quantity) || !line.actualQuantity ||
           line.actualQuantity.lt(0) || line.actualQuantity.gt(line.quantity)) throw new DomainError("OVER_RECEIPT", 422);
-        const valid = await mapping(ctx, lot, line.warehouseId, lot.unit, line.batchId);
+        const valid = await mapping(ctx, message, lot, line.warehouseId, lot.unit, line.batchId);
         if (line.productId !== valid.batch.productId || line.productVariantId !== valid.batch.productVariantId ||
           line.uomId !== valid.uomId) throw new DomainError("BATCH_PRODUCT_MISMATCH", 422);
         return { line, lot, batch: valid.batch };
       }));
       const actual = prepared.reduce((sum, { line }) => sum.add(line.actualQuantity!), new Decimal(0));
+      await repo(ctx).assertFreshInboundLots(prepared.map(({ line }) => line.batchId));
       if (!doc.receivingDetail!.sentQuantity.eq(message.sentQuantity) ||
         actual.gt(doc.receivingDetail!.sentQuantity)) throw new DomainError("OVER_RECEIPT", 422);
       const reason = doc.receivingDetail!.discrepancyReason?.trim();

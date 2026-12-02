@@ -49,14 +49,16 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
     doc.lines.forEach((line) => scope(ctx, line.warehouseId));
     const [issue, destination, announcement, receipt] = await Promise.all([
       ctx.tx.document.findUnique({ where: { id: doc.transferDetail.linkedIssueId }, select: { documentNumber: true } }),
-      ctx.tx.partner.findUnique({ where: { id: doc.transferDetail.destinationPartnerId }, select: { issuerInstanceId: true } }),
+      ctx.tx.partner.findUnique({ where: { id: doc.transferDetail.destinationPartnerId },
+        select: { issuerInstanceId: true, displayName: true } }),
       ctx.tx.outboxMessage.findFirst({ where: { aggregateId: id, eventType: "transfer.announced.v1" } }),
       ctx.tx.businessReceipt.findUnique({ where: { transferId: id }, include: { lines: true } }),
     ]);
     return { id, documentNumber: doc.documentNumber, status: doc.status, version: doc.version,
       createdAt: doc.createdAt.toISOString(), confirmedAt: doc.confirmedAt?.toISOString() ?? null,
       note: doc.note, linkedIssueId: doc.transferDetail.linkedIssueId, linkedIssueNumber: issue?.documentNumber,
-      destinationPartnerId: doc.transferDetail.destinationPartnerId, recipientInstanceId: destination?.issuerInstanceId,
+      destinationPartnerId: doc.transferDetail.destinationPartnerId,
+      destinationPartnerName: destination?.displayName, recipientInstanceId: destination?.issuerInstanceId,
       deliveryState: doc.transferDetail.deliveryState,
       businessReceipt: receipt ? { receivedAt: receipt.receivedAt.toISOString(),
         sourceReceivingId: receipt.sourceReceivingId, sentQuantity: receipt.sentQuantity.toFixed(3),
@@ -82,6 +84,13 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
   };
   return {
     view,
+    async forIssue(ctx: Context, linkedIssueId: string) {
+      const existing = await ctx.tx.transferDetail.findFirst({
+        where: { linkedIssueId, document: { status: { not: "cancelled" } } },
+        select: { documentId: true },
+      });
+      return existing ? view(ctx, existing.documentId) : null;
+    },
     async options(ctx: Context) {
       const issues = await ctx.tx.document.findMany({ where: { documentType: "goods_issue", status: "confirmed",
         issuePurpose: "partner_transfer", transferIssues: { none: { document: { status: { not: "cancelled" } } } },
@@ -166,7 +175,7 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
       if (!updated) throw new DomainError("VERSION_CONFLICT", 409);
       const uoms = await ctx.tx.uom.findMany({ where: { id: { in: doc.lines.map((line) => line.uomId) } } });
       const batches = await ctx.tx.batch.findMany({ where: { id: { in: doc.lines.map((line) => line.batchId) } },
-        select: { id: true, originIssuerInstanceId: true, originLotId: true } });
+        select: { id: true, originIssuerInstanceId: true, originLotId: true, inboundSourceKey: true } });
       const products = await ctx.tx.product.findMany({
         where: { id: { in: [...new Set(doc.lines.map((line) => line.productId))] } },
         select: { id: true, name: true },
@@ -193,11 +202,23 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
       const mapped = await ctx.tx.identityMapping.findMany({ where: {
         localBatchId: { in: issue.lines.map((line) => line.batchId) } }, select: { localBatchId: true } });
       const mappedBatchIds = new Set(mapped.map((row) => row.localBatchId));
-      const importedIssueLines = issue.lines.filter((line) => mappedBatchIds.has(line.batchId));
-      const allocations = importedIssueLines.length ? await ctx.tx.issueSourceAllocation.findMany({
-        where: { issueLineId: { in: importedIssueLines.map((line) => line.id) } },
+      const localReceipts = mappedBatchIds.size ? await ctx.tx.documentLine.findMany({ where: {
+        batchId: { in: [...mappedBatchIds] },
+        document: { documentType: "goods_receipt", status: "confirmed" },
+      }, select: { batchId: true } }) : [];
+      const locallyReceivedBatchIds = new Set(localReceipts.map((row) => row.batchId));
+      const allocations = await ctx.tx.issueSourceAllocation.findMany({
+        where: { issueLineId: { in: issue.lines.map((line) => line.id) } },
         include: { sourceLine: { include: { document: { include: { receivingDetail: true } } } } },
-      }) : [];
+      });
+      const importedIssueLines = issue.lines.filter((line) => {
+        const batch = batches.find((row) => row.id === line.batchId);
+        if (batch?.inboundSourceKey) return true;
+        const selected = allocations.filter((row) => row.issueLineId === line.id);
+        if (selected.some((row) => row.sourceLine.document.documentType === "receiving_confirmation")) return true;
+        if (selected.some((row) => row.sourceLine.document.documentType === "goods_receipt")) return false;
+        return mappedBatchIds.has(line.batchId) && !locallyReceivedBatchIds.has(line.batchId);
+      });
       const inboundIds = new Set<string>();
       for (const line of importedIssueLines) {
         const selected = allocations.filter((row) => row.issueLineId === line.id);

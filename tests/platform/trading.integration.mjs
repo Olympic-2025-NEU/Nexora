@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaClient } from "@prisma/client";
 import trading from "../../contexts/trading/infrastructure/prisma-repos.ts";
+import dashboard from "../../contexts/traceability/infrastructure/lot-dashboard-repo.ts";
 const { createTradingRepos, TradingUniqueViolation } = trading;
+const { listLotDashboard } = dashboard;
 
 if (process.env.NEXORA_TEST_DB !== "1") throw new Error("Disposable database required");
 const connect = (url) => new PrismaClient({ datasources: { db: { url } } });
@@ -330,4 +332,53 @@ test("partial correction uniqueness and caller-owned repository transaction", as
   const duplicate = header("goods_receipt", { documentNumber: source.documentNumber });
   await assert.rejects(app.$transaction((tx) => createTradingRepos(tx).createDocument(duplicate)),
     (error) => error instanceof TradingUniqueViolation && error.constraint === "uq_trading_document_number");
+});
+
+test("each inbound shipment keeps a separate lot even with the same supplier and upstream code", async () => {
+  const firstSupplier = randomUUID(), secondSupplier = randomUUID();
+  for (const [id, name] of [[firstSupplier, "Source A"], [secondSupplier, "Source B"]]) {
+    await owner.localSupplier.create({ data: { id, code: randomUUID(), displayName: name,
+      createdBySub: "test-actor" } });
+  }
+  const sharedOrigin = randomUUID();
+  const batches = await Promise.all([firstSupplier, firstSupplier, secondSupplier].map(
+    (supplierId) => owner.batch.create({ data: { id: randomUUID(), productId: ids.product,
+      productVariantId: ids.variant, localCode: randomUUID(), originIssuerInstanceId: "source",
+      originLotId: sharedOrigin, sourceLocalSupplierId: supplierId,
+      supplierLotCode: "UPSTREAM-7", qualityStatus: "available", createdBySub: "test-actor" } })));
+  assert.equal(new Set(batches.map((batch) => batch.id)).size, 3);
+  await app.$transaction((tx) => createTradingRepos(tx).assertFreshInboundLots(
+    batches.map((batch) => batch.id)));
+
+  for (const batch of batches.slice(0, 2)) {
+    const doc = header();
+    await app.$transaction(async (tx) => {
+      await insertHeader(tx, doc);
+      await tx.$executeRaw`INSERT INTO trading.receipt_detail(document_id, local_supplier_id)
+        VALUES (${doc.id}::uuid, ${firstSupplier}::uuid)`;
+      await insertLine(tx, line(doc.id, { batchId: batch.id }));
+      await confirm(tx, doc.id);
+    });
+    await assert.rejects(app.$transaction((tx) => createTradingRepos(tx)
+      .assertFreshInboundLots([batch.id])), { code: "RECEIPT_LOT_ALREADY_USED" });
+  }
+  const dashboardPage = await listLotDashboard(app, { userId: "test-actor",
+    organizationId: "test-org", roles: ["administrator"], unitIds: [] },
+  { supplierId: firstSupplier, limit: 50 });
+  const shipments = dashboardPage.items.filter((item) =>
+    batches.slice(0, 2).some((batch) => batch.id === item.id));
+  assert.equal(shipments.length, 2);
+  assert.ok(shipments.every((item) => item.sourceName === "Source A" &&
+    item.traceState !== "legacy_mixed" && item.receiptNumber));
+  const historicalCount = await app.documentLine.count({ where: { batchId: ids.batch,
+    document: { status: "confirmed", documentType: "goods_receipt" } } });
+  assert.ok(historicalCount > 1);
+  const oldLot = await listLotDashboard(app, { userId: "test-actor",
+    organizationId: "test-org", roles: ["administrator"], unitIds: [] },
+  { batchId: ids.batch, limit: 1 });
+  assert.equal(oldLot.items[0]?.traceState, "legacy_mixed");
+  await app.$transaction((tx) => createTradingRepos(tx).assertFreshInboundLots([batches[2].id]));
+  await assert.rejects(app.$transaction((tx) => createTradingRepos(tx)
+    .assertFreshInboundLots([batches[2].id, batches[2].id])),
+  { code: "RECEIPT_LOT_ALREADY_USED" });
 });

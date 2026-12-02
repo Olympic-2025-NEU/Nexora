@@ -1607,6 +1607,22 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/trace/lots",
+      "auth": "protected",
+      "roles": [
+        "administrator",
+        "warehouse_staff",
+        "warehouse_manager",
+        "cashier",
+        "auditor"
+      ],
+      "scope": "resource",
+      "success": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/trace/status",
       "auth": "protected",
       "roles": [

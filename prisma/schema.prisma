@@ -190,11 +190,13 @@ model IdentityMapping {
   senderBatchId          String   @map("sender_batch_id")
   localBatchId           String   @map("local_batch_id") @db.Uuid
   sourceMessageId        String   @map("source_message_id") @db.Uuid
+  sourceLineId           String?  @map("source_line_id") @db.Uuid
   verificationState      String   @default("partner_asserted") @map("verification_state")
   localBatch             Batch     @relation(fields: [localBatchId], references: [id])
   sourceMessage          InboxMessage @relation(fields: [sourceMessageId], references: [id])
 
-  @@unique([senderInstanceId, senderBatchId, originIssuerInstanceId, originLotId], map: "uq_identity_sender_origin")
+  @@index([senderInstanceId, senderBatchId, originIssuerInstanceId, originLotId], map: "idx_identity_sender_origin")
+  @@unique([sourceMessageId, sourceLineId], map: "uq_identity_inbox_line")
   @@index([localBatchId], map: "idx_identity_local_batch")
   @@map("identity_mapping")
   @@schema("federation")
@@ -422,6 +424,7 @@ model LocalSupplier {
   createdBySub  String    @map("created_by_sub")
 
   receipts ReceiptDetail[]
+  batches  Batch[] @relation("BatchLocalSupplier")
 
   @@index([status, displayName], map: "idx_local_supplier_status_name")
   @@map("local_supplier")
@@ -661,11 +664,15 @@ model Batch {
   expiresOn              DateTime? @map("expires_on") @db.Date
   qualityStatus          String    @default("inspect") @map("quality_status")
   sourcePartnerId        String?   @map("source_partner_id") @db.Uuid
+  sourceLocalSupplierId  String?   @map("source_local_supplier_id") @db.Uuid
+  supplierLotCode        String?   @map("supplier_lot_code")
+  inboundSourceKey       String?   @unique @map("inbound_source_key")
   createdBySub           String?   @map("created_by_sub")
   createdByClientId      String?   @map("created_by_client_id")
 
   product  Product        @relation(fields: [productId], references: [id])
   variant  ProductVariant @relation(fields: [productVariantId], references: [id])
+  sourceLocalSupplier LocalSupplier? @relation("BatchLocalSupplier", fields: [sourceLocalSupplierId], references: [id])
   balances StockBalance[]
   movements StockMovement[]
   documentLines DocumentLine[]
@@ -678,7 +685,8 @@ model Batch {
 
   @@unique([productId, localCode])
   @@unique([productVariantId, localCode])
-  @@unique([originIssuerInstanceId, originLotId])
+  @@index([originIssuerInstanceId, originLotId], map: "idx_batch_origin")
+  @@index([productVariantId, sourceLocalSupplierId, supplierLotCode], map: "idx_batch_supplier_lot")
   @@unique([id, productId])
   @@unique([id, productVariantId])
   @@map("batch")

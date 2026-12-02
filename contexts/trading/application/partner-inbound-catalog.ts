@@ -24,6 +24,19 @@ function federationSource(lot: Lot) {
   return { instanceId: lot.product.instanceId, productId: lot.product.productId };
 }
 
+function partnerSku(lot: Lot, snapshotSku: string | null): string {
+  const source = federationSource(lot);
+  const prefix = `P-${createHash("sha256").update(`${source.instanceId}:${source.productId}`)
+    .digest("hex").slice(0, 12).toUpperCase()}`;
+  return `${prefix}-${(snapshotSku ?? "SKU").slice(0, 64 - prefix.length - 1)}`;
+}
+
+/** A transfer line, rather than the upstream origin lot, owns one local stock lot. */
+export function inboundSourceKey(message: { issuerInstanceId: string; messageId: string }, lot: Lot) {
+  return createHash("sha256").update(`${message.issuerInstanceId}:${message.messageId}:${lot.sourceLineId}`)
+    .digest("hex");
+}
+
 async function ensurePartnerCategory(tx: Tx, actorSub: string): Promise<string> {
   const existing = await tx.category.findUnique({ where: { code: PARTNER_CATEGORY_CODE } });
   if (existing && !existing.deletedAt) return existing.id;
@@ -82,6 +95,7 @@ export async function ensureLocalBatchForPartnerLot(
   tx: Tx,
   lot: Lot,
   actorSub: string,
+  message: { issuerInstanceId: string; messageId: string },
 ): Promise<{
   id: string;
   productId: string;
@@ -89,14 +103,8 @@ export async function ensureLocalBatchForPartnerLot(
   originIssuerInstanceId: string;
   originLotId: string;
 }> {
-  const existing = await tx.batch.findUnique({
-    where: {
-      originIssuerInstanceId_originLotId: {
-        originIssuerInstanceId: lot.originLot.issuerInstanceId,
-        originLotId: lot.originLot.lotId,
-      },
-    },
-  });
+  const sourceKey = inboundSourceKey(message, lot);
+  const existing = await tx.batch.findUnique({ where: { inboundSourceKey: sourceKey } });
   if (existing) {
     return {
       id: existing.id,
@@ -126,7 +134,7 @@ export async function ensureLocalBatchForPartnerLot(
         variants: {
           create: {
             id: randomUUID(),
-            sku: snap.sku || `PARTNER-${lot.product.productId.slice(0, 8).toUpperCase()}`,
+            sku: partnerSku(lot, snap.sku),
             isPrimary: true,
             createdBySub: actorSub,
             uoms: {
@@ -163,7 +171,7 @@ export async function ensureLocalBatchForPartnerLot(
       data: {
         id: randomUUID(),
         productId: product.id,
-        sku: snap.sku || `PARTNER-${lot.product.productId.slice(0, 8).toUpperCase()}`,
+        sku: partnerSku(lot, snap.sku),
         isPrimary: true,
         createdBySub: actorSub,
         uoms: {
@@ -178,11 +186,9 @@ export async function ensureLocalBatchForPartnerLot(
     });
   }
 
-  const localCode = `P-${createHash("sha256")
-    .update(`${lot.originLot.issuerInstanceId}:${lot.originLot.lotId}`)
-    .digest("hex")
-    .slice(0, 12)
-    .toUpperCase()}`;
+  const localCode = `P-${sourceKey.slice(0, 12).toUpperCase()}`;
+  const sourcePartner = await tx.partner.findUnique({
+    where: { issuerInstanceId: message.issuerInstanceId }, select: { id: true } });
 
   try {
     const batch = await tx.batch.create({
@@ -193,6 +199,8 @@ export async function ensureLocalBatchForPartnerLot(
         localCode,
         originIssuerInstanceId: lot.originLot.issuerInstanceId,
         originLotId: lot.originLot.lotId,
+        inboundSourceKey: sourceKey,
+        sourcePartnerId: sourcePartner?.id ?? null,
         qualityStatus: "inspect",
         createdBySub: actorSub,
       },
@@ -206,14 +214,7 @@ export async function ensureLocalBatchForPartnerLot(
     };
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "P2002") {
-      const raced = await tx.batch.findUniqueOrThrow({
-        where: {
-          originIssuerInstanceId_originLotId: {
-            originIssuerInstanceId: lot.originLot.issuerInstanceId,
-            originLotId: lot.originLot.lotId,
-          },
-        },
-      });
+      const raced = await tx.batch.findUniqueOrThrow({ where: { inboundSourceKey: sourceKey } });
       return {
         id: raced.id,
         productId: raced.productId,

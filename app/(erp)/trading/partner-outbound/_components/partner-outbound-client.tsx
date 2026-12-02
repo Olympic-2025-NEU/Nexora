@@ -50,6 +50,15 @@ type TransferOptions = {
   issues: { id: string; documentNumber: string }[];
   partners: { id: string; displayName: string; issuerInstanceId: string }[];
 };
+type Transfer = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  version: number;
+  note?: string | null;
+  destinationPartnerId: string;
+  destinationPartnerName?: string | null;
+};
 
 function mapDomainError(
   t: (key: string) => string,
@@ -62,6 +71,9 @@ function mapDomainError(
   }
   if (code === "APPROVAL_LINE_MISMATCH" || code === "APPROVAL_LINES_CHANGED") {
     return new Error(t("trading.errApprovalLinesChanged"));
+  }
+  if (code === "PARTNER_LINK_NOT_ACTIVE") {
+    return new Error(t("trading.partnerOutboundLinkInactive"));
   }
   if (status === 409 || code === "VERSION_CONFLICT") {
     return new Error(t("trading.errDocumentChanged"));
@@ -164,6 +176,7 @@ export function PartnerOutboundClient() {
   const [quantity, setQuantity] = useState("");
   const [selected, setSelected] = useState<Document | null>(null);
   const [transferEligible, setTransferEligible] = useState(false);
+  const [existingTransfer, setExistingTransfer] = useState<Transfer | null>(null);
   const [transferPartners, setTransferPartners] = useState<TransferOptions["partners"]>([]);
   const [createPartnerId, setCreatePartnerId] = useState("");
   const [destinationPartnerId, setDestinationPartnerId] = useState("");
@@ -274,35 +287,42 @@ export function PartnerOutboundClient() {
   useEffect(() => {
     const ready = selected?.status === "confirmed" && selected.purpose === "partner_transfer";
     if (!ready || !selected) {
-      startTransition(() => { setTransferEligible(false); });
+      startTransition(() => { setTransferEligible(false); setExistingTransfer(null); });
       return;
     }
     let cancelled = false;
-    void adminApi("/api/v1/transfers?options=1")
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = (await response.json()) as { data: TransferOptions };
+    void Promise.all([
+      adminApi("/api/v1/transfers?options=1"),
+      adminApi(`/api/v1/transfers?linkedIssueId=${encodeURIComponent(selected.id)}`),
+    ])
+      .then(async ([optionsResponse, existingResponse]) => {
+        if (!optionsResponse.ok) throw await responseError(optionsResponse, t);
+        if (!existingResponse.ok) throw await responseError(existingResponse, t);
+        const options = (await optionsResponse.json()) as { data: TransferOptions };
+        const existing = (await existingResponse.json()) as { data: Transfer[] };
+        const existingTransfer = existing.data[0] ?? null;
         if (!cancelled) {
-          setTransferEligible(body.data.issues.some((row) => row.id === selected.id));
-          setTransferPartners(body.data.partners ?? []);
+          setExistingTransfer(existingTransfer);
+          setTransferEligible(options.data.issues.some((row) => row.id === selected.id) ||
+            existingTransfer?.status === "draft");
+          setTransferPartners(options.data.partners ?? []);
           const fromNote = parseDestinationPartner(selected.note);
-          setDestinationPartnerId(
-            (current) =>
-              current ||
-              (fromNote && body.data.partners.some((p) => p.id === fromNote) ? fromNote : "") ||
-              body.data.partners?.[0]?.id ||
-              "",
-          );
-          setTransferNote(displayNote(selected.note));
+          setDestinationPartnerId(existingTransfer?.destinationPartnerId ||
+            (fromNote && options.data.partners.some((p) => p.id === fromNote) ? fromNote : "") ||
+            options.data.partners?.[0]?.id || "");
+          setTransferNote(displayNote(existingTransfer?.note ?? selected.note));
         }
       })
-      .catch(() => {
-        if (!cancelled) setTransferEligible(false);
+      .catch((err: Error) => {
+        if (!cancelled) {
+          setTransferEligible(false);
+          setError(err.message);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [selected]);
+  }, [selected, t]);
 
   async function moreSources() {
     if (!nextSourceCursor) return;
@@ -456,22 +476,34 @@ export function PartnerOutboundClient() {
   }
 
   async function createAndConfirmNotice() {
-    if (!selected || !destinationPartnerId) return;
+    if (!selected || (!existingTransfer && !destinationPartnerId)) return;
     setBusy(true);
     setError("");
     setNoticeMessage("");
     try {
-      const create = await adminApi("/api/v1/transfers", {
-        method: "POST",
-        headers: { "idempotency-key": crypto.randomUUID() },
-        body: JSON.stringify({
-          linkedIssueId: selected.id,
-          destinationPartnerId,
-          note: transferNote.trim() || undefined,
-        }),
-      });
-      if (!create.ok) throw await responseError(create, t);
-      const transfer = (await create.json()).data as { id: string; version: number; status: string };
+      let transfer = existingTransfer;
+      if (!transfer) {
+        const create = await adminApi("/api/v1/transfers", {
+          method: "POST",
+          headers: { "idempotency-key": crypto.randomUUID() },
+          body: JSON.stringify({
+            linkedIssueId: selected.id,
+            destinationPartnerId,
+            note: transferNote.trim() || undefined,
+          }),
+        });
+        if (create.ok) {
+          transfer = (await create.json()).data as Transfer;
+        } else {
+          const body = (await create.json()) as { error?: string };
+          if (body.error !== "TRANSFER_ALREADY_EXISTS") throw mapDomainError(t, body, create.status);
+          const lookup = await adminApi(`/api/v1/transfers?linkedIssueId=${encodeURIComponent(selected.id)}`);
+          if (!lookup.ok) throw await responseError(lookup, t);
+          transfer = ((await lookup.json()) as { data: Transfer[] }).data[0] ?? null;
+          if (!transfer) throw new Error(t("admin.loadFailed"));
+        }
+        setExistingTransfer(transfer);
+      }
       if (transfer.status === "draft") {
         const confirm = await adminApi(`/api/v1/transfers/${transfer.id}/confirm`, {
           method: "POST",
@@ -482,7 +514,10 @@ export function PartnerOutboundClient() {
           body: "{}",
         });
         if (!confirm.ok) throw await responseError(confirm, t);
+        const confirmed = (await confirm.json()).data as { status: string; version: number };
+        setExistingTransfer({ ...transfer, status: confirmed.status, version: confirmed.version });
       }
+      setTransferEligible(false);
       setNoticeMessage(t("trading.partnerOutboundNoticeSent"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.loadFailed"));
@@ -799,9 +834,17 @@ export function PartnerOutboundClient() {
               {t("trading.partnerOutboundNextApproved")}
             </p>
           ) : null}
-          {selected.status === "confirmed" && !transferEligible ? (
+          {selected.status === "confirmed" && !transferEligible && !existingTransfer ? (
             <p className="text-sm text-muted-foreground" role="status">
               {t("trading.partnerOutboundNextNotifyGate")}
+            </p>
+          ) : null}
+          {selected.status === "confirmed" && existingTransfer?.status === "confirmed" ? (
+            <p className="rounded-lg border border-emerald-600/30 bg-emerald-600/10 p-4 text-sm" role="status">
+              {t("trading.partnerOutboundAlreadySent")}{" "}
+              <Link className="font-semibold underline" href={`/trading/transfers/${existingTransfer.id}`}>
+                {existingTransfer.documentNumber}
+              </Link>
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -832,38 +875,50 @@ export function PartnerOutboundClient() {
               <Link href={`/trading/issues/${selected.id}`}>{t("trading.partnerOutboundOpenIssue")}</Link>
             </Button>
           </div>
-          {selected.status === "confirmed" && transferEligible && (
+          {selected.status === "confirmed" && transferEligible && existingTransfer?.status !== "confirmed" && (
             <div className="space-y-2 rounded-lg border border-primary/40 bg-muted/30 p-4">
               <p className="text-sm font-medium">{t("trading.partnerOutboundStepNotify")}</p>
-              <label className="block text-sm">
-                {t("trading.partnerOutboundRecipient")}
-                <NativeSelect
-                  className="mt-1"
-                  value={destinationPartnerId}
-                  onChange={(event) => setDestinationPartnerId(event.target.value)}
-                >
-                  <option value="">—</option>
-                  {transferPartners.map((partner) => (
-                    <option key={partner.id} value={partner.id}>
-                      {partner.displayName}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {t("trading.partnerOutboundRecipientHint")}
-                </span>
-              </label>
-              <label className="block text-sm">
-                {t("inbound.note")}
-                <Input
-                  className="mt-1"
-                  value={transferNote}
-                  onChange={(event) => setTransferNote(event.target.value)}
-                />
-              </label>
+              {existingTransfer?.status === "draft" ? (
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  {t("trading.partnerOutboundPendingNotice")}{" "}
+                  <Link className="font-semibold underline" href={`/trading/transfers/${existingTransfer.id}`}>
+                    {existingTransfer.documentNumber}
+                  </Link>
+                  {" · "}{t("trading.partnerOutboundRecipient")}: {existingTransfer.destinationPartnerName ?? "—"}
+                </p>
+              ) : (
+                <>
+                  <label className="block text-sm">
+                    {t("trading.partnerOutboundRecipient")}
+                    <NativeSelect
+                      className="mt-1"
+                      value={destinationPartnerId}
+                      onChange={(event) => setDestinationPartnerId(event.target.value)}
+                    >
+                      <option value="">—</option>
+                      {transferPartners.map((partner) => (
+                        <option key={partner.id} value={partner.id}>
+                          {partner.displayName}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {t("trading.partnerOutboundRecipientHint")}
+                    </span>
+                  </label>
+                  <label className="block text-sm">
+                    {t("inbound.note")}
+                    <Input
+                      className="mt-1"
+                      value={transferNote}
+                      onChange={(event) => setTransferNote(event.target.value)}
+                    />
+                  </label>
+                </>
+              )}
               <div className="flex flex-wrap gap-2">
-                <Button disabled={busy || !destinationPartnerId} onClick={() => void createAndConfirmNotice()}>
-                  {t("trading.partnerOutboundNotify")}
+                <Button disabled={busy || (!existingTransfer && !destinationPartnerId)} onClick={() => void createAndConfirmNotice()}>
+                  {t(existingTransfer ? "trading.partnerOutboundRetryNotice" : "trading.partnerOutboundNotify")}
                 </Button>
               </div>
             </div>
