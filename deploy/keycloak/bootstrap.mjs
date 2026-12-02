@@ -172,6 +172,21 @@ async function main() {
     }
   }
 
+  // Keep the first-login action order consistent on realms imported before this template.
+  // This changes realm priorities only; existing passwords, OTP credentials and user actions stay intact.
+  if (existing) {
+    for (const alias of ['CONFIGURE_TOTP', 'UPDATE_PASSWORD']) {
+      const desired = realm.requiredActions.find((action) => action.alias === alias);
+      if (!desired) throw new Error(`Missing required action ${alias} in realm template`);
+      const path = `/admin/realms/${realm.realm}/authentication/required-actions/${alias}`;
+      const current = await request(path, token);
+      if (current.priority !== desired.priority) {
+        await request(path, token, 'PUT', { ...current, priority: desired.priority });
+        changes++;
+      }
+    }
+  }
+
   await ensureJobRoles(token);
 
   if (existing) {
