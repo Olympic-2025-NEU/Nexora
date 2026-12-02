@@ -5,10 +5,11 @@ import { ResetPasswordClient } from "./ResetPasswordClient";
 
 function resolveAccountUrl(): string | null {
   const fromEnv = process.env.OIDC_ACCOUNT_URL?.trim();
-  if (fromEnv) return fromEnv;
-  const port = process.env.KEYCLOAK_HOST_PORT?.trim();
-  if (port) {
-    return `http://127.0.0.1:${port}/realms/nexora/account/`;
+  const base = fromEnv || (process.env.KEYCLOAK_HOST_PORT?.trim()
+    ? `http://127.0.0.1:${process.env.KEYCLOAK_HOST_PORT.trim()}/realms/nexora/account/`
+    : null);
+  if (base) {
+    return new URL("account-security/signing-in", `${base.replace(/\/$/, "")}/`).toString();
   }
   return null;
 }

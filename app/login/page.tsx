@@ -44,6 +44,8 @@ function LoginForm() {
       setError(t("auth.mfaRequired"));
     } else if (result.code === "ACCOUNT_SETUP_REQUIRED") {
       setError(t("auth.accountSetupRequired"));
+    } else if (result.code === "invalid_grant") {
+      setError(t("auth.invalidCredentialsOrOtp"));
     } else {
       setError(result.message);
     }

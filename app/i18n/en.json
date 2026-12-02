@@ -312,12 +312,13 @@
     "mfaSubmit": "Verify",
     "verifying": "Verifying…",
     "mfaRequired": "Enter a valid authenticator code.",
+    "invalidCredentialsOrOtp": "Check your password. If OTP is enabled on your account, enter a code from your authenticator app.",
     "forgot": "Reset password",
     "backHome": "Back to home",
     "logoutTitle": "Signing out…",
     "resetTitle": "Account security",
-    "resetBody": "Open account settings to reset your password or enable or disable an authenticator code.",
-    "resetOpen": "Open account settings",
+    "resetBody": "Under Signing in, add an authenticator app to enable OTP or remove it to disable OTP. This change applies only to your account.",
+    "resetOpen": "Open sign-in and OTP settings",
     "resetUnavailable": "Account console is not available from this environment. Contact your administrator."
   },
   "filters": {
