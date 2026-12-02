@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Suspense } from "react";
+import { io } from "next/cache";
 import { ResetPasswordClient } from "./ResetPasswordClient";
 
 function resolveAccountUrl(): string | null {
@@ -11,6 +13,15 @@ function resolveAccountUrl(): string | null {
   return null;
 }
 
-export default function ResetPasswordPage() {
+async function AccountSettings() {
+  await io();
   return <ResetPasswordClient accountUrl={resolveAccountUrl()} />;
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <AccountSettings />
+    </Suspense>
+  );
 }

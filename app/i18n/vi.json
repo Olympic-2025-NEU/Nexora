@@ -301,6 +301,10 @@
     "username": "Tên đăng nhập",
     "password": "Mật khẩu",
     "totp": "Mã xác thực",
+    "totpOptional": "Mã xác thực (nếu đã bật)",
+    "mfaOptionalHint": "Nhập mã từ ứng dụng xác thực nếu tài khoản đã bật OTP; nếu đã tắt thì để trống.",
+    "accountSetupRequired": "Tài khoản cần hoàn tất thiết lập bảo mật trong cài đặt tài khoản trước khi đăng nhập.",
+    "manageMfa": "Thiết lập hoặc quản lý OTP",
     "submit": "Đăng nhập",
     "signingIn": "Đang đăng nhập…",
     "mfaTitle": "Xác thực hai bước",
@@ -311,9 +315,9 @@
     "forgot": "Đặt lại mật khẩu",
     "backHome": "Về trang chủ",
     "logoutTitle": "Đang đăng xuất…",
-    "resetTitle": "Đặt lại mật khẩu",
-    "resetBody": "Đặt lại mật khẩu qua bảng điều khiển tài khoản. Mở liên kết bên dưới nếu quản trị viên đã cấu hình.",
-    "resetOpen": "Mở bảng điều khiển tài khoản",
+    "resetTitle": "Bảo mật tài khoản",
+    "resetBody": "Mở cài đặt tài khoản để đặt lại mật khẩu hoặc bật/tắt mã xác thực OTP.",
+    "resetOpen": "Mở cài đặt tài khoản",
     "resetUnavailable": "Bảng điều khiển tài khoản chưa khả dụng trong môi trường này. Liên hệ quản trị viên."
   },
   "filters": {

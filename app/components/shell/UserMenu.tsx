@@ -97,7 +97,7 @@ export function UserMenu({
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem asChild>
-              <Link href="/admin" className="cursor-pointer">
+              <Link href="/reset-password" className="cursor-pointer">
                 <Settings className="mr-2 h-4 w-4" />
                 {t("shell.accountSettings")}
               </Link>

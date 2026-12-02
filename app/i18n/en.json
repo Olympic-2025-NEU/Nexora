@@ -301,6 +301,10 @@
     "username": "Username",
     "password": "Password",
     "totp": "Authenticator code",
+    "totpOptional": "Authenticator code (if enabled)",
+    "mfaOptionalHint": "Enter a code from your authenticator app if OTP is enabled on your account; otherwise leave this blank.",
+    "accountSetupRequired": "Finish setting up account security before signing in.",
+    "manageMfa": "Set up or manage OTP",
     "submit": "Sign in",
     "signingIn": "Signing in…",
     "mfaTitle": "Two-factor authentication",
@@ -311,9 +315,9 @@
     "forgot": "Reset password",
     "backHome": "Back to home",
     "logoutTitle": "Signing out…",
-    "resetTitle": "Reset password",
-    "resetBody": "Password reset is handled in your account console. Open the link below if your administrator has published it.",
-    "resetOpen": "Open account console",
+    "resetTitle": "Account security",
+    "resetBody": "Open account settings to reset your password or enable or disable an authenticator code.",
+    "resetOpen": "Open account settings",
     "resetUnavailable": "Account console is not available from this environment. Contact your administrator."
   },
   "filters": {
