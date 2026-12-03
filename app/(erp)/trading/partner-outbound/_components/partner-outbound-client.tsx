@@ -35,7 +35,7 @@ type Document = {
     sources?: { sourceLineId: string; quantity: string }[];
   }[];
 };
-type Batch = { id: string; productVariantId: string; localCode: string; expiresOn?: string };
+type Batch = { id: string; productVariantId: string; localCode: string; qualityStatus: string; expiresOn?: string };
 type Variant = { id: string; label: string };
 type Balance = { warehouseId: string; batchId: string; quantity: string };
 type Uom = { uomId: string; factorToStockUom: string; isStockKeeping: boolean };
@@ -74,6 +74,9 @@ function mapDomainError(
   }
   if (code === "PARTNER_LINK_NOT_ACTIVE") {
     return new Error(t("trading.partnerOutboundLinkInactive"));
+  }
+  if (code === "BATCH_QUALITY_BLOCKED") {
+    return new Error(t("trading.partnerOutboundQualityBlocked"));
   }
   if (status === 409 || code === "VERSION_CONFLICT") {
     return new Error(t("trading.errDocumentChanged"));
@@ -353,7 +356,7 @@ export function PartnerOutboundClient() {
       }
       const qty = parseQty(quantity);
       if (!Number.isFinite(qty)) throw new Error(t("trading.lotAutoInsufficient"));
-      const variantBatches = batches
+      const stockedBatches = batches
         .filter((row) => row.productVariantId === variantId)
         .map((row) => ({
           ...row,
@@ -361,8 +364,16 @@ export function PartnerOutboundClient() {
             balances.find((b) => b.batchId === row.id && b.warehouseId === warehouseId)?.quantity ?? "0",
           ),
         }))
-        .filter((row) => Number.isFinite(row.balance) && row.balance > 0)
+        .filter((row) => Number.isFinite(row.balance) && row.balance > 0);
+      if (batchId && batches.find((row) => row.id === batchId)?.qualityStatus !== "available") {
+        throw new Error(t("trading.partnerOutboundQualityBlocked"));
+      }
+      const variantBatches = stockedBatches
+        .filter((row) => row.qualityStatus === "available")
         .sort((a, b) => (a.expiresOn ?? "9999-12-31").localeCompare(b.expiresOn ?? "9999-12-31"));
+      if (!batchId && !variantBatches.length && stockedBatches.length) {
+        throw new Error(t("trading.partnerOutboundQualityBlocked"));
+      }
       const stockUomId = uoms.find((unit) => unit.isStockKeeping)?.uomId ?? uomId;
       type IssueLine = {
         warehouseId: string;
@@ -795,7 +806,11 @@ export function PartnerOutboundClient() {
         </Button>
       </form>
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">
+        {error}{error === t("trading.partnerOutboundQualityBlocked") ? <>{" "}
+          <Link className="underline" href="/batches">{t("trading.partnerOutboundReviewLots")}</Link>
+        </> : null}
+      </p>}
       {noticeMessage && <p className="text-sm text-muted-foreground">{noticeMessage}</p>}
 
       {selected && (
