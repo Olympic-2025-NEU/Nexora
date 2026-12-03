@@ -22,13 +22,29 @@ export async function traceBackwardRoute(request: NextRequest, batchId: string):
       if (!["documentId", "depth", "limit", "cursor"].includes(key) || query.getAll(key).length !== 1)
         throw new DomainError("TRACE_QUERY_INVALID", 422);
     }
-    const result = await backwardTrace(createPrismaBackwardPort(getPrismaClient(), actor), actor, {
+    const db = getPrismaClient();
+    const result = await backwardTrace(createPrismaBackwardPort(db, actor), actor, {
       batchId, documentId: query.get("documentId") ?? undefined,
       depth: optionalInteger(query.get("depth"), "TRACE_QUERY_INVALID"),
       limit: optionalInteger(query.get("limit"), "TRACE_QUERY_INVALID"),
       cursor: query.get("cursor"),
     });
-    const response = ok(result, requestId);
+    const issuers = [...new Set([
+      ...result.nodes.map((node) => node.issuerInstanceId),
+      ...result.edges.flatMap((edge) => edge.missingRef ? [edge.missingRef.issuerInstanceId] : []),
+    ])];
+    const [organization, partners] = await Promise.all([
+      db.organization.findUnique({ where: { singletonSlot: 1 },
+        select: { instanceId: true, name: true } }),
+      db.partner.findMany({ where: { issuerInstanceId: { in: issuers } },
+        select: { issuerInstanceId: true, displayName: true } }),
+    ]);
+    const participantNames = Object.fromEntries(partners.map((partner) =>
+      [partner.issuerInstanceId, partner.displayName]));
+    if (organization && issuers.includes(organization.instanceId)) {
+      participantNames[organization.instanceId] = organization.name;
+    }
+    const response = ok({ ...result, participantNames }, requestId);
     response.headers.set("cache-control", "private, no-store");
     return response;
   } catch (error) { return mapRouteError(error, requestId); }

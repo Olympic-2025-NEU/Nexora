@@ -6,10 +6,12 @@ import { CircleAlert, CircleCheck, Clock3, MapPinned, Route } from "lucide-react
 import { adminApi } from "@/app/lib/admin-api";
 
 type Node = { eventId: string; eventType: string; occurredAt: string;
-  verificationState: string; issuerInstanceId: string; depth: number;
+  verificationState: string; issuerInstanceId: string; batchId: string | null; depth: number;
   source: { documentId: string | null } };
-type Graph = { nodes: Node[]; edges: { fromEventId: string; toEventId?: string }[];
-  gaps: { reason: string }[]; nextCursor?: string; truncated: boolean; asOf: string };
+type Graph = { nodes: Node[]; edges: { fromEventId: string; toEventId?: string;
+  missingRef?: { issuerInstanceId: string }; relation: string }[];
+  gaps: { reason: string }[]; nextCursor?: string; truncated: boolean; asOf: string;
+  participantNames: Record<string, string> };
 type Lot = { sourceName: string; productName: string; localCode: string;
   supplierLotCode: string | null; receivedAt: string | null };
 
@@ -32,6 +34,36 @@ const gapNames: Record<string, string> = {
   partner_summary_stale: "Thông tin đối tác cần được đồng bộ lại.",
   depth_limit: "Hành trình còn bước trước đó. Mở công cụ chuyên sâu để xem thêm.",
 };
+
+/** Follow the selected receipt's source links, preserving repeated visits to an enterprise. */
+function enterpriseRoute(graph: Graph, batchId: string, documentId: string) {
+  const receipt = graph.nodes.filter((node) => node.batchId === batchId &&
+    node.eventType === "trading.receiving.confirmed.v1" &&
+    (!documentId || node.source.documentId === documentId))
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
+  const start = receipt ?? graph.nodes.filter((node) => node.batchId === batchId &&
+    node.verificationState === "local_verified")
+    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))[0];
+  if (!start) return [];
+  const byId = new Map(graph.nodes.map((node) => [node.eventId, node]));
+  const stops = [{ issuer: start.issuerInstanceId, missing: false }];
+  const visited = new Set<string>();
+  let current: Node | undefined = start;
+  while (current && !visited.has(current.eventId) && visited.size < 30) {
+    visited.add(current.eventId);
+    const links = graph.edges.filter((edge) => edge.fromEventId === current!.eventId);
+    const link = links.find((edge) => edge.relation === "received_from") ??
+      links.find((edge) => edge.relation === "derived_from") ?? links[0];
+    if (!link) break;
+    const parent = link.toEventId ? byId.get(link.toEventId) : undefined;
+    const issuer = parent?.issuerInstanceId ?? link.missingRef?.issuerInstanceId;
+    if (!issuer) break;
+    if (issuer !== stops.at(-1)?.issuer) stops.push({ issuer, missing: !parent });
+    if (!parent) break;
+    current = parent;
+  }
+  return stops.reverse();
+}
 
 export function LotJourneyClient({ batchId, documentId }: { batchId: string; documentId: string }) {
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -74,6 +106,7 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
         nodes: [...new Map([...previous.nodes, ...body.data!.nodes].map((node) => [node.eventId, node])).values()],
         edges: [...previous.edges, ...body.data!.edges],
         gaps: [...new Map([...previous.gaps, ...body.data!.gaps].map((gap) => [gap.reason, gap])).values()],
+        participantNames: { ...previous.participantNames, ...body.data!.participantNames },
         nextCursor: body.data!.nextCursor, truncated: body.data!.truncated } : body.data!);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Chưa tải được phần tiếp theo."); }
     finally { setLoadingMore(false); }
@@ -81,6 +114,7 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
 
   const nodes = [...(graph?.nodes ?? [])].sort((a, b) =>
     a.occurredAt.localeCompare(b.occurredAt) || a.eventId.localeCompare(b.eventId));
+  const route = graph ? enterpriseRoute(graph, batchId, documentId) : [];
   const linkedIds = new Set(graph?.edges.flatMap((edge) =>
     [edge.fromEventId, ...(edge.toEventId ? [edge.toEventId] : [])]) ?? []);
 
@@ -97,6 +131,26 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
     {loading && <p role="status" className="mt-6 text-sm text-muted-foreground">Đang ghép các bước hành trình…</p>}
     {error && <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
     {graph && <>
+      <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-950/20">
+        <h3 className="font-semibold">Đường đi giữa các doanh nghiệp</h3>
+        {route.length ? <>
+          <ol className="mt-3 flex flex-wrap items-center gap-2" aria-label="Thứ tự doanh nghiệp đã giữ lô">
+            {route.map((stop, index) => <li key={`${stop.issuer}-${index}`} className="flex items-center gap-2">
+              {index > 0 && <span aria-hidden="true" className="text-blue-600">→</span>}
+              <span className={`rounded-lg border px-3 py-2 text-sm font-medium ${stop.missing
+                ? "border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                : "border-blue-200 bg-background text-foreground dark:border-blue-800"}`}>
+                {graph.participantNames[stop.issuer] ?? "Đơn vị chưa rõ tên"}
+                {stop.missing ? " · chờ đối chiếu" : ""}
+              </span>
+            </li>)}
+          </ol>
+          {route.some((stop) => stop.missing) && <p className="mt-3 text-xs text-amber-800 dark:text-amber-200">
+            Chặng đầu được khai báo trong thông báo của đối tác; liên kết chứng từ nguồn đang chờ đồng bộ.
+          </p>}
+        </> : <p className="mt-2 text-sm text-muted-foreground">Chưa có dữ liệu đường đi cho lô đang xem.</p>}
+      </div>
+      <h3 className="mt-7 font-semibold">Chi tiết các sự kiện truy xuất</h3>
       <ol className="relative mt-6 ml-3 border-l-2 border-blue-100 pl-7 dark:border-blue-900">
         {nodes.map((node, index) => <li key={node.eventId} className="relative pb-7 last:pb-0">
           <span className="absolute -left-[2.32rem] top-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-blue-200 bg-card text-[10px] font-semibold text-blue-700 dark:border-blue-800 dark:text-blue-200">{index + 1}</span>
@@ -111,7 +165,7 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><Clock3 className="h-4 w-4" aria-hidden="true" />
               {new Date(node.occurredAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPinned className="h-4 w-4" aria-hidden="true" />
-              {node.verificationState === "local_verified" ? "Đơn vị đang xem" : "Đối tác liên thông"}</p>
+              {graph.participantNames[node.issuerInstanceId] ?? "Đơn vị chưa rõ tên"}</p>
             <p className="mt-2 text-xs text-muted-foreground">{linkedIds.has(node.eventId)
               ? "Có liên kết truy xuất tới bước nguồn" : "Bước trong lịch sử lô; chưa xác nhận liên kết trực tiếp"}</p>
             {node.source.documentId && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">Mã chứng từ kỹ thuật</summary>
