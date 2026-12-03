@@ -11,7 +11,9 @@ type Node = { eventId: string; eventType: string; occurredAt: string;
 type Graph = { nodes: Node[]; edges: { fromEventId: string; toEventId?: string;
   missingRef?: { issuerInstanceId: string }; relation: string }[];
   gaps: { reason: string }[]; nextCursor?: string; truncated: boolean; asOf: string;
-  participantNames: Record<string, string> };
+  participantNames: Record<string, string>; currentInstanceId: string | null;
+  custodyTrail: { issuerInstanceId: string; organizationName: string;
+    transferId: string; occurredAt: string }[]; custodyTrailComplete: boolean };
 type Lot = { sourceName: string; productName: string; localCode: string;
   supplierLotCode: string | null; receivedAt: string | null };
 
@@ -114,7 +116,11 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
 
   const nodes = [...(graph?.nodes ?? [])].sort((a, b) =>
     a.occurredAt.localeCompare(b.occurredAt) || a.eventId.localeCompare(b.eventId));
-  const route = graph ? enterpriseRoute(graph, batchId, documentId) : [];
+  const carriedHistory = Boolean(graph?.custodyTrail?.length && graph.currentInstanceId);
+  const route = graph ? carriedHistory
+    ? [...graph.custodyTrail.map((hop) => ({ issuer: hop.issuerInstanceId, missing: false })),
+      { issuer: graph.currentInstanceId!, missing: false }]
+    : enterpriseRoute(graph, batchId, documentId) : [];
   const linkedIds = new Set(graph?.edges.flatMap((edge) =>
     [edge.fromEventId, ...(edge.toEventId ? [edge.toEventId] : [])]) ?? []);
 
@@ -147,6 +153,10 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
           </ol>
           {route.some((stop) => stop.missing) && <p className="mt-3 text-xs text-amber-800 dark:text-amber-200">
             Chặng đầu được khai báo trong thông báo của đối tác; liên kết chứng từ nguồn đang chờ đồng bộ.
+          </p>}
+          {carriedHistory && <p className="mt-3 text-xs text-muted-foreground">
+            Lịch sử các lần chuyển hàng được doanh nghiệp gửi kèm theo đúng lô này.
+            {!graph.custodyTrailComplete && " Một số chặng cũ chưa có dữ liệu để đối chiếu."}
           </p>}
         </> : <p className="mt-2 text-sm text-muted-foreground">Chưa có dữ liệu đường đi cho lô đang xem.</p>}
       </div>

@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import type { Actor } from "@/platform/identity/actor";
 import type { OutboxEventInput } from "@/platform/outbox/message";
 import { DomainError } from "@/platform/kernel/errors";
+import { FederationContractError, validateFederationEnvelope } from "@/contracts/events/federation";
 import { safeErrorCode } from "@/platform/observability/diagnostics";
 import { applyDocumentAction, InvalidTransitionError } from "../domain/document";
 import { createTradingRepos } from "../infrastructure/prisma-repos";
@@ -220,11 +221,13 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
         return mappedBatchIds.has(line.batchId) && !locallyReceivedBatchIds.has(line.batchId);
       });
       const inboundIds = new Set<string>();
+      const inboundByIssueLine = new Map<string, string>();
       for (const line of importedIssueLines) {
         const selected = allocations.filter((row) => row.issueLineId === line.id);
         if (!line.quantity || !selected.length ||
             !selected.reduce((sum, row) => sum.add(row.quantity), new Decimal(0)).eq(line.quantity))
           throw new DomainError("FEDERATION_SOURCE_ALLOCATION_REQUIRED", 422);
+        const sourceMessages = new Set<string>();
         for (const row of selected) {
           const receipt = row.sourceLine.document;
           if (receipt.status !== "confirmed" || receipt.documentType !== "receiving_confirmation" ||
@@ -232,24 +235,77 @@ export function createTransferService(ports: TransferPorts, instanceId: string) 
               !receipt.receivingDetail?.inboundMessageId)
             throw new DomainError("FEDERATION_SOURCE_ALLOCATION_INVALID", 422);
           inboundIds.add(receipt.receivingDetail.inboundMessageId);
+          sourceMessages.add(receipt.receivingDetail.inboundMessageId);
         }
+        if (sourceMessages.size !== 1) throw new DomainError("FEDERATION_SOURCE_ALLOCATION_INVALID", 422);
+        inboundByIssueLine.set(line.id, [...sourceMessages][0]!);
       }
       const upstreamInbox = inboundIds.size ? await ctx.tx.inboxMessage.findMany({
         where: { messageId: { in: [...inboundIds] }, eventType: "transfer.announced.v1" },
-        select: { issuerInstanceId: true, messageId: true, eventId: true } }) : [];
+        select: { id: true, issuerInstanceId: true, messageId: true, eventId: true, payload: true } }) : [];
       if (upstreamInbox.length !== inboundIds.size)
         throw new DomainError("FEDERATION_SOURCE_INBOX_MISSING", 422);
+      const inboxById = new Map(upstreamInbox.map((row) => [row.messageId, row]));
+      const mappings = upstreamInbox.length ? await ctx.tx.identityMapping.findMany({ where: {
+        sourceMessageId: { in: upstreamInbox.map((row) => row.id) },
+        localBatchId: { in: issue.lines.map((line) => line.batchId) },
+      }, select: { sourceMessageId: true, sourceLineId: true, localBatchId: true } }) : [];
+      const organization = await ctx.tx.organization.findUnique({ where: { singletonSlot: 1 },
+        select: { name: true } });
+      const upstreamPartners = upstreamInbox.length ? await ctx.tx.partner.findMany({ where: {
+        issuerInstanceId: { in: upstreamInbox.map((row) => row.issuerInstanceId) },
+      }, select: { issuerInstanceId: true, displayName: true } }) : [];
+      const upstreamNames = new Map(upstreamPartners.map((row) =>
+        [row.issuerInstanceId, row.displayName]));
       const upstreamReferences = upstreamInbox.map((row) => ({ issuerInstanceId: row.issuerInstanceId,
         messageId: row.messageId, eventId: row.eventId })).sort((a, b) =>
         a.issuerInstanceId.localeCompare(b.issuerInstanceId) || a.messageId.localeCompare(b.messageId));
       const occurredAt = updated.confirmedAt!.toISOString();
+      const forwardedLots = lots.map((lot, index) => {
+        const issueLineId = doc.lines[index]!.sourceIssueLineId!;
+        const inboundId = inboundByIssueLine.get(issueLineId);
+        let prior: Array<{ issuerInstanceId: string; organizationName: string;
+          transferId: string; occurredAt: string }> = [];
+        let complete = true;
+        if (inboundId) {
+          const inbox = inboxById.get(inboundId)!;
+          const source = inbox.payload as { occurredAt: string; sourceDocument: { id: string };
+            lots: Array<{ sourceLineId: string; originLot: { issuerInstanceId: string; lotId: string };
+              custodyTrail?: typeof prior; custodyTrailComplete?: boolean }> };
+          const matching = mappings.filter((row) => row.sourceMessageId === inbox.id &&
+            row.localBatchId === lot.senderBatch.batchId);
+          if (matching.length !== 1 || !matching[0]!.sourceLineId)
+            throw new DomainError("FEDERATION_SOURCE_ALLOCATION_INVALID", 422);
+          const sourceLot = source.lots.find((row) => row.sourceLineId === matching[0]!.sourceLineId);
+          if (!sourceLot || sourceLot.originLot.issuerInstanceId !== lot.originLot.issuerInstanceId ||
+              sourceLot.originLot.lotId !== lot.originLot.lotId)
+            throw new DomainError("FEDERATION_SOURCE_ALLOCATION_INVALID", 422);
+          prior = sourceLot.custodyTrail ?? [{ issuerInstanceId: inbox.issuerInstanceId,
+            organizationName: upstreamNames.get(inbox.issuerInstanceId) ?? inbox.issuerInstanceId,
+            transferId: source.sourceDocument.id, occurredAt: source.occurredAt }];
+          complete = sourceLot.custodyTrail
+            ? sourceLot.custodyTrailComplete !== false
+            : inbox.issuerInstanceId === lot.originLot.issuerInstanceId;
+        } else if (lot.originLot.issuerInstanceId !== instanceId) {
+          complete = false;
+        }
+        if (prior.length >= 100) throw new DomainError("TRACE_SUMMARY_TOO_LARGE", 422);
+        return { ...lot, custodyTrail: [...prior, { issuerInstanceId: instanceId,
+          organizationName: organization?.name?.trim().slice(0, 200) || instanceId,
+          transferId: id, occurredAt }], custodyTrailComplete: complete };
+      });
       const payload = { schemaVersion: "1.0", messageId: randomUUID(), eventId: randomUUID(),
         eventType: "transfer.announced.v1", issuerInstanceId: instanceId,
         recipientInstanceId: destination.issuerInstanceId, occurredAt, publishedAt: occurredAt,
         correlationId: doc.correlationId, causationId: issue.id,
-        sourceDocument: { type: "partner_transfer", id, version: updated.version }, lots,
+        sourceDocument: { type: "partner_transfer", id, version: updated.version }, lots: forwardedLots,
         upstreamReferences, evidence: [], sharingPolicyVersion: "v1",
         linkedIssueId: issue.id, sentQuantity: doc.lines.reduce((sum, line) => sum.add(line.quantity!), new Decimal(0)).toFixed() };
+      try { validateFederationEnvelope(JSON.stringify(payload)); }
+      catch (error) {
+        if (error instanceof FederationContractError) throw new DomainError(error.code, error.status);
+        throw error;
+      }
       ctx.emit({ aggregateType: "document", aggregateId: id, aggregateVersion: updated.version,
         eventType: "transfer.announced.v1", schemaVersion: "1", payload,
         destination: "federation", correlationId: doc.correlationId });
