@@ -19,6 +19,8 @@ type PortalView = {
     safetyStatus: "normal" | "investigating" | "quarantined" | "recalled";
     journey: { state: string; gaps: string[]; steps: {
       type: string; occurredAt: string; verificationState: string }[] } | null;
+    custodyRoute: string[];
+    custodyTrailComplete: boolean;
   }[];
   asOf: string;
 };

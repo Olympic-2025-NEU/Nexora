@@ -6,6 +6,7 @@ import { resolveUserActor } from "../../../composition/system";
 import { getPrismaClient } from "../../../platform/persistence/prisma";
 import { createPrismaBackwardPort } from "../infrastructure/backward-repo";
 import { backwardTrace } from "./backward";
+import { loadCustodyTrail } from "./custody-trail";
 
 function optionalInteger(value: string | null, code: string) {
   if (value === null) return undefined;
@@ -33,41 +34,22 @@ export async function traceBackwardRoute(request: NextRequest, batchId: string):
       ...result.nodes.map((node) => node.issuerInstanceId),
       ...result.edges.flatMap((edge) => edge.missingRef ? [edge.missingRef.issuerInstanceId] : []),
     ])];
-    const [organization, partners, mappings] = await Promise.all([
+    const [organization, partners, custody] = await Promise.all([
       db.organization.findUnique({ where: { singletonSlot: 1 },
         select: { instanceId: true, name: true } }),
       db.partner.findMany({ where: { issuerInstanceId: { in: issuers } },
         select: { issuerInstanceId: true, displayName: true } }),
-      db.identityMapping.findMany({ where: { localBatchId: batchId,
-        sourceMessage: { eventType: "transfer.announced.v1" } },
-        include: { sourceMessage: { select: { issuerInstanceId: true, payload: true } } },
-        take: 2 }),
+      loadCustodyTrail(db, batchId),
     ]);
     const participantNames = Object.fromEntries(partners.map((partner) =>
       [partner.issuerInstanceId, partner.displayName]));
     if (organization) {
       participantNames[organization.instanceId] = organization.name;
     }
-    let custodyTrail: Array<{ issuerInstanceId: string; organizationName: string;
-      transferId: string; occurredAt: string }> = [];
-    let custodyTrailComplete = false;
-    if (mappings.length === 1 && mappings[0]!.sourceLineId) {
-      const mapping = mappings[0]!;
-      const source = mapping.sourceMessage.payload as { sourceDocument?: { id?: string };
-        lots?: Array<{ sourceLineId?: string; custodyTrail?: typeof custodyTrail;
-          custodyTrailComplete?: boolean }> };
-      const lot = source.lots?.find((row) => row.sourceLineId === mapping.sourceLineId);
-      const trail = lot?.custodyTrail;
-      if (trail?.length && trail.at(-1)?.issuerInstanceId === mapping.sourceMessage.issuerInstanceId &&
-          trail.at(-1)?.transferId === source.sourceDocument?.id) {
-        custodyTrail = trail;
-        custodyTrailComplete = lot?.custodyTrailComplete !== false;
-        for (const hop of trail) participantNames[hop.issuerInstanceId] = hop.organizationName;
-      }
-    }
+    for (const hop of custody.hops) participantNames[hop.issuerInstanceId] = hop.organizationName;
     const response = ok({ ...result, participantNames,
       currentInstanceId: organization?.instanceId ?? null,
-      custodyTrail, custodyTrailComplete }, requestId);
+      custodyTrail: custody.hops, custodyTrailComplete: custody.complete }, requestId);
     response.headers.set("cache-control", "private, no-store");
     return response;
   } catch (error) { return mapRouteError(error, requestId); }

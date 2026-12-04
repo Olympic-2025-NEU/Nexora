@@ -15,6 +15,8 @@ type Line = {
   safetyStatus: "normal" | "investigating" | "quarantined" | "recalled";
   journey: { state: string; gaps: string[]; steps: {
     type: string; occurredAt: string; verificationState: string }[] } | null;
+  custodyRoute: string[];
+  custodyTrailComplete: boolean;
 };
 
 type PortalView = {
@@ -137,19 +139,30 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
               {line.expiresOn ? (
                 <p className="mt-3 text-xs text-slate-600">Hạn dùng: {line.expiresOn}</p>
               ) : null}
-              {line.originSummary ? (
-                <p className="mt-1 text-xs text-slate-600">Nguồn do người bán cung cấp: {line.originSummary}</p>
-              ) : null}
               {line.safetyStatus !== "normal" && <p className="mt-3 flex items-center gap-1 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"><CircleAlert className="h-4 w-4" />{line.safetyStatus === "recalled" ? "Lô đang được thu hồi" : "Lô cần được kiểm tra thêm"}</p>}
               <details className="group mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3" open={view.lines.length === 1}>
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-blue-800"><span className="flex items-center gap-2"><Route className="h-4 w-4" /> Xem hành trình lô</span><ChevronDown className="h-4 w-4 transition group-open:rotate-180" /></summary>
+                <div className="mt-4 rounded-xl border border-blue-100 bg-white p-4">
+                  <h3 className="text-sm font-semibold text-slate-800">Đường đi giữa các doanh nghiệp</h3>
+                  {line.custodyRoute.length ? (
+                    <ol className="mt-3 flex flex-wrap items-center gap-2" aria-label="Thứ tự doanh nghiệp đã giữ lô">
+                      {line.custodyRoute.map((name, index) => (
+                        <li key={`${line.lineKey}-${index}`} className="flex items-center gap-2">
+                          {index > 0 ? <span aria-hidden="true" className="text-blue-600">→</span> : null}
+                          <span className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-950">{name}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : <p className="mt-2 text-xs text-slate-600">Chưa xác định được đường đi của lô.</p>}
+                  {!line.custodyTrailComplete ? <p className="mt-3 text-xs text-amber-800">Một số chặng trước đó chưa có đủ dữ liệu để đối chiếu.</p> : null}
+                </div>
                 {line.journey?.steps.length ? <ol className="ml-3 mt-4 border-l-2 border-blue-100 pl-6">
                   {line.journey.steps.map((step, index) => <li key={`${step.type}-${step.occurredAt}-${index}`} className="relative pb-4 last:pb-0">
                     <span className="absolute -left-[1.94rem] top-0 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[9px] font-semibold text-white">{index + 1}</span>
                     <p className="text-sm font-medium">{eventNames[step.type] ?? "Bước truy xuất"}</p>
                     <p className="mt-0.5 text-xs text-slate-500">{new Date(step.occurredAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
                     <p className="mt-1 text-xs text-slate-600">{step.verificationState === "partner_asserted" ? "Thông tin do đối tác cung cấp" : step.verificationState === "confirmed" ? "Có chứng từ xác nhận" : "Chưa đầy đủ"}</p>
-                  </li>)}</ol> : <p className="mt-3 text-xs leading-5 text-slate-600">Hành trình chi tiết của lô này chưa được công bố. Thông tin nguồn ở trên chỉ là tóm tắt của người bán.</p>}
+                  </li>)}</ol> : <p className="mt-3 text-xs leading-5 text-slate-600">Các sự kiện và chứng từ chi tiết của lô này chưa được công bố.</p>}
                 {line.journey?.gaps.length ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Một số bước nguồn còn thiếu hoặc cần xác minh thêm.</p> : null}
               </details>
               <button

@@ -57,6 +57,7 @@ function fakeDb(options: {
     batch: {
       async findMany() {
         return [{ id: batchId, qualityStatus: options.qualityStatus ?? "available",
+          originIssuerInstanceId: "nexora-a", inboundSourceKey: null,
           passportProjection: null }];
       },
       async findUnique() {
@@ -67,6 +68,8 @@ function fakeDb(options: {
       },
     },
     passportPolicy: { async findMany() { return []; } },
+    organization: { async findUnique() { return { instanceId: "nexora-a", name: "Demo Co" }; } },
+    identityMapping: { async findMany() { return []; } },
     lotIncident: {
       async count() {
         return incidents.length;
