@@ -44,13 +44,15 @@ export async function applyTraceSummary(tx: Tx, inboxId: string,
   for (const key of keys) visit(key);
   if (targetLot.senderBatch.instanceId !== envelope.issuerInstanceId)
     throw new MappingError("SENDER_BATCH_ISSUER_MISMATCH", 422);
-  const mapping = await tx.identityMapping.findUnique({ where: {
-    senderInstanceId_senderBatchId_originIssuerInstanceId_originLotId: {
+  const mappings = await tx.identityMapping.findMany({ where: {
       senderInstanceId: targetLot.senderBatch.instanceId,
       senderBatchId: targetLot.senderBatch.batchId,
       originIssuerInstanceId: targetLot.originLot.issuerInstanceId,
       originLotId: targetLot.originLot.lotId,
-    } } });
+    } });
+  // A summary without a transfer-line reference cannot pick one of several
+  // physical receipts of the same upstream origin.
+  const mapping = mappings.length === 1 ? mappings[0] : null;
   if (!mapping) {
     await tx.inboxMessage.update({ where: { id: inboxId },
       data: { state: "pending_dependency", errorCode: "UNKNOWN_LOT_MAPPING" } });

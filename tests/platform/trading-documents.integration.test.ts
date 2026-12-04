@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { before, after, test } from "node:test";
 import { PrismaClient } from "@prisma/client";
-import { Decimal } from "@prisma/client/runtime/library";
 import { getPrismaClient } from "../../platform/persistence/prisma";
 import { createPrismaIdempotency } from "../../platform/http/idempotency";
 import { runCommand } from "../../platform/http/pipeline";
@@ -41,12 +40,21 @@ const stockUomId = "aaaaaaaa-0001-4000-8000-000000000001";
 const packUomId = randomUUID();
 const orgId = randomUUID();
 const actor: Actor = { userId: "receipt-creator", organizationId: "fixture-org", roles: ["warehouse_staff"], unitIds: [warehouseId] };
+const cashierActor: Actor = { ...actor, roles: ["cashier"] };
 process.env.NEXORA_ISSUER_INSTANCE_ID = "local-instance";
 const partnerId = randomUUID();
 const line = (quantity: string, uomId = stockUomId) => ({ warehouseId, productVariantId: variantId, batchId, quantity, uomId });
 const countLine = (batch: string, countedQuantity: string, uomId = stockUomId) => ({
   warehouseId, productVariantId: variantId, batchId: batch, countedQuantity, uomId,
 });
+
+async function freshLot() {
+  const id = randomUUID();
+  await owner.batch.create({ data: { id, productId, productVariantId: variantId,
+    localCode: randomUUID(), originIssuerInstanceId: "issuer", originLotId: randomUUID(),
+    qualityStatus: "available", createdBySub: "fixture" } });
+  return id;
+}
 
 before(async () => {
   await owner.organization.create({ data: { id: orgId, instanceId: randomUUID(), code: "TEST", name: "Trading fixture" } });
@@ -74,6 +82,11 @@ before(async () => {
   }
   await owner.partner.create({ data: { id: partnerId, issuerInstanceId: "remote-instance", code: randomUUID(),
     displayName: "Remote", createdBySub: "fixture" } });
+  await owner.partnerConnection.create({ data: { id: randomUUID(), partnerId,
+    endpointUrl: "https://partner.example/api/v1/federation/events",
+    outboundTokenUrl: "https://identity.example/token", outboundClientId: "client-a",
+    outboundSecretRef: "env:PARTNER_SECRET", outboundAudience: "partner-b",
+    inboundClientId: randomUUID(), status: "active" } });
 });
 after(async () => { await db.$disconnect(); await owner.$disconnect(); });
 
@@ -104,7 +117,7 @@ async function stockCommand<T>(action: string, body: unknown,
 
 async function saleCommand<T>(action: "create" | "confirm" | "cancel" | "read", body: unknown,
   work: (ctx: Parameters<ReturnType<typeof saleService>["create"]>[0]) => Promise<T>, key?: string,
-  actingActor: Actor = actor): Promise<T> {
+  actingActor: Actor = cashierActor): Promise<T> {
   return runCommand({ requestId: randomUUID() }, {
     authenticate: async () => actingActor, resolveTenant: async () => actingActor.organizationId,
     action: `trading:sale:${action}`, unitOfWork: tradingUnitOfWork,
@@ -165,7 +178,7 @@ test("sale from approved issue leaves 6 to 4 balance unchanged, one trace event;
   await saleCommand("cancel", { id: cancelled.id }, (ctx) => saleService().cancel(ctx, cancelled.id, cancelled.version));
   const sale = await saleCommand("create", {}, (ctx) => saleService().create(ctx, { linkedIssueId: source.id }));
   await assert.rejects(saleCommand("confirm", { id: sale.id }, (ctx) =>
-    saleService().confirm(ctx, sale.id, sale.version), randomUUID(), { ...actor, unitIds: [] }),
+    saleService().confirm(ctx, sale.id, sale.version), randomUUID(), { ...cashierActor, unitIds: [] }),
   { code: "WAREHOUSE_SCOPE_REQUIRED", httpStatus: 403 });
   const key = randomUUID();
   const confirm = () => saleCommand("confirm", { id: sale.id }, (ctx) => saleService().confirm(ctx, sale.id, sale.version), key);
@@ -324,23 +337,22 @@ test("issue submit creates one bridge request; unapproved confirm fails; cancel 
 });
 
 test("third movement failure rolls back earlier movements, balance, status, audit and outbox", async () => {
+  const lots = await Promise.all([freshLot(), freshLot(), freshLot()]);
   const receipt = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt",
-    { lines: [line("1"), line("1"), line("1")] }));
+    { lines: lots.map((lot) => ({ ...line("1"), batchId: lot })) }));
   let calls = 0;
   const fault = createDocumentService({ ...tradingPorts, async adjust(tx, input) {
     if (++calls === 3) throw new Error("injected third movement failure");
     return tradingPorts.adjust(tx, input);
   } });
-  const balanceBefore = (await db.stockBalance.findUniqueOrThrow({ where: {
-    warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3);
+  const balancesBefore = await db.stockBalance.count({ where: { batchId: { in: lots } } });
   await assert.rejects(command("confirm", { id: receipt.id }, (ctx) =>
     fault.action(ctx, "goods_receipt", receipt.id, "confirm", receipt.version)),
   /injected third movement failure/);
   assert.equal(calls, 3);
   assert.equal((await db.document.findUniqueOrThrow({ where: { id: receipt.id } })).status, "draft");
   assert.equal(await db.stockMovement.count({ where: { sourceLineId: { in: receipt.lines.map((row) => row.id) } } }), 0);
-  assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-    warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), balanceBefore);
+  assert.equal(await db.stockBalance.count({ where: { batchId: { in: lots } } }), balancesBefore);
   assert.equal(await db.auditLog.count({ where: { targetId: receipt.id, action: "trading.document.confirm" } }), 0);
   assert.equal(await db.outboxMessage.count({ where: { aggregateId: receipt.id } }), 0);
 });
@@ -382,26 +394,24 @@ async function approve(id: string, decision: "approved" | "rejected" = "approved
   throw new Error("Decision was not reconciled before timeout");
 }
 
-async function issue(quantity: string, count = 1, purpose: "other" | "partner_transfer" = "other") {
+async function issue(quantity: string, count = 1, purpose: "other" | "partner_transfer" = "other",
+  lot = batchId) {
   const doc = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_issue",
-    { purpose, lines: Array.from({ length: count }, () => line(quantity)) }), undefined, "goods_issue");
+    { purpose, lines: Array.from({ length: count }, () => ({ ...line(quantity), batchId: lot })) }), undefined, "goods_issue");
   await command("submit", { id: doc.id }, (ctx) => tradingService.action(ctx,
     "goods_issue", doc.id, "submit", doc.version), undefined, "goods_issue");
   await approve(doc.id);
   return { ...doc, version: doc.version + 2 };
 }
 
-test("P08 explicit issue allocation keeps two confirmed receipt sources and rejects overclaim", {
+test("P08 explicit issue allocation keeps separate receipt lots and rejects overclaim", {
   timeout: 120_000,
 }, async () => {
-  const lot = randomUUID();
-  await owner.batch.create({ data: { id: lot, productId, productVariantId: variantId,
-    localCode: randomUUID(), originIssuerInstanceId: "issuer", originLotId: randomUUID(),
-    qualityStatus: "available", createdBySub: "fixture" } });
+  const lots = await Promise.all([freshLot(), freshLot()]);
   const receipts: { id: string; version: number; lines: { id: string }[] }[] = [];
   for (let index = 0; index < 2; index++) {
     const receipt = await command("create", {}, (ctx) => tradingService.create(ctx,
-      "goods_receipt", { lines: [{ ...line("5"), batchId: lot }] }));
+      "goods_receipt", { lines: [{ ...line("5"), batchId: lots[index]! }] }));
     await command("confirm", { id: receipt.id }, (ctx) => tradingService.action(ctx,
       "goods_receipt", receipt.id, "confirm", receipt.version), randomUUID());
     receipts.push(receipt);
@@ -409,7 +419,7 @@ test("P08 explicit issue allocation keeps two confirmed receipt sources and reje
   const sources = [{ sourceLineId: receipts[0]!.lines[0]!.id, quantity: "2" },
     { sourceLineId: receipts[1]!.lines[0]!.id, quantity: "4" }];
   await assert.rejects(command("create", {}, (ctx) => tradingService.create(ctx,
-    "goods_issue", { purpose: "other", lines: [{ ...line("6"), batchId: lot,
+    "goods_issue", { purpose: "other", lines: [{ ...line("2"), batchId: lots[0]!,
       sources: [{ ...sources[0], quantity: "1" }] }] }), undefined, "goods_issue"),
   { code: "ISSUE_SOURCE_INCOMPLETE" });
   await assert.rejects(command("create", {}, (ctx) => tradingService.create(ctx,
@@ -417,30 +427,32 @@ test("P08 explicit issue allocation keeps two confirmed receipt sources and reje
       sources: [{ sourceLineId: receipts[0]!.lines[0]!.id, quantity: "1" }] }] }),
   undefined, "goods_issue"), { code: "ISSUE_SOURCE_INVALID" });
   const draft = await command("create", {}, (ctx) => tradingService.create(ctx,
-    "goods_issue", { purpose: "other", lines: [{ ...line("6"), batchId: lot,
-      sources }] }), undefined, "goods_issue");
+    "goods_issue", { purpose: "other", lines: lots.map((lot, index) => ({
+      ...line(index === 0 ? "2" : "4"), batchId: lot, sources: [sources[index]!],
+    })) }), undefined, "goods_issue");
   const issue = await command("edit", { id: draft.id }, (ctx) => tradingService.edit(ctx,
-    "goods_issue", draft.id, draft.version, { lines: [{ ...line("6"), batchId: lot,
-      sources }] }), undefined, "goods_issue");
+    "goods_issue", draft.id, draft.version, { lines: lots.map((lot, index) => ({
+      ...line(index === 0 ? "2" : "4"), batchId: lot, sources: [sources[index]!],
+    })) }), undefined, "goods_issue");
   assert.equal(await db.issueSourceAllocation.count({ where: { issueLineId: draft.lines[0]!.id } }), 0);
-  assert.deepEqual(issue.lines[0]!.sources.map((row) => row.quantity), ["2.000", "4.000"]);
+  assert.deepEqual(issue.lines.map((row) => row.sources[0]?.quantity), ["2.000", "4.000"]);
   await command("submit", { id: issue.id }, (ctx) => tradingService.action(ctx,
     "goods_issue", issue.id, "submit", issue.version), undefined, "goods_issue");
   await approve(issue.id);
   await command("confirm", { id: issue.id }, (ctx) => tradingService.action(ctx,
     "goods_issue", issue.id, "confirm", issue.version + 2), randomUUID(), "goods_issue");
-  assert.equal((await db.stockBalance.findUniqueOrThrow({ where: { warehouseId_batchId: {
-    warehouseId, batchId: lot } } })).quantity.toFixed(3), "4.000");
-  assert.equal(await db.issueSourceAllocation.count({ where: { issueLineId: issue.lines[0]!.id } }), 2);
-  const options = await listIssueSources(db, actor, lot, warehouseId);
-  assert.equal(options.items.find((row) => row.sourceLineId === receipts[0]!.lines[0]!.id)?.availableQuantity,
-    "3.000");
-  assert.equal(options.items.find((row) => row.sourceLineId === receipts[1]!.lines[0]!.id)?.availableQuantity,
-    "1.000");
-  await assert.rejects(listIssueSources(db, { ...actor, unitIds: [] }, lot, warehouseId),
+  for (let index = 0; index < 2; index++) {
+    assert.equal((await db.stockBalance.findUniqueOrThrow({ where: { warehouseId_batchId: {
+      warehouseId, batchId: lots[index]! } } })).quantity.toFixed(3), index === 0 ? "3.000" : "1.000");
+    const options = await listIssueSources(db, actor, lots[index]!, warehouseId);
+    assert.equal(options.items.find((row) => row.sourceLineId === receipts[index]!.lines[0]!.id)?.availableQuantity,
+      index === 0 ? "3.000" : "1.000");
+  }
+  assert.equal(await db.issueSourceAllocation.count({ where: { issueLineId: { in: issue.lines.map((row) => row.id) } } }), 2);
+  await assert.rejects(listIssueSources(db, { ...actor, unitIds: [] }, lots[0]!, warehouseId),
     { code: "WAREHOUSE_SCOPE_REQUIRED" });
   const over = await command("create", {}, (ctx) => tradingService.create(ctx,
-    "goods_issue", { purpose: "other", lines: [{ ...line("4"), batchId: lot,
+    "goods_issue", { purpose: "other", lines: [{ ...line("4"), batchId: lots[0]!,
       sources: [{ sourceLineId: receipts[0]!.lines[0]!.id, quantity: "4" }] }] }),
   undefined, "goods_issue");
   await command("submit", { id: over.id }, (ctx) => tradingService.action(ctx,
@@ -448,13 +460,18 @@ test("P08 explicit issue allocation keeps two confirmed receipt sources and reje
   await approve(over.id);
   await assert.rejects(command("confirm", { id: over.id }, (ctx) => tradingService.action(ctx,
     "goods_issue", over.id, "confirm", over.version + 2), randomUUID(), "goods_issue"),
-  { code: "ISSUE_SOURCE_OVERALLOCATED", httpStatus: 409 });
+  { code: "INSUFFICIENT_STOCK", httpStatus: 422 });
   assert.equal((await db.document.findUniqueOrThrow({ where: { id: over.id } })).status, "approved");
 });
 
 test("approved issue 12 posts once; two issues race for remaining stock with real bridge decisions",
   { timeout: 120_000 }, async () => {
-    const first = await issue("12", 1, "partner_transfer");
+    const initialLot = await freshLot();
+    const initialReceipt = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt",
+      { lines: [{ ...line("20"), batchId: initialLot }] }));
+    await command("confirm", { id: initialReceipt.id }, (ctx) => tradingService.action(ctx,
+      "goods_receipt", initialReceipt.id, "confirm", initialReceipt.version), randomUUID());
+    const first = await issue("12", 1, "partner_transfer", initialLot);
     const confirmed = await command("confirm", { id: first.id }, (ctx) => tradingService.action(ctx,
       "goods_issue", first.id, "confirm", first.version), randomUUID(), "goods_issue");
     assert.equal(confirmed.status, "confirmed");
@@ -462,7 +479,7 @@ test("approved issue 12 posts once; two issues race for remaining stock with rea
     assert.equal(await db.outboxMessage.count({ where: { aggregateId: first.id,
       eventType: "trading.issue.confirmed.v1" } }), 1);
     assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-      warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), "8.000");
+      warehouseId_batchId: { warehouseId, batchId: initialLot } } })).quantity.toFixed(3), "8.000");
     assert.equal(await db.stockMovement.count({ where: { sourceLineId: first.lines[0]!.id } }), 1);
     const transfer = await transferCommand("create", { linkedIssueId: first.id, destinationPartnerId: partnerId },
       (ctx) => transferService().create(ctx, { linkedIssueId: first.id, destinationPartnerId: partnerId }));
@@ -471,15 +488,16 @@ test("approved issue 12 posts once; two issues race for remaining stock with rea
       (ctx) => transferService().confirm(ctx, transfer.id, transfer.version), randomUUID());
     assert.equal(await db.stockMovement.count(), movementCount);
     assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-      warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), "8.000");
+      warehouseId_batchId: { warehouseId, batchId: initialLot } } })).quantity.toFixed(3), "8.000");
     assert.equal(await db.outboxMessage.count({ where: { aggregateId: transfer.id,
       eventType: "transfer.announced.v1" } }), 1);
+    const replenishmentLot = await freshLot();
     const replenishment = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt",
-      { lines: [line("12")] }));
+      { lines: [{ ...line("12"), batchId: replenishmentLot }] }));
     await command("confirm", { id: replenishment.id }, (ctx) => tradingService.action(ctx,
       "goods_receipt", replenishment.id, "confirm", replenishment.version), randomUUID());
-    const second = await issue("12");
-    const third = await issue("12");
+    const second = await issue("12", 1, "other", replenishmentLot);
+    const third = await issue("12", 1, "other", replenishmentLot);
     let entered = 0;
     let release!: () => void;
     const barrier = new Promise<void>((resolve) => { release = resolve; });
@@ -495,7 +513,9 @@ test("approved issue 12 posts once; two issues race for remaining stock with rea
     assert.equal(race.filter((result) => result.status === "rejected" &&
       result.reason.code === "INSUFFICIENT_STOCK").length, 1);
     assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-      warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), "8.000");
+      warehouseId_batchId: { warehouseId, batchId: initialLot } } })).quantity.toFixed(3), "8.000");
+    assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
+      warehouseId_batchId: { warehouseId, batchId: replenishmentLot } } })).quantity.toFixed(3), "0.000");
     for (const doc of [second, third]) {
       const status = (await db.document.findUniqueOrThrow({ where: { id: doc.id } })).status;
       assert.equal(await db.stockMovement.count({ where: { sourceLineId: doc.lines[0]!.id } }),
@@ -505,16 +525,21 @@ test("approved issue 12 posts once; two issues race for remaining stock with rea
 
 test("two lines of 5 on same batch fail against total balance 8, without partial postings",
   { timeout: 120_000 }, async () => {
-    const doc = await issue("5", 2);
+    const lot = await freshLot();
+    const receipt = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt",
+      { lines: [{ ...line("8"), batchId: lot }] }));
+    await command("confirm", { id: receipt.id }, (ctx) => tradingService.action(ctx,
+      "goods_receipt", receipt.id, "confirm", receipt.version), randomUUID());
+    const doc = await issue("5", 2, "other", lot);
     const before = (await db.stockBalance.findUniqueOrThrow({ where: {
-      warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3);
+      warehouseId_batchId: { warehouseId, batchId: lot } } })).quantity.toFixed(3);
     await assert.rejects(command("confirm", { id: doc.id }, (ctx) => tradingService.action(ctx,
       "goods_issue", doc.id, "confirm", doc.version), randomUUID(), "goods_issue"),
     (error: unknown) => error instanceof Error && "code" in error && error.code === "INSUFFICIENT_STOCK" &&
       "requested" in error && error.requested === "10.000" &&
       "available" in error && error.available === "8.000");
     assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-      warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), before);
+      warehouseId_batchId: { warehouseId, batchId: lot } } })).quantity.toFixed(3), before);
     assert.equal((await db.document.findUniqueOrThrow({ where: { id: doc.id } })).status, "approved");
     assert.equal(await db.stockMovement.count({ where: { sourceLineId: { in: doc.lines.map((row) => row.id) } } }), 0);
   });
@@ -596,13 +621,14 @@ test("expired and quarantined batches reject receipt confirmation with typed 422
 });
 
 test("two reversed multi-batch issues lock in same order and only one can confirm", { timeout: 120_000 }, async () => {
+  const lots = await Promise.all([freshLot(), freshLot()]);
   const receipt = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt", {
-    lines: [line("20"), { ...line("20"), batchId: emptyBatchId }],
+    lines: lots.map((lot) => ({ ...line("20"), batchId: lot })),
   }));
   await command("confirm", { id: receipt.id }, (ctx) => tradingService.action(ctx,
     "goods_receipt", receipt.id, "confirm", receipt.version), randomUUID());
   const make = async (reversed: boolean) => {
-    const lines = [line("12"), { ...line("12"), batchId: emptyBatchId }];
+    const lines = lots.map((lot) => ({ ...line("12"), batchId: lot }));
     const doc = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_issue", {
       purpose: "other", lines: reversed ? lines.reverse() : lines,
     }), undefined, "goods_issue");
@@ -781,7 +807,10 @@ test("isolated engine upgrade keeps v1 and v2 decisions bound to their own issue
   const first = await make();
   assert.equal(first.row.flowableDefinitionVersion, 1);
   const source = readFileSync("deploy/flowable/processes/goods-issue-approval.bpmn20.xml", "utf8");
-  const fixture = source.replace('name="Goods Issue Approval"', 'name="Goods Issue Approval v2"');
+  const fixture = source
+    .replace('name="Goods Issue Approval"', 'name="Goods Issue Approval v2"')
+    .replace('flowable:candidateGroups="warehouse_manager,administrator"',
+      'flowable:candidateGroups="issue_approver"');
   assert.notEqual(fixture, source);
   const form = new FormData();
   form.set("deploymentName", "fixture-goods-issue-v2");
@@ -807,8 +836,9 @@ test("isolated engine upgrade keeps v1 and v2 decisions bound to their own issue
 });
 
 test("concurrent receipt confirms on same document return one 409, not a raw immutable-line error", async () => {
+  const lot = await freshLot();
   const doc = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt", {
-    lines: [line("1", packUomId)],
+    lines: [{ ...line("1", packUomId), batchId: lot }],
   }));
   const results = await Promise.allSettled([0, 1].map(() => command("confirm", { id: doc.id },
     (ctx) => tradingService.action(ctx, "goods_receipt", doc.id, "confirm", doc.version), randomUUID())));
@@ -819,8 +849,13 @@ test("concurrent receipt confirms on same document return one 409, not a raw imm
 });
 
 async function transferIssue() {
+  const lot = await freshLot();
+  const receipt = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt",
+    { lines: [{ ...line("1"), batchId: lot }] }));
+  await command("confirm", { id: receipt.id }, (ctx) => tradingService.action(ctx,
+    "goods_receipt", receipt.id, "confirm", receipt.version), randomUUID());
   const doc = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_issue",
-    { purpose: "partner_transfer", lines: [line("1")] }), undefined, "goods_issue");
+    { purpose: "partner_transfer", lines: [{ ...line("1"), batchId: lot }] }), undefined, "goods_issue");
   await command("submit", { id: doc.id }, (ctx) => tradingService.action(ctx,
     "goods_issue", doc.id, "submit", doc.version), undefined, "goods_issue");
   await approve(doc.id);
@@ -844,6 +879,9 @@ test("transfer copies all issue lines; cancellation frees issue without deleting
   const service = transferService();
   const input = { linkedIssueId: issue.id, destinationPartnerId: partnerId };
   const first = await transferCommand("create", input, (ctx) => service.create(ctx, input));
+  const forIssue = () => db.$transaction((tx) => service.forIssue({ tx, actor,
+    requestId: randomUUID(), emit: () => {} }, issue.id));
+  assert.equal((await forIssue())?.id, first.id);
   assert.equal(first.lines.length, issue.lines.length);
   assert.equal(first.lines[0]!.sourceIssueLineId, issue.lines[0]!.id);
   assert.equal(first.lines[0]!.quantity, "1.000");
@@ -851,12 +889,15 @@ test("transfer copies all issue lines; cancellation frees issue without deleting
   await assert.rejects(transferCommand("create", input, (ctx) => service.create(ctx, input)),
     { code: "TRANSFER_ALREADY_EXISTS", httpStatus: 409 });
   await transferCommand("cancel", { id: first.id }, (ctx) => service.cancel(ctx, first.id, first.version));
+  assert.equal(await forIssue(), null);
   const next = await transferCommand("create", input, (ctx) => service.create(ctx, input));
   assert.notEqual(next.id, first.id);
+  assert.equal((await forIssue())?.id, next.id);
   assert.equal((await db.transferDetail.findMany({ where: { linkedIssueId: issue.id } })).length, 2);
   const confirmed = await transferCommand("confirm", { id: next.id, version: next.version },
     (ctx) => service.confirm(ctx, next.id, next.version), randomUUID());
   assert.equal(confirmed.status, "confirmed");
+  assert.equal((await forIssue())?.status, "confirmed");
   assert.deepEqual(confirmed.movementIds, []);
   const announcement = await db.outboxMessage.findFirstOrThrow({ where: { aggregateId: next.id } });
   assert.equal(announcement.eventType, "transfer.announced.v1");
@@ -922,11 +963,6 @@ test("offline dispatcher retains frozen envelope; replay and concurrency never d
   assert.equal(held.attemptCount, 1);
   assert.deepEqual(held.payload, row.payload);
   assert.equal(await db.outboxMessage.count({ where: { aggregateId: doc.id } }), 2);
-  await db.partnerConnection.create({ data: { id: randomUUID(), partnerId,
-    endpointUrl: "https://partner.example/api/v1/federation/events",
-    outboundTokenUrl: "https://identity.example/token", outboundClientId: "client-a",
-    outboundSecretRef: "env:PARTNER_SECRET", outboundAudience: "partner-b",
-    inboundClientId: randomUUID(), status: "active" } });
   await db.$executeRaw`UPDATE platform.outbox_message SET next_attempt_at = now() - interval '1 second'
     WHERE id = ${row.id}::uuid`;
   const send = createFederationOutboundHandler(db, "local-instance", {
@@ -1001,11 +1037,13 @@ function receivingCommand<T>(action: "create" | "update" | "confirm" | "cancel",
 test("G07 seeded real announcement: receipt20, approved issue12, transfer, actual10, held reply without ACK", {
   timeout: 120_000,
 }, async () => {
-  const supply = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt", { lines: [line("20")] }));
+  const lot = await freshLot();
+  const supply = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_receipt",
+    { lines: [{ ...line("20"), batchId: lot }] }));
   await command("confirm", { id: supply.id }, (ctx) => tradingService.action(ctx,
     "goods_receipt", supply.id, "confirm", supply.version), randomUUID());
   const sent = await command("create", {}, (ctx) => tradingService.create(ctx, "goods_issue", {
-    purpose: "partner_transfer", lines: [line("12")],
+    purpose: "partner_transfer", lines: [{ ...line("12"), batchId: lot }],
   }), undefined, "goods_issue");
   await command("submit", { id: sent.id }, (ctx) => tradingService.action(ctx,
     "goods_issue", sent.id, "submit", sent.version), undefined, "goods_issue");
@@ -1030,9 +1068,10 @@ test("G07 seeded real announcement: receipt20, approved issue12, transfer, actua
   const input = { inboundMessageId: envelope.messageId as string, actualLines: [{ sourceLineId: sourceLot.sourceLineId,
     warehouseId, actualQuantity: "10", unit: "EA" as const }],
     discrepancyReason: "Two units missing" };
-  const before = (await db.stockBalance.findUniqueOrThrow({ where: {
-    warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3);
   const draft = await receivingCommand("create", input, (ctx) => receiving.create(ctx, input));
+  const receivingLot = draft.lines[0]!.batchId;
+  assert.notEqual(receivingLot, lot);
+  assert.equal(await db.stockBalance.count({ where: { warehouseId, batchId: receivingLot } }), 0);
   assert.equal(draft.lines[0]!.sentQuantity, "12.000");
   assert.equal(draft.lines[0]!.actualQuantity, "10.000");
   assert.equal(draft.lines[0]!.sourceLineId, sourceLot.sourceLineId);
@@ -1047,8 +1086,9 @@ test("G07 seeded real announcement: receipt20, approved issue12, transfer, actua
   await assert.rejects(receivingCommand("confirm", { id: draft.id }, (ctx) => receiving.confirm(ctx,
     draft.id, draft.version), randomUUID()), { code: "VERSION_CONFLICT" });
   assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-    warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3),
-  new Decimal(before).add(10).toFixed(3));
+    warehouseId_batchId: { warehouseId, batchId: receivingLot } } })).quantity.toFixed(3), "10.000");
+  assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
+    warehouseId_batchId: { warehouseId, batchId: lot } } })).quantity.toFixed(3), "8.000");
   const detail = await db.receivingDetail.findUniqueOrThrow({ where: { documentId: draft.id } });
   assert.equal(detail.sentQuantity.toFixed(3), "12.000");
   assert.equal(detail.actualQuantity?.toFixed(3), "10.000");
@@ -1119,7 +1159,7 @@ test("G07 seeded real announcement: receipt20, approved issue12, transfer, actua
   const asserted = await db.traceEvent.findFirstOrThrow({ where: {
     eventType: "downstream.impact.v1", issuerInstanceId: "remote-instance",
     externalEventId: `${impact.eventId}:${impact.lots[0]!.sourceLineId}` } });
-  assert.equal(asserted.batchId, batchId);
+  assert.equal(asserted.batchId, receivingLot);
   assert.equal(asserted.verificationState, "partner_asserted");
   assert.equal((asserted.summary as { downstreamPartnerRef: string }).downstreamPartnerRef,
     "consumer");
@@ -1162,17 +1202,21 @@ test("verified federation inbox drives receiving draft, atomic lot bind and busi
   const before = await db.stockBalance.findUniqueOrThrow({ where: {
     warehouseId_batchId: { warehouseId, batchId } } });
   const input = { inboundMessageId: messageId, actualLines: [{ sourceLineId,
-    localBatchId: batchId, warehouseId, actualQuantity: "2", unit: "EA" as const }],
+    warehouseId, actualQuantity: "2", unit: "EA" as const }],
     discrepancyReason: "One item not delivered" };
   const draft = await receivingCommand("create", input, (ctx) => receivingLocal.create(ctx, input));
+  const localLot = draft.lines[0]!.batchId;
+  assert.notEqual(localLot, batchId);
+  assert.equal(await db.stockBalance.count({ where: { warehouseId, batchId: localLot } }), 0);
   assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
     warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), before.quantity.toFixed(3));
   assert.equal(await db.identityMapping.count({ where: { sourceMessage: { messageId } } }), 1);
   await receivingCommand("confirm", { id: draft.id }, (ctx) => receivingLocal.confirm(ctx,
     draft.id, draft.version), randomUUID());
   assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
-    warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3),
-  before.quantity.add(2).toFixed(3));
+    warehouseId_batchId: { warehouseId, batchId: localLot } } })).quantity.toFixed(3), "2.000");
+  assert.equal((await db.stockBalance.findUniqueOrThrow({ where: {
+    warehouseId_batchId: { warehouseId, batchId } } })).quantity.toFixed(3), before.quantity.toFixed(3));
   const reply = await db.outboxMessage.findFirstOrThrow({ where: {
     aggregateId: draft.id, eventType: "receipt.confirmed.v1" } });
   assert.ok(reply.nextAttemptAt.getUTCFullYear() < 9999);
@@ -1188,11 +1232,8 @@ test("receiving rejects missing, repeated, unknown and over-received source line
   const seed = async (payload: Record<string, unknown>) => db.$transaction((tx) => receiving.source({ tx, actor,
     requestId: randomUUID(), emit: () => {} }).seedInboundAnnouncement(payload));
   await seed(clone);
-  const origin = originalLot.originLot as { issuerInstanceId: string; lotId: string };
-  const localBatch = await db.batch.findFirstOrThrow({ where: {
-    originIssuerInstanceId: origin.issuerInstanceId, originLotId: origin.lotId } });
   const actualLines: ActualInput[] = clone.lots.map((lot) => ({ sourceLineId: lot.sourceLineId,
-    localBatchId: localBatch.id, warehouseId, actualQuantity: "0", unit: "EA" }));
+    warehouseId, actualQuantity: "0", unit: "EA" }));
   const input = { inboundMessageId: clone.messageId, actualLines };
   const create = (value: typeof input) => receivingCommand("create", value, (ctx) => receiving.create(ctx, value));
   await assert.rejects(create({ ...input, actualLines: actualLines.slice(0, 1) }), { code: "SOURCE_LINE_MISSING" });
@@ -1288,12 +1329,9 @@ test("all-zero receiving emits both events, no movement, full actualLines and em
   await db.$transaction((tx) => receiving.source({ tx, actor, requestId: randomUUID(), emit: () => {} })
     .seedInboundAnnouncement(clone));
   const lot = (original.lots as { sourceLineId: string }[])[0]!;
-  const origin = (original.lots as { originLot: { issuerInstanceId: string; lotId: string } }[])[0]!.originLot;
-  const localBatch = await db.batch.findFirstOrThrow({ where: {
-    originIssuerInstanceId: origin.issuerInstanceId, originLotId: origin.lotId } });
   const created = await receivingCommand("create", {}, (ctx) => receiving.create(ctx, {
     inboundMessageId: clone.messageId, actualLines: [{ sourceLineId: lot.sourceLineId,
-      localBatchId: localBatch.id, warehouseId, actualQuantity: "0", unit: "EA" }],
+      warehouseId, actualQuantity: "0", unit: "EA" }],
     discrepancyReason: "No delivery",
   }));
   const result = await receivingCommand("confirm", { id: created.id }, (ctx) => receiving.confirm(ctx,

@@ -163,6 +163,8 @@ function mapBatch(row: {
   expiresOn: Date | null;
   qualityStatus: string;
   sourcePartnerId: string | null;
+  sourceLocalSupplierId: string | null;
+  supplierLotCode: string | null;
   version: number;
 }): BatchRecord {
   return {
@@ -176,6 +178,8 @@ function mapBatch(row: {
     expiresOn: dateOnly(row.expiresOn),
     qualityStatus: row.qualityStatus as QualityStatus,
     sourcePartnerId: row.sourcePartnerId,
+    sourceLocalSupplierId: row.sourceLocalSupplierId,
+    supplierLotCode: row.supplierLotCode,
     version: row.version,
   };
 }
@@ -1066,6 +1070,8 @@ export function createCatalogRepos(db: Db) {
       manufacturedOn?: string | null;
       expiresOn?: string | null;
       sourcePartnerId?: string | null;
+      sourceLocalSupplierId?: string | null;
+      supplierLotCode?: string | null;
       createdBySub: string;
     }): Promise<BatchRecord> {
       const variant = await db.productVariant.findUnique({
@@ -1087,6 +1093,8 @@ export function createCatalogRepos(db: Db) {
           expiresOn: parseDateOnly(input.expiresOn),
           qualityStatus: "inspect",
           sourcePartnerId: input.sourcePartnerId ?? null,
+          sourceLocalSupplierId: input.sourceLocalSupplierId ?? null,
+          supplierLotCode: input.supplierLotCode ?? null,
           createdBySub: input.createdBySub,
         },
       });

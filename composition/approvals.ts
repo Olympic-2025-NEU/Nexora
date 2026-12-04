@@ -28,7 +28,10 @@ export async function approvalInbox(actor: Actor) {
     return [];
   }
   const engine = FlowableClient.fromEnv();
-  const tasks = await engine.queryTasks({ candidateGroup: WAREHOUSE_MANAGER_ROLE });
+  // Older deployed process versions still use the retired issue_approver group.
+  // Authorization comes from the membership and warehouse scope checks below;
+  // match tasks by their persisted Flowable IDs across process versions.
+  const tasks = await engine.queryTasks();
   const db = getPrismaClient();
   const rows = await db.approvalRequest.findMany({
     where: {
@@ -40,8 +43,14 @@ export async function approvalInbox(actor: Actor) {
       },
     },
     include: { document: true },
+    orderBy: { createdAt: "desc" },
     take: 200,
   });
+  const creators = await db.membership.findMany({
+    where: { keycloakSub: { in: [...new Set(rows.map((row) => row.creatorSub))] } },
+    select: { keycloakSub: true, displayName: true },
+  });
+  const creatorNames = new Map(creators.map((creator) => [creator.keycloakSub, creator.displayName]));
   const documentIds = rows.map((row) => row.documentId);
   const evidenceRows = documentIds.length
     ? await db.traceEvidence.findMany({
@@ -73,6 +82,7 @@ export async function approvalInbox(actor: Actor) {
       documentNumber: row.document.documentNumber,
       documentType: row.document.documentType,
       creatorSub: row.creatorSub,
+      creatorName: creatorNames.get(row.creatorSub) ?? "—",
       submittedAt: row.createdAt.toISOString(),
       ageSeconds: Math.max(0, Math.floor((now - row.createdAt.getTime()) / 1000)),
       warehouseIds: row.warehouseIds,

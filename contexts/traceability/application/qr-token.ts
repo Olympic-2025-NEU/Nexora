@@ -29,7 +29,8 @@ export function passportBaseUrl(raw: string | undefined) {
 }
 
 export type PublicPassport = { productName: string; publicLotCode: string;
-  originIssuer: string; timeline: { type: string; occurredAt: string; recordedAt: string;
+  originIssuer: string; originDisplayName?: string;
+  timeline: { type: string; occurredAt: string; recordedAt: string;
     issuer: string; sourceId: string; verificationState: string;
     sentQuantity?: string; actualQuantity?: string;
     evidence: { id: string; checksum: string; url?: string }[] }[];
@@ -135,7 +136,8 @@ export function createQrService(db: PrismaClient, publicBaseUrl?: string) {
     async publicPassport(token: string): Promise<PublicPassport | null> {
       if (!validQrToken(token)) return null;
       const row = await db.qrToken.findUnique({ where: { tokenHash: sha(token) },
-        include: { batch: { select: { qualityStatus: true, passportProjection: true } } } });
+        include: { batch: { select: { qualityStatus: true, passportProjection: true,
+          sourcePartnerId: true, sourceLocalSupplier: { select: { displayName: true } } } } } });
       if (!row || row.state !== "active" || !row.policyVersion || !row.expiresAt ||
           row.expiresAt.getTime() <= Date.now() || row.batch.qualityStatus !== "available")
         return null;
@@ -146,12 +148,18 @@ export function createQrService(db: PrismaClient, publicBaseUrl?: string) {
           sha(canonicalize(projection.publicPayload)!) !== projection.checksumHex) return null;
       const policy = await db.passportPolicy.findFirst({ where: { batchId: row.batchId,
         policyVersion: Number(row.policyVersion.slice(1)), state: "approved" },
-        select: { id: true, evidenceVisibility: true } });
+        select: { id: true, evidenceVisibility: true, organizationVisibility: true } });
       if (!policy) return null;
       const payload = projection.publicPayload as PublicPassport;
-      if (policy.evidenceVisibility !== "public") return payload;
+      const partner = policy.organizationVisibility === "public" && row.batch.sourcePartnerId
+        ? await db.partner.findUnique({ where: { id: row.batch.sourcePartnerId },
+          select: { displayName: true } }) : null;
+      const originDisplayName = policy.organizationVisibility === "public"
+        ? row.batch.sourceLocalSupplier?.displayName ?? partner?.displayName : null;
+      const publicView = originDisplayName ? { ...payload, originDisplayName } : payload;
+      if (policy.evidenceVisibility !== "public") return publicView;
       const ids = [...new Set(payload.timeline.flatMap((item) => item.evidence.map((ref) => ref.id)))];
-      if (!ids.length) return payload;
+      if (!ids.length) return publicView;
       const links = await db.traceEvidence.findMany({ where: { id: { in: ids },
         event: { batchId: row.batchId, verificationState: "local_verified",
           document: { status: "confirmed" } },
@@ -170,7 +178,7 @@ export function createQrService(db: PrismaClient, publicBaseUrl?: string) {
           expiresAt: new Date(Date.now() + 60_000) } });
         urls.set(id, new URL(`/api/v1/public/evidence/${capability}`, base).toString());
       }
-      return { ...payload, timeline: payload.timeline.map((item) => ({ ...item,
+      return { ...publicView, timeline: payload.timeline.map((item) => ({ ...item,
         evidence: item.evidence.filter((ref) => urls.has(ref.id)).map((ref) =>
           ({ ...ref, url: urls.get(ref.id)! })) })) };
     },

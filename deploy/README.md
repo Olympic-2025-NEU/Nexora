@@ -96,7 +96,7 @@ Public pages: `/` (home), `/login`, `/logout`, `/reset-password`. Admin surfaces
 
 **Local login (Compose demo):** when `ALLOW_DEV_PASSWORD_LOGIN=true` on ERP, the browser posts to `/auth/dev-token` (password or refresh grant). This is not production PKCE; browser authorization-code + PKCE remains a follow-up once the issuer is browser-reachable.
 
-**Reset password:** `/reset-password` links to Keycloak Account Console. Set optional `OIDC_ACCOUNT_URL`, or rely on `KEYCLOAK_HOST_PORT` (default link `http://127.0.0.1:${KEYCLOAK_HOST_PORT}/realms/nexora/account/`). Publish Keycloak via `compose.local-admin.yml` (or `dev-up`) so the browser can open that URL.
+**Account security:** `/reset-password` links to Keycloak Account Console for password and OTP settings. Set optional `OIDC_ACCOUNT_URL`, or rely on `KEYCLOAK_HOST_PORT` (default link `http://127.0.0.1:${KEYCLOAK_HOST_PORT}/realms/nexora/account/`). Publish Keycloak via `compose.local-admin.yml` (or `dev-up`) so the browser can open that URL. New administrator and warehouse manager users start with OTP enrollment; later changes in account settings persist across bootstrap runs.
 
 ## Faster local iteration
 

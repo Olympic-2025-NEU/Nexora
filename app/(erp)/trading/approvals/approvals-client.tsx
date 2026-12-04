@@ -14,6 +14,7 @@ type Task = {
   documentId: string;
   documentNumber: string;
   creatorSub: string;
+  creatorName: string;
   ageSeconds: number;
   lineHash: string;
   processDefinitionVersion: number;
@@ -109,7 +110,7 @@ export function ApprovalsClient() {
               {task.documentNumber}
             </Link>
             <p className="text-sm text-muted-foreground">
-              {t("trading.approvalsCreator")}: {task.creatorSub} · {t("trading.approvalsAgeMinutes")}:{" "}
+              {t("trading.approvalsCreator")}: {task.creatorName} · {t("trading.approvalsAgeMinutes")}:{" "}
               {Math.floor(task.ageSeconds / 60)}
             </p>
             <label className="block space-y-1.5 text-sm font-medium">

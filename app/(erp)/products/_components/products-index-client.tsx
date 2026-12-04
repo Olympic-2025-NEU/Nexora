@@ -27,6 +27,7 @@ type ProductRow = {
   primaryImageAttachmentId?: string | null;
   /** On-hand quantity in stock UOM (all warehouses in scope). */
   stockOnHand?: string | null;
+  stockAwaitingInspection?: string | null;
 };
 
 type Category = { id: string; name: string; code: string };
@@ -245,6 +246,11 @@ export function ProductsIndexClient() {
                         {formatQty(row.stockOnHand)}
                         {row.baseUomName ? (
                           <span className="ml-1 text-xs text-muted-foreground">{row.baseUomName}</span>
+                        ) : null}
+                        {Number(row.stockAwaitingInspection ?? 0) > 0 ? (
+                          <div className="text-xs text-amber-600 dark:text-amber-400">
+                            {formatQty(row.stockAwaitingInspection)} {t("catalog.stockAwaitingInspection")}
+                          </div>
                         ) : null}
                       </td>
                       <td className="px-3 py-2.5 align-middle text-right tabular-nums">

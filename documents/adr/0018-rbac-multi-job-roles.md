@@ -14,7 +14,7 @@ v1 used four coarse membership roles (`administrator`, `staff`, `approver`, `vie
    `administrator`, `catalog_manager`, `inventory_clerk`, `sales_clerk`, `stocktake_clerk`, `issue_approver`, `quality_officer`, `auditor`.
 2. **Many roles per membership** via `system.membership_role`; policy uses **union** of roles. DB remains authoritative; Keycloak realm roles mirror the set.
 3. **No dynamic RBAC editor** in this phase — only multi-select among fixed codes.
-4. **MFA (TOTP)** required for `administrator` and `issue_approver` (replacing legacy `approver`).
+4. **MFA (TOTP)** enrollment is the default for new `administrator` and `issue_approver` users (replacing legacy `approver`); users can manage OTP in Keycloak Account settings.
 5. **Legacy single-role codes** (`staff`, `approver`, `viewer`) are migrated away and removed from the managed Keycloak set after backfill.
 6. Column `membership.role` is retained temporarily as a **primary** denormalized role (priority-ordered) for indexes/compat; authority for authz is `membership_role`.
 

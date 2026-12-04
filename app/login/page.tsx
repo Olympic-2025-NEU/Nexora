@@ -13,8 +13,6 @@ import { Label } from "@/app/components/ui/label";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { loginWithPassword } from "@/app/lib/session";
 
-type LoginStep = "credentials" | "mfa";
-
 function LoginForm() {
   const t = useT();
   const router = useRouter();
@@ -22,98 +20,41 @@ function LoginForm() {
   const next = search.get("next") || "/dashboard";
   const safeNext = next.startsWith("/") ? next : "/dashboard";
 
-  const [step, setStep] = useState<LoginStep>("credentials");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function onCredentialsSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    const code = totp.trim();
+    if (code && !/^\d{6,8}$/.test(code)) {
+      setError(t("auth.mfaRequired"));
+      return;
+    }
     setBusy(true);
     setError(null);
-    const result = await loginWithPassword({ username, password });
+    const result = await loginWithPassword({ username, password, totp: code || undefined });
     if (result.ok) {
       router.replace(safeNext);
       return;
     }
     if (result.code === "MFA_REQUIRED") {
-      setStep("mfa");
-      setBusy(false);
-      return;
-    }
-    setError(result.message);
-    setBusy(false);
-  }
-
-  async function onMfaSubmit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const code = totp.trim();
-    if (!/^\d{6,8}$/.test(code)) {
       setError(t("auth.mfaRequired"));
-      setBusy(false);
-      return;
+    } else if (result.code === "ACCOUNT_SETUP_REQUIRED") {
+      setError(t("auth.accountSetupRequired"));
+    } else if (result.code === "invalid_grant") {
+      setError(t("auth.invalidCredentialsOrOtp"));
+    } else {
+      setError(result.message);
     }
-    const result = await loginWithPassword({ username, password, totp: code });
-    if (result.ok) {
-      router.replace(safeNext);
-      return;
-    }
-    setError(result.message);
     setBusy(false);
-  }
-
-  if (step === "mfa") {
-    return (
-      <form
-        onSubmit={onMfaSubmit}
-        className="w-full max-w-sm space-y-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm"
-      >
-        <h1 className="text-xl font-semibold">{t("auth.mfaTitle")}</h1>
-        <p className="text-sm text-muted-foreground">{t("auth.mfaHint")}</p>
-        <div className="space-y-1.5">
-          <Label htmlFor="totp">{t("auth.totp")}</Label>
-          <Input
-            id="totp"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6,8}"
-            value={totp}
-            onChange={(event) => setTotp(event.target.value)}
-            required
-            autoFocus
-          />
-        </div>
-        {error ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? t("auth.verifying") : t("auth.mfaSubmit")}
-        </Button>
-        <button
-          type="button"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          disabled={busy}
-          onClick={() => {
-            setStep("credentials");
-            setTotp("");
-            setError(null);
-          }}
-        >
-          {t("auth.loginTitle")}
-        </button>
-      </form>
-    );
   }
 
   return (
     <form
-      onSubmit={onCredentialsSubmit}
+      onSubmit={onSubmit}
       className="w-full max-w-sm space-y-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm"
     >
       <h1 className="text-xl font-semibold">{t("auth.loginTitle")}</h1>
@@ -139,6 +80,22 @@ function LoginForm() {
           required
         />
       </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="totp">{t("auth.totpOptional")}</Label>
+        <Input
+          id="totp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6,8}"
+          maxLength={8}
+          value={totp}
+          onChange={(event) => setTotp(event.target.value)}
+          aria-describedby="totp-hint"
+        />
+        <p id="totp-hint" className="text-xs text-muted-foreground">
+          {t("auth.mfaOptionalHint")}
+        </p>
+      </div>
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -155,6 +112,9 @@ function LoginForm() {
           {t("auth.backHome")}
         </Link>
       </div>
+      <Link href="/reset-password" className="text-sm text-primary underline-offset-4 hover:underline">
+        {t("auth.manageMfa")}
+      </Link>
     </form>
   );
 }

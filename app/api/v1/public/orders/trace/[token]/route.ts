@@ -21,8 +21,12 @@ export async function GET(_request: NextRequest, context: Context): Promise<Next
     const { tokenId, orderId, ...publicView } = data;
     void tokenId;
     void orderId;
+    const lines = publicView.lines.map(({ batchId, ...line }) => {
+      void batchId;
+      return line;
+    });
     return NextResponse.json(
-      { data: publicView, requestId: crypto.randomUUID() },
+      { data: { ...publicView, lines }, requestId: crypto.randomUUID() },
       { headers },
     );
   } catch {
