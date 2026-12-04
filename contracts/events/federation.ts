@@ -82,6 +82,16 @@ function checkBusiness(value: FederationEnvelope): void {
   }
   if (value.eventType === "transfer.announced.v1") {
     requireBusiness(lots.length > 0 && milli(value.sentQuantity as string) === sum(lots, "quantity"));
+    for (const lot of lots as Array<typeof lots[number] & { custodyTrail?: Array<{
+      issuerInstanceId: string; transferId: string; occurredAt: string }>; custodyTrailComplete?: boolean }>) {
+      if (!lot.custodyTrail) continue; // Earlier senders did not include a custody trail.
+      const last = lot.custodyTrail.at(-1)!;
+      requireBusiness(last.issuerInstanceId === value.issuerInstanceId &&
+        last.transferId === (value.sourceDocument as { id: string }).id &&
+        last.occurredAt === value.occurredAt &&
+        (lot.custodyTrailComplete === false ||
+          lot.custodyTrail[0]!.issuerInstanceId === lot.originLot.issuerInstanceId));
+    }
   } else if (value.eventType === "receipt.confirmed.v1") {
     const lines = value.actualLines as Array<{ sourceLineId: string; sentQuantity: string;
       actualQuantity: string; unit: string }>;

@@ -98,13 +98,18 @@ export async function POST(req: Request) {
   if (!upstream.ok || !json.access_token) {
     const detail = json.error_description;
     const haystack = `${json.error ?? ""} ${detail ?? ""}`.toLowerCase();
+    if (/account\s+is\s+not\s+fully\s+set\s+up/.test(haystack)) {
+      return NextResponse.json(
+        { error: "ACCOUNT_SETUP_REQUIRED", detail, message: detail ?? "ACCOUNT_SETUP_REQUIRED" },
+        { status: 401 },
+      );
+    }
     const totpProvided = Boolean(body.totp);
     const looksMfa =
       !totpProvided &&
       (/\b(totp|otp|mfa)\b/.test(haystack) ||
         /missing\s+totp/.test(haystack) ||
-        /invalid\s+totp\s+authenticator/.test(haystack) ||
-        /account\s+is\s+not\s+fully\s+set\s+up/.test(haystack));
+        /invalid\s+totp\s+authenticator/.test(haystack));
 
     if (looksMfa) {
       return NextResponse.json(

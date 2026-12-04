@@ -17,7 +17,8 @@ type PortalView = {
     originSummary: string | null;
     expiresOn: string | null;
     safetyStatus: "normal" | "investigating" | "quarantined" | "recalled";
-    batchId: string | null;
+    journey: { state: string; gaps: string[]; steps: {
+      type: string; occurredAt: string; verificationState: string }[] } | null;
   }[];
   asOf: string;
 };

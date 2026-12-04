@@ -130,6 +130,8 @@ export type BatchRecord = {
   expiresOn: string | null;
   qualityStatus: QualityStatus;
   sourcePartnerId: string | null;
+  sourceLocalSupplierId: string | null;
+  supplierLotCode: string | null;
   version: number;
 };
 

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { CalendarDays, ChevronDown, CircleAlert, Package, Route, ShieldCheck } from "lucide-react";
 
 type Line = {
   lineKey: string;
@@ -12,7 +13,8 @@ type Line = {
   originSummary: string | null;
   expiresOn: string | null;
   safetyStatus: "normal" | "investigating" | "quarantined" | "recalled";
-  batchId: string | null;
+  journey: { state: string; gaps: string[]; steps: {
+    type: string; occurredAt: string; verificationState: string }[] } | null;
 };
 
 type PortalView = {
@@ -29,6 +31,17 @@ const ISSUE_OPTIONS = [
   { value: "counterfeit_suspect", label: "Nghi ngờ tem nhãn / Hàng giả" },
   { value: "other", label: "Khác" },
 ] as const;
+
+const eventNames: Record<string, string> = {
+  "trading.receipt.confirmed.v1": "Nhập kho",
+  "trading.receiving.confirmed.v1": "Nhận hàng từ đối tác",
+  "trading.issue.confirmed.v1": "Xuất kho",
+  "trading.transfer.confirmed.v1": "Chuyển đến đối tác",
+  "trading.sale.recorded.v1": "Đã bán",
+  "transfer.announced.v1": "Thông báo chuyển hàng",
+  "receipt.confirmed.v1": "Xác nhận nhận hàng",
+  "downstream.impact.v1": "Thông tin từ bên nhận",
+};
 
 export function PublicInvoiceTraceClient(props: { token: string; initial: PortalView }) {
   const [view] = useState(props.initial);
@@ -82,7 +95,8 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-2xl bg-white px-4 py-8 text-slate-900 sm:px-8">
+    <main className="min-h-screen bg-slate-50 px-4 py-5 text-slate-900 sm:px-6">
+      <div className="mx-auto max-w-3xl">
       {recalled ? (
         <div role="alert" className="mb-6 rounded-lg border-2 border-red-600 bg-red-50 p-4">
           <p className="font-semibold text-red-800">Cảnh báo thu hồi</p>
@@ -92,20 +106,15 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
         </div>
       ) : null}
 
-      <header className="border-b pb-6">
-        <p className="text-sm font-semibold uppercase tracking-widest text-slate-600">
-          Truy xuất hóa đơn
-        </p>
-        <h1 className="mt-2 text-3xl font-bold">{view.enterprise.displayName}</h1>
-        <p className="mt-2 text-sm">Mã hóa đơn: <strong>{view.order.publicRef}</strong></p>
-        <p className="text-sm">
-          Ngày mua:{" "}
-          <strong>
-            {new Date(view.order.fulfilledAt).toLocaleString("vi-VN", {
-              timeZone: "Asia/Ho_Chi_Minh",
-            })}
-          </strong>
-        </p>
+      <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-6 text-white shadow-xl shadow-slate-900/10 sm:p-9">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-sky-200"><ShieldCheck className="h-4 w-4" /> Nexora · Truy xuất đơn hàng</p>
+        <h1 className="mt-5 text-3xl font-semibold leading-tight">Hành trình hàng bạn đã mua</h1>
+        <p className="mt-2 text-sm text-blue-100">{view.enterprise.displayName}</p>
+        <div className="mt-5 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full bg-white/15 px-3 py-1.5">Hóa đơn {view.order.publicRef}</span>
+          <span className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5"><CalendarDays className="h-3.5 w-3.5" />{new Date(view.order.fulfilledAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</span>
+        </div>
+        <p className="mt-5 max-w-xl text-sm leading-6 text-blue-100">Mỗi sản phẩm bên dưới gắn với lô hàng cụ thể. Mở hành trình để xem các bước đã được công bố từ nguồn sớm nhất hiện có.</p>
       </header>
 
       {submitted ? (
@@ -116,27 +125,36 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
         </section>
       ) : null}
 
-      <section className="mt-8" aria-label="Danh sách sản phẩm theo lô">
-        <h2 className="text-xl font-semibold">Sản phẩm trên hóa đơn</h2>
+      <section className="mt-7" aria-label="Danh sách sản phẩm theo lô">
+        <h2 className="text-xl font-semibold">Sản phẩm theo từng lô</h2>
+        <p className="mt-1 text-sm text-slate-500">Chọn từng sản phẩm để xem nguồn và các lần lưu chuyển.</p>
         <ul className="mt-4 space-y-3">
           {view.lines.map((line) => (
-            <li key={line.lineKey} className="rounded-lg border p-4">
-              <p className="font-medium">{line.productName}</p>
-              <p className="text-sm text-slate-600">
-                Lô: <strong>{line.publicLotCode || "—"}</strong>
-                {" · "}
-                {line.quantity} {line.unit}
-              </p>
+            <li key={line.lineKey} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-start gap-3"><div className="rounded-xl bg-blue-50 p-2.5 text-blue-700"><Package className="h-5 w-5" /></div>
+                <div className="min-w-0"><p className="text-lg font-semibold">{line.productName}</p>
+                  <p className="mt-1 text-sm text-slate-600">Lô <strong>{line.publicLotCode || "Chưa công bố"}</strong> · {line.quantity} {line.unit}</p></div></div>
               {line.expiresOn ? (
-                <p className="text-xs text-slate-600">HSD: {line.expiresOn}</p>
+                <p className="mt-3 text-xs text-slate-600">Hạn dùng: {line.expiresOn}</p>
               ) : null}
               {line.originSummary ? (
-                <p className="text-xs text-slate-600">Nguồn: {line.originSummary}</p>
+                <p className="mt-1 text-xs text-slate-600">Nguồn do người bán cung cấp: {line.originSummary}</p>
               ) : null}
-              <p className="mt-1 text-xs">Trạng thái: {line.safetyStatus}</p>
+              {line.safetyStatus !== "normal" && <p className="mt-3 flex items-center gap-1 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"><CircleAlert className="h-4 w-4" />{line.safetyStatus === "recalled" ? "Lô đang được thu hồi" : "Lô cần được kiểm tra thêm"}</p>}
+              <details className="group mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3" open={view.lines.length === 1}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-blue-800"><span className="flex items-center gap-2"><Route className="h-4 w-4" /> Xem hành trình lô</span><ChevronDown className="h-4 w-4 transition group-open:rotate-180" /></summary>
+                {line.journey?.steps.length ? <ol className="ml-3 mt-4 border-l-2 border-blue-100 pl-6">
+                  {line.journey.steps.map((step, index) => <li key={`${step.type}-${step.occurredAt}-${index}`} className="relative pb-4 last:pb-0">
+                    <span className="absolute -left-[1.94rem] top-0 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[9px] font-semibold text-white">{index + 1}</span>
+                    <p className="text-sm font-medium">{eventNames[step.type] ?? "Bước truy xuất"}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{new Date(step.occurredAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
+                    <p className="mt-1 text-xs text-slate-600">{step.verificationState === "partner_asserted" ? "Thông tin do đối tác cung cấp" : step.verificationState === "confirmed" ? "Có chứng từ xác nhận" : "Chưa đầy đủ"}</p>
+                  </li>)}</ol> : <p className="mt-3 text-xs leading-5 text-slate-600">Hành trình chi tiết của lô này chưa được công bố. Thông tin nguồn ở trên chỉ là tóm tắt của người bán.</p>}
+                {line.journey?.gaps.length ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Một số bước nguồn còn thiếu hoặc cần xác minh thêm.</p> : null}
+              </details>
               <button
                 type="button"
-                className="mt-3 rounded border px-3 py-1.5 text-sm"
+                className="mt-4 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 onClick={() => {
                   setSelected(line.lineKey);
                   setQty("1");
@@ -144,7 +162,7 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
                   setError("");
                 }}
               >
-                Báo cáo vấn đề
+                Báo vấn đề với lô này
               </button>
             </li>
           ))}
@@ -152,7 +170,7 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
       </section>
 
       {activeLine ? (
-        <section className="mt-8 rounded-lg border p-4" aria-label="Form báo cáo">
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Form báo cáo">
           <h2 className="text-lg font-semibold">Báo cáo: {activeLine.productName}</h2>
           <p className="text-sm text-slate-600">Lô {activeLine.publicLotCode}</p>
           <form className="mt-4 space-y-3" onSubmit={submit}>
@@ -237,6 +255,7 @@ export function PublicInvoiceTraceClient(props: { token: string; initial: Portal
         Trang công khai chỉ hiển thị dữ liệu được phép; không lộ giá, tồn kho hay thông tin khách khác.
         Cập nhật lúc {new Date(view.asOf).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.
       </footer>
+      </div>
     </main>
   );
 }

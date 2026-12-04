@@ -53,7 +53,7 @@ async function request(path, token, method = 'GET', body) {
   return response.status === 204 || response.status === 201 ? null : response.json();
 }
 
-/** Ensure a realm user exists; return their Keycloak user id. */
+/** Ensure a realm user exists; report whether this bootstrap created it. */
 async function ensureUser(token, username, password, { temporary = true } = {}) {
   const existing = await request(
     `/admin/realms/${realm.realm}/users?username=${encodeURIComponent(username)}&exact=true`,
@@ -70,7 +70,7 @@ async function ensureUser(token, username, password, { temporary = true } = {}) 
     `/admin/realms/${realm.realm}/users?username=${encodeURIComponent(username)}&exact=true`,
     token,
   );
-  return users[0].id;
+  return { id: users[0].id, created: existing.length === 0 };
 }
 
 /** Assign a realm role to a user (idempotent). */
@@ -111,8 +111,8 @@ async function ensureJobRoles(token) {
 
 /**
  * Assign CONFIGURE_TOTP required action (MFA) to a user.
- * Required for administrator and warehouse_manager.
- * A configured OTP credential satisfies setup; restarts must not re-add the action.
+ * Default enrollment for newly created administrator and warehouse_manager users.
+ * Existing users may later remove OTP in account settings; restarts preserve that choice.
  */
 async function assignMfaRequiredAction(token, userId) {
   const user = await request(`/admin/realms/${realm.realm}/users/${userId}`, token);
@@ -169,6 +169,21 @@ async function main() {
         ssoSessionMaxLifespan: realm.ssoSessionMaxLifespan ?? existing.ssoSessionMaxLifespan,
       });
       changes++;
+    }
+  }
+
+  // Keep the first-login action order consistent on realms imported before this template.
+  // This changes realm priorities only; existing passwords, OTP credentials and user actions stay intact.
+  if (existing) {
+    for (const alias of ['CONFIGURE_TOTP', 'UPDATE_PASSWORD']) {
+      const desired = realm.requiredActions.find((action) => action.alias === alias);
+      if (!desired) throw new Error(`Missing required action ${alias} in realm template`);
+      const path = `/admin/realms/${realm.realm}/authentication/required-actions/${alias}`;
+      const current = await request(path, token);
+      if (current.priority !== desired.priority) {
+        await request(path, token, 'PUT', { ...current, priority: desired.priority });
+        changes++;
+      }
     }
   }
 
@@ -281,7 +296,7 @@ async function main() {
   if (process.env.KC_DEV_USER_PASSWORD) {
     const username = required('KC_DEV_USERNAME');
     // temporary=false so local smoke can use Resource-Owner password grant (G02 matrix).
-    const userId = await ensureUser(token, username, process.env.KC_DEV_USER_PASSWORD, {
+    const { id: userId } = await ensureUser(token, username, process.env.KC_DEV_USER_PASSWORD, {
       temporary: false,
     });
     await assignRole(token, userId, 'warehouse_staff');
@@ -296,11 +311,11 @@ async function main() {
   const demoLocalLogin = process.env.DEMO_ONLY === 'true';
   if (process.env.KC_ADMIN_PASSWORD) {
     const username = required('KC_ADMIN_USERNAME');
-    const userId = await ensureUser(token, username, process.env.KC_ADMIN_PASSWORD, {
+    const { id: userId, created } = await ensureUser(token, username, process.env.KC_ADMIN_PASSWORD, {
       temporary: false,
     });
     await assignRole(token, userId, 'administrator');
-    if (!demoLocalLogin) await assignMfaRequiredAction(token, userId);
+    if (created && !demoLocalLogin) await assignMfaRequiredAction(token, userId);
     changes++;
   }
 
@@ -310,12 +325,12 @@ async function main() {
   // -------------------------------------------------------------------------
   if (process.env.KC_APPROVER_PASSWORD) {
     const username = required('KC_APPROVER_USERNAME');
-    const userId = await ensureUser(token, username, process.env.KC_APPROVER_PASSWORD, {
+    const { id: userId, created } = await ensureUser(token, username, process.env.KC_APPROVER_PASSWORD, {
       temporary: false,
     });
     await assignRole(token, userId, 'warehouse_manager');
     await assignRole(token, userId, 'auditor');
-    if (!demoLocalLogin) await assignMfaRequiredAction(token, userId);
+    if (created && !demoLocalLogin) await assignMfaRequiredAction(token, userId);
     changes++;
   }
 

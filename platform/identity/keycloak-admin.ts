@@ -226,29 +226,6 @@ export function createKeycloakAdminClient(config: KeycloakAdminConfig) {
     });
   }
 
-  async function ensureRequiredActions(
-    userId: string,
-    actions: string[],
-  ): Promise<void> {
-    const { json: user } = await request<{ requiredActions?: string[] } & Record<string, unknown>>(
-      `/admin/realms/${REALM}/users/${encodeURIComponent(userId)}`,
-    );
-    if (!user) return;
-    const existing = new Set(user.requiredActions ?? []);
-    let changed = false;
-    for (const action of actions) {
-      if (!existing.has(action)) {
-        existing.add(action);
-        changed = true;
-      }
-    }
-    if (!changed) return;
-    await request(`/admin/realms/${REALM}/users/${encodeURIComponent(userId)}`, {
-      method: "PUT",
-      body: JSON.stringify({ ...user, requiredActions: [...existing] }),
-    });
-  }
-
   /**
    * Create Keycloak user if missing, sync realm role, return sub.
    * Temporary password is returned only when this call creates the user.
@@ -267,9 +244,6 @@ export function createKeycloakAdminClient(config: KeycloakAdminConfig) {
     const existing = await findUserByUsername(username);
     if (existing) {
       await replaceRealmRoles(existing.id, roles);
-      if (rolesRequireMfa(roles)) {
-        await ensureRequiredActions(existing.id, ["CONFIGURE_TOTP"]);
-      }
       if (!existing.enabled) await setEnabled(existing.id, true);
       return { keycloakSub: existing.id, created: false };
     }

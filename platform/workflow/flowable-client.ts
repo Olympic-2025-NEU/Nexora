@@ -27,7 +27,7 @@ export class FlowableUnknownOutcomeError extends Error {
   }
 }
 
-type Page<T> = { data: T[] };
+type Page<T> = { data: T[]; total?: number };
 
 export class FlowableClient {
   private readonly base: string;
@@ -117,8 +117,18 @@ export class FlowableClient {
   async queryTasks(query: { candidateGroup?: string; assignee?: string; processInstanceId?: string } = {}): Promise<Task[]> {
     const params = new URLSearchParams();
     for (const [name, value] of Object.entries(query)) if (value) params.set(name, value);
-    const result = await this.request<Page<Task>>("GET", `/runtime/tasks?${params}`);
-    return result.data;
+    const tasks: Task[] = [];
+    const pageSize = 200;
+    for (let start = 0; start < 10_000; start += pageSize) {
+      params.set("start", String(start));
+      params.set("size", String(pageSize));
+      const page = await this.request<Page<Task>>("GET", `/runtime/tasks?${params}`);
+      tasks.push(...page.data);
+      if (page.data.length < pageSize || (page.total !== undefined && tasks.length >= page.total)) {
+        return tasks;
+      }
+    }
+    throw new Error("Flowable task result limit exceeded");
   }
 
   completeTask(taskId: string, input: { decision: "approved" | "rejected"; decisionReason?: string; approverSub: string; decidedAt: string }): Promise<void> {

@@ -2592,6 +2592,11 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: linkedIssueId
+          in: query
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Success
@@ -4127,6 +4132,73 @@ paths:
         "401":
           $ref: "#/components/responses/Error"
         "403":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /api/v1/trace/lots:
+    get:
+      tags:
+        - M04
+      operationId: getTraceLots
+      summary: Inbound lot dashboard
+      description: Warehouse-scoped confirmed inbound stock lots. Every new receipt owns a distinct batch; historical batches with multiple confirmed inbound lines are flagged for reconciliation. Cursor limit defaults to 20 and caps at 50.
+      security:
+        - oidc: []
+      x-nexora-roles:
+        - administrator
+        - warehouse_staff
+        - warehouse_manager
+        - cashier
+        - auditor
+      x-nexora-scope: resource
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: supplierId
+          in: query
+          schema:
+            type: string
+        - name: warehouseId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: batchId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: sourceKind
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - requestId
+                properties:
+                  data:
+                    $ref: "#/components/schemas/LotDashboardPage"
+                  requestId:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
           $ref: "#/components/responses/Error"
         "429":
           $ref: "#/components/responses/Error"
@@ -7469,6 +7541,13 @@ components:
           type: string
         originLot:
           $ref: "#/components/schemas/OriginLot"
+        sourceLocalSupplierId:
+          type: string
+          format: uuid
+          nullable: true
+        supplierLotCode:
+          type: string
+          nullable: true
         qualityStatus:
           type: string
           enum:
@@ -7497,6 +7576,13 @@ components:
         localCode:
           type: string
           minLength: 1
+        sourceLocalSupplierId:
+          type: string
+          format: uuid
+        supplierLotCode:
+          type: string
+          minLength: 1
+          maxLength: 80
         manufacturedOn:
           type: string
           format: date
@@ -8906,6 +8992,8 @@ components:
           type: string
         originIssuer:
           type: string
+        originDisplayName:
+          type: string
         timeline:
           type: array
           items:
@@ -8937,6 +9025,7 @@ components:
                 enum:
                   - confirmed
                   - partial
+                  - partner_asserted
               sentQuantity:
                 type: string
                 pattern: ^(0|[1-9][0-9]*)(\.[0-9]{1,3})?$
@@ -10014,12 +10103,136 @@ components:
                   - investigating
                   - quarantined
                   - recalled
-              batchId:
-                type: string
-                format: uuid
+              journey:
+                type: object
+                additionalProperties: false
+                required:
+                  - state
+                  - gaps
+                  - steps
+                properties:
+                  state:
+                    type: string
+                    enum:
+                      - unknown
+                      - partial
+                      - confirmed
+                  gaps:
+                    type: array
+                    items:
+                      type: string
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - type
+                        - occurredAt
+                        - verificationState
+                      properties:
+                        type:
+                          type: string
+                        occurredAt:
+                          type: string
+                          format: date-time
+                        verificationState:
+                          type: string
+                          enum:
+                            - confirmed
+                            - partial
+                            - partner_asserted
+                nullable: true
         asOf:
           type: string
           format: date-time
+    LotDashboardItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - productName
+        - localCode
+        - supplierLotCode
+        - sourceName
+        - sourceKind
+        - qualityStatus
+        - receivedAt
+        - receiptNumber
+        - warehouseNames
+        - stockQuantity
+        - stockUnit
+        - traceEventCount
+        - traceState
+      properties:
+        id:
+          type: string
+          format: uuid
+        productName:
+          type: string
+        localCode:
+          type: string
+        supplierLotCode:
+          type: string
+          nullable: true
+        sourceName:
+          type: string
+        sourceKind:
+          type: string
+          enum:
+            - local_supplier
+            - nexora_partner
+            - unknown
+        qualityStatus:
+          type: string
+          enum:
+            - inspect
+            - available
+            - restricted
+        receivedAt:
+          type: string
+          format: date-time
+          nullable: true
+        receiptNumber:
+          type: string
+          nullable: true
+        warehouseNames:
+          type: array
+          items:
+            type: string
+        stockQuantity:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]{1,3})?$
+        stockUnit:
+          type: string
+        traceEventCount:
+          type: integer
+          minimum: 0
+        traceState:
+          type: string
+          enum:
+            - pending
+            - source_unknown
+            - legacy_mixed
+            - recorded
+    LotDashboardPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LotDashboardItem"
+        total:
+          type: integer
+          minimum: 0
+        nextCursor:
+          type: string
+          nullable: true
     PublicLotIncidentCreate:
       type: object
       additionalProperties: false

@@ -17,7 +17,7 @@ Nexora needs a single agreed default before P01 runtime work. This ADR records t
 - Browser clients (ERP, DX-Lab) obtain tokens via authorization-code + PKCE flow.
 - All API calls carry a **Bearer token** in the `Authorization` header; no cookie session on the API layer.
 - CSRF is **not applicable** for pure Bearer endpoints (no session cookie). CSRF protection is documented in `security.md` for any future BFF/cookie endpoints only.
-- **MFA is required for `administrator` and `approver` roles.** Keycloak enforces `CONFIGURE_TOTP` as a required action on those users. Staff and viewer roles do not require MFA by default.
+- New `administrator` and `approver` accounts start with `CONFIGURE_TOTP` enrollment. Users may enable or remove OTP in Keycloak Account settings; existing accounts retain that choice across provisioning and bootstrap runs. Staff and viewer accounts start without OTP.
 - App re-validates token claims (issuer, audience, expiry) and applies DB membership RBAC (`administrator`/`staff`/`approver`/`viewer`). Gateway enforces route auth.
 - `organizationId` (formerly `tenantId`) comes exclusively from the DB membership row; never from the token body or request payload.
 
