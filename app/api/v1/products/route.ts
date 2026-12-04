@@ -62,17 +62,29 @@ export async function GET(request: NextRequest): Promise<Response> {
     const productIds = page.items.map((item) => item.id);
     const scopeIds = warehouseScope(actor);
     const stockByProduct = new Map<string, string>();
+    const inspectionByProduct = new Map<string, string>();
     if (productIds.length > 0 && (scopeIds === undefined || scopeIds.length > 0)) {
-      const sums = await getPrismaClient().stockBalance.groupBy({
-        by: ["productId"],
-        where: {
-          productId: { in: productIds },
-          ...(scopeIds ? { warehouseId: { in: [...scopeIds] } } : {}),
-        },
-        _sum: { quantity: true },
-      });
+      const stockWhere = {
+        productId: { in: productIds },
+        ...(scopeIds ? { warehouseId: { in: [...scopeIds] } } : {}),
+      };
+      const [sums, inspectingSums] = await Promise.all([
+        getPrismaClient().stockBalance.groupBy({
+          by: ["productId"],
+          where: stockWhere,
+          _sum: { quantity: true },
+        }),
+        getPrismaClient().stockBalance.groupBy({
+          by: ["productId"],
+          where: { ...stockWhere, batch: { qualityStatus: "inspect" } },
+          _sum: { quantity: true },
+        }),
+      ]);
       for (const row of sums) {
         stockByProduct.set(row.productId, row._sum.quantity?.toFixed() ?? "0");
+      }
+      for (const row of inspectingSums) {
+        inspectionByProduct.set(row.productId, row._sum.quantity?.toFixed() ?? "0");
       }
     }
     return okList(
@@ -80,6 +92,7 @@ export async function GET(request: NextRequest): Promise<Response> {
         projectProduct({
           ...item,
           stockOnHand: stockByProduct.get(item.id) ?? "0",
+          stockAwaitingInspection: inspectionByProduct.get(item.id) ?? "0",
         }),
       ),
       {

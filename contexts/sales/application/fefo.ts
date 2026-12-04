@@ -77,6 +77,22 @@ export async function allocateFefo(
   }
 
   if (remaining.gt(0)) {
+    const inspectingBalances = await tx.stockBalance.findMany({
+      where: {
+        warehouseId: input.warehouseId,
+        productVariantId: input.productVariantId,
+        quantity: { gt: 0 },
+        batch: { qualityStatus: "inspect" },
+      },
+      select: { quantity: true },
+    });
+    const inspectingQuantity = inspectingBalances.reduce(
+      (total, row) => total.plus(row.quantity),
+      new Decimal(0),
+    );
+    if (inspectingQuantity.gte(remaining)) {
+      throw new DomainError("BATCH_QUALITY_BLOCKED", 422);
+    }
     throw new DomainError("INSUFFICIENT_STOCK", 422);
   }
   return lots;
