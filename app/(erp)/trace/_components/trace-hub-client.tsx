@@ -27,7 +27,7 @@ function TraceHubBody() {
       <div className="mb-4 rounded-xl border border-border bg-card px-4 py-2 text-xs text-muted-foreground"><TraceStatus /></div>
       {invalidBatch ? (
         <p role="alert" className="mt-4 text-sm text-destructive">
-          Liên kết lô không hợp lệ. Hãy chọn lại lô từ danh sách bên dưới.
+          Mã lô trên đường dẫn không hợp lệ. Hãy chọn sản phẩm và lô từ công cụ tìm kiếm bên dưới.
         </p>
       ) : null}
       <LotDashboardClient selectedBatchId={batchId} />

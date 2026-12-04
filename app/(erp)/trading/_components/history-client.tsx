@@ -24,13 +24,19 @@ type Item = {
   sourceIssuerInstanceId?: string;
   sourceTransferId?: string;
 };
+
 type Detail = Item & {
   note: string | null;
   lines: {
     id: string;
     lineNo: number;
     warehouseId: string;
+    warehouseName?: string | null;
     batchId: string;
+    batchLocalCode?: string | null;
+    productName?: string | null;
+    variantSku?: string | null;
+    uomName?: string | null;
     quantity: string | null;
     actualQuantity: string | null;
     countedQuantity: string | null;
@@ -47,14 +53,8 @@ type Detail = Item & {
   delivery?: { state: string; technicalAckAt: string | null; businessReceiptAt: string | null };
 };
 
-const STATUS_VALUES = [
-  "draft",
-  "pending_approval",
-  "approved",
-  "confirmed",
-  "cancelled",
-  "rejected",
-] as const;
+type BatchOpt = { id: string; localCode: string; productName?: string; variantSku?: string | null };
+type PartnerOpt = { id: string; code: string; displayName: string };
 
 const EMPTY_FILTERS: Record<string, string> = {
   type: "",
@@ -65,13 +65,99 @@ const EMPTY_FILTERS: Record<string, string> = {
   to: "",
 };
 
+function formatWhen(iso: string): string {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return iso;
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(ts));
+}
+
+function formatType(type: string, t: (k: string) => string): string {
+  switch (type) {
+    case "goods_receipt":
+      return t("trading.typeGoodsReceipt");
+    case "goods_issue":
+      return t("trading.typeGoodsIssue");
+    case "partner_transfer":
+      return t("trading.typePartnerTransfer");
+    case "receiving_confirmation":
+      return t("trading.typeReceivingConfirmation");
+    case "stocktake":
+      return t("trading.typeStocktake");
+    case "sale_record":
+      return t("trading.typeSaleRecord");
+    default:
+      return type;
+  }
+}
+
+function formatStatus(status: string, t: (k: string) => string): string {
+  switch (status) {
+    case "draft":
+      return t("trading.statusDraft");
+    case "pending_approval":
+      return t("trading.statusPendingApproval");
+    case "approved":
+      return t("trading.statusApproved");
+    case "confirmed":
+      return t("trading.statusConfirmed");
+    case "cancelled":
+      return t("trading.statusCancelled");
+    case "rejected":
+      return t("trading.statusRejected");
+    default:
+      return status;
+  }
+}
+
+function formatMovementKind(kind: string, t: (k: string) => string): string {
+  switch (kind) {
+    case "receipt":
+      return t("inventory.kindReceipt");
+    case "issue":
+      return t("inventory.kindIssue");
+    case "receiving":
+      return t("inventory.kindReceiving");
+    case "stocktake":
+      return t("inventory.kindStocktake");
+    default:
+      return kind;
+  }
+}
+
 export function HistoryClient({ id }: { id?: string }) {
   const t = useT();
   const [items, setItems] = useState<Item[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [batches, setBatches] = useState<BatchOpt[]>([]);
+  const [partners, setPartners] = useState<PartnerOpt[]>([]);
   const [filters, setFilters] = useState<Record<string, string>>(EMPTY_FILTERS);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!id);
+
+  useEffect(() => {
+    if (id) return;
+    let cancelled = false;
+    void Promise.all([
+      adminApi("/api/v1/batches?limit=100"),
+      adminApi("/api/v1/partners?limit=100"),
+    ]).then(async ([bRes, pRes]) => {
+      if (cancelled) return;
+      if (bRes.ok) {
+        const bj = (await bRes.json()) as { data?: BatchOpt[] };
+        setBatches(Array.isArray(bj.data) ? bj.data : []);
+      }
+      if (pRes.ok) {
+        const pj = (await pRes.json()) as { data?: PartnerOpt[] };
+        setPartners(Array.isArray(pj.data) ? pj.data : []);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   const filterFields = useMemo<FilterField[]>(
     () => [
@@ -94,19 +180,34 @@ export function HistoryClient({ id }: { id?: string }) {
         key: "status",
         label: t("trading.status"),
         placeholder: t("trading.allStatuses"),
-        options: STATUS_VALUES.map((value) => ({ value, label: value })),
+        options: [
+          { value: "draft", label: t("trading.statusDraft") },
+          { value: "pending_approval", label: t("trading.statusPendingApproval") },
+          { value: "approved", label: t("trading.statusApproved") },
+          { value: "confirmed", label: t("trading.statusConfirmed") },
+          { value: "rejected", label: t("trading.statusRejected") },
+          { value: "cancelled", label: t("trading.statusCancelled") },
+        ],
       },
       {
-        type: "text",
+        type: "combobox",
         key: "batchId",
-        label: t("trading.batchId"),
-        placeholder: t("trading.batchId"),
+        label: t("inventory.colBatch"),
+        placeholder: t("inventory.colBatch"),
+        options: batches.map((b) => ({
+          value: b.id,
+          label: `${b.localCode}${b.productName ? ` · ${b.productName}` : ""}`,
+        })),
       },
       {
-        type: "text",
+        type: "combobox",
         key: "partnerId",
-        label: t("trading.partnerId"),
-        placeholder: t("trading.partnerId"),
+        label: t("partners.colName"),
+        placeholder: t("partners.colName"),
+        options: partners.map((p) => ({
+          value: p.id,
+          label: `${p.code} · ${p.displayName}`,
+        })),
       },
       {
         type: "dateRange",
@@ -116,7 +217,7 @@ export function HistoryClient({ id }: { id?: string }) {
         placeholder: t("filters.pickDateRange"),
       },
     ],
-    [t],
+    [batches, partners, t],
   );
 
   const load = useCallback(async () => {
@@ -179,52 +280,57 @@ export function HistoryClient({ id }: { id?: string }) {
     return (
       <section className="w-full space-y-6">
         <PageHeader
-          title={`${detail.documentNumber} · ${detail.documentType}`}
-          description={`${t("trading.status")}: ${detail.status} · ${t("trading.colCreatedBy")}: ${detail.createdBySub} · ${detail.createdAt}`}
+          title={detail.documentNumber}
+          description={`${formatType(detail.documentType, t)} · ${formatStatus(detail.status, t)} · ${formatWhen(detail.createdAt)}`}
         />
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {detail.approval ? (
-          <p className="text-sm text-muted-foreground">
-            Approval: {detail.approval.state}
-            {detail.approval.processInstanceId
-              ? ` · Flowable: ${detail.approval.processInstanceId}`
-              : ""}
-          </p>
-        ) : null}
-        {detail.delivery ? (
-          <p className="text-sm text-muted-foreground">Delivery: {detail.delivery.state}</p>
-        ) : null}
-        {detail.linkedIssueId ? (
-          <p className="text-sm text-muted-foreground">Linked issue: {detail.linkedIssueId}</p>
+        {detail.note ? (
+          <p className="text-sm text-muted-foreground">{detail.note}</p>
         ) : null}
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[44rem] text-left text-sm">
             <thead className="border-b border-border bg-muted/40 text-muted-foreground">
               <tr>
                 <th className="px-3 py-2.5 font-medium">#</th>
-                <th className="px-3 py-2.5 font-medium">Warehouse</th>
-                <th className="px-3 py-2.5 font-medium">Batch</th>
-                <th className="px-3 py-2.5 font-medium">Qty</th>
-                <th className="px-3 py-2.5 font-medium">Actual</th>
-                <th className="px-3 py-2.5 font-medium">Counted</th>
+                <th className="px-3 py-2.5 font-medium">{t("inventory.colWarehouse")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("inventory.colProduct")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("inventory.colBatch")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("inventory.colUom")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("orders.colQty")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("trading.actualQty")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("trading.countedQty")}</th>
               </tr>
             </thead>
             <tbody>
               {detail.lines.map((line) => (
                 <tr key={line.id} className="border-b border-border/70">
                   <td className="px-3 py-2.5">{line.lineNo}</td>
-                  <td className="px-3 py-2.5 font-mono text-xs">{line.warehouseId}</td>
-                  <td className="px-3 py-2.5 font-mono text-xs">{line.batchId}</td>
-                  <td className="px-3 py-2.5">{line.quantity ?? "—"}</td>
-                  <td className="px-3 py-2.5">{line.actualQuantity ?? "—"}</td>
-                  <td className="px-3 py-2.5">{line.countedQuantity ?? "—"}</td>
+                  <td className="px-3 py-2.5">
+                    {line.warehouseName ?? line.warehouseId.slice(0, 8)}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <p className="font-medium">{line.productName ?? t("nav.products")}</p>
+                    {line.variantSku ? (
+                      <p className="text-xs text-muted-foreground">SKU: {line.variantSku}</p>
+                    ) : null}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {line.batchLocalCode ?? line.batchId.slice(0, 8)}
+                  </td>
+                  <td className="px-3 py-2.5 text-muted-foreground">{line.uomName ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{line.quantity ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {line.actualQuantity ?? "—"}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {line.countedQuantity ?? "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold">Movements</h2>
+          <h2 className="text-sm font-semibold">{t("inventory.tabMovements")}</h2>
           {detail.movements.length === 0 ? (
             <p className="text-sm text-muted-foreground">—</p>
           ) : (
@@ -232,19 +338,25 @@ export function HistoryClient({ id }: { id?: string }) {
               <table className="w-full min-w-[32rem] text-left text-sm">
                 <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2.5 font-medium">Kind</th>
-                    <th className="px-3 py-2.5 font-medium">Delta</th>
-                    <th className="px-3 py-2.5 font-medium">Balance</th>
+                    <th className="px-3 py-2.5 font-medium">{t("inventory.colKind")}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{t("inventory.colDelta")}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">
+                      {t("inventory.colBalanceAfter")}
+                    </th>
                     <th className="px-3 py-2.5 font-medium">{t("trading.colTime")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {detail.movements.map((movement) => (
                     <tr key={movement.id} className="border-b border-border/70">
-                      <td className="px-3 py-2.5">{movement.kind}</td>
-                      <td className="px-3 py-2.5">{movement.delta}</td>
-                      <td className="px-3 py-2.5">{movement.balanceAfter}</td>
-                      <td className="px-3 py-2.5">{movement.createdAt}</td>
+                      <td className="px-3 py-2.5">{formatMovementKind(movement.kind, t)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{movement.delta}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">
+                        {movement.balanceAfter}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                        {formatWhen(movement.createdAt)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -284,7 +396,6 @@ export function HistoryClient({ id }: { id?: string }) {
                 <th className="px-3 py-2.5 font-medium">{t("trading.colNumber")}</th>
                 <th className="px-3 py-2.5 font-medium">{t("trading.colType")}</th>
                 <th className="px-3 py-2.5 font-medium">{t("trading.colStatus")}</th>
-                <th className="px-3 py-2.5 font-medium">{t("trading.colCreatedBy")}</th>
                 <th className="px-3 py-2.5 font-medium">{t("trading.colTime")}</th>
               </tr>
             </thead>
@@ -299,10 +410,11 @@ export function HistoryClient({ id }: { id?: string }) {
                       {item.documentNumber}
                     </Link>
                   </td>
-                  <td className="px-3 py-2.5">{item.documentType}</td>
-                  <td className="px-3 py-2.5">{item.status}</td>
-                  <td className="px-3 py-2.5 text-muted-foreground">{item.createdBySub}</td>
-                  <td className="px-3 py-2.5 text-muted-foreground">{item.createdAt}</td>
+                  <td className="px-3 py-2.5">{formatType(item.documentType, t)}</td>
+                  <td className="px-3 py-2.5">{formatStatus(item.status, t)}</td>
+                  <td className="px-3 py-2.5 text-muted-foreground">
+                    {formatWhen(item.createdAt)}
+                  </td>
                 </tr>
               ))}
             </tbody>

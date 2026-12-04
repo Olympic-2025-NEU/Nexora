@@ -135,6 +135,9 @@ export type BatchRecord = {
   sourceLocalSupplierId: string | null;
   supplierLotCode: string | null;
   version: number;
+  productName?: string;
+  variantSku?: string | null;
+  variantBarcode?: string | null;
 };
 
 /** @deprecated P06 identifier — removed after P065 */

@@ -11,8 +11,10 @@ import { NativeSelect } from "@/app/components/ui/native-select";
 import { PageHeader } from "@/app/components/ui/page-header";
 
 type Transfer = { id: string; documentNumber: string; status: string; version: number; deliveryState: string;
-  linkedIssueId: string; linkedIssueNumber?: string; destinationPartnerId: string; recipientInstanceId?: string;
-  lines: { id: string; sourceIssueLineId: string; batchId: string; productId: string; quantity: string; uomId: string }[];
+  linkedIssueId: string; linkedIssueNumber?: string; destinationPartnerId: string;
+  destinationPartnerName?: string; recipientInstanceId?: string;
+  lines: { id: string; sourceIssueLineId: string; batchId: string; batchLocalCode?: string;
+    productId: string; quantity: string; uomId: string; uomName?: string }[];
   businessReceipt: { receivedAt: string; sourceReceivingId: string; sentQuantity: string;
     actualQuantity: string; discrepancyQuantity: string; discrepancyReason: string | null;
     lines: { sourceLineId: string; receiverBatchId: string; sentQuantity: string;
@@ -21,6 +23,15 @@ type Transfer = { id: string; documentNumber: string; status: string; version: n
     technicalAckAt: string | null; lastError: string | null } | null };
 type Options = { issues: { id: string; documentNumber: string }[];
   partners: { id: string; displayName: string; issuerInstanceId: string }[] };
+
+function transferStatusLabel(status: string): string {
+  if (status === "draft") return "Nháp";
+  if (status === "confirmed") return "Đã xác nhận";
+  if (status === "cancelled") return "Đã hủy";
+  if (status === "pending_approval") return "Chờ duyệt";
+  if (status === "approved") return "Đã duyệt";
+  return status;
+}
 
 export function TransfersClient({
   id: idProp,
@@ -41,7 +52,9 @@ export function TransfersClient({
   const [options, setOptions] = useState<Options>({ issues: [], partners: [] });
   const [issueId, setIssueId] = useState("");
   const [partnerId, setPartnerId] = useState("");
-  const [issueLines, setIssueLines] = useState<{ id: string; batchId: string; quantity: string }[]>([]);
+  const [issueLines, setIssueLines] = useState<{
+    id: string; batchId: string; quantity: string; batchLocalCode?: string;
+  }[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,12 +71,12 @@ export function TransfersClient({
     return () => { cancelled = true; };
   }, [load]);
   useEffect(() => {
-    if (!creating) return;
+    if (!creating && !id) return;
     void adminApi("/api/v1/transfers?options=1").then(async (response) => {
       if (!response.ok) throw new Error("Không tải được phiếu xuất / đối tác đủ điều kiện.");
       setOptions((await response.json()).data as Options);
     }).catch((err: Error) => setError(err.message));
-  }, [creating]);
+  }, [creating, id]);
   useEffect(() => {
     if (!creating || !resolvedPresetIssueId || !options.issues.some((row) => row.id === resolvedPresetIssueId)) return;
     startTransition(() => { setIssueId(resolvedPresetIssueId); });
@@ -71,8 +84,11 @@ export function TransfersClient({
   useEffect(() => {
     if (!issueId) return;
     void adminApi(`/api/v1/issues/${issueId}`).then(async (response) => {
-      if (!response.ok) throw new Error("Không tải được lines của issue.");
-      setIssueLines((await response.json()).data.lines);
+      if (!response.ok) throw new Error("Không tải được dòng hàng của phiếu xuất.");
+      const lines = (await response.json()).data.lines as {
+        id: string; batchId: string; quantity: string; batchLocalCode?: string;
+      }[];
+      setIssueLines(lines);
     }).catch((err: Error) => setError(err.message));
   }, [issueId]);
   async function create(event: FormEvent) {
@@ -135,17 +151,18 @@ export function TransfersClient({
       <label className="block space-y-1.5 text-sm font-medium">Phiếu xuất đã xác nhận, chưa chuyển
         <NativeSelect required value={issueId} onChange={(event) => setIssueId(event.target.value)}>
           <option value="">Chọn phiếu xuất</option>{options.issues.map((row) =>
-            <option key={row.id} value={row.id}>{row.documentNumber} · {row.id}</option>)}
+            <option key={row.id} value={row.id}>{row.documentNumber}</option>)}
         </NativeSelect></label>
       <label className="block space-y-1.5 text-sm font-medium">Đối tác nhận
         <NativeSelect required value={partnerId} onChange={(event) => setPartnerId(event.target.value)}>
           <option value="">Chọn đối tác</option>{options.partners.map((row) =>
-            <option key={row.id} value={row.id}>{row.displayName} · {row.issuerInstanceId}</option>)}
+            <option key={row.id} value={row.id}>{row.displayName}</option>)}
         </NativeSelect></label>
       <label className="block space-y-1.5 text-sm font-medium">Ghi chú<Input maxLength={2000} value={note}
         onChange={(event) => setNote(event.target.value)} /></label>
       <p className="text-sm text-muted-foreground">Dòng hàng được sao nguyên từ phiếu xuất và không sửa sau khi tạo.</p>
-      <ul className="space-y-1 rounded-lg border border-border bg-muted/20 p-3 text-sm">{issueLines.map((line) => <li key={line.id} className="break-all">{line.batchId} · {line.quantity}</li>)}</ul>
+      <ul className="space-y-1 rounded-lg border border-border bg-muted/20 p-3 text-sm">{issueLines.map((line) =>
+        <li key={line.id}>{line.batchLocalCode ?? "Lô"} · {line.quantity}</li>)}</ul>
       <Button type="submit" disabled={busy}>Tạo thông báo</Button>
     </form>}
     {!creating && !id && (items.length ? <div className="overflow-x-auto rounded-lg border border-border bg-card">
@@ -155,16 +172,26 @@ export function TransfersClient({
         </tr></thead>
         <tbody>{items.map((row) => <tr key={row.id} className="border-b border-border/70 hover:bg-muted/20">
           <td className="px-3 py-2.5"><Link href={`/trading/transfers/${row.id}`} className="font-medium text-orange-700 hover:underline dark:text-orange-400">{row.documentNumber}</Link></td>
-          <td className="px-3 py-2.5">{row.status}</td><td className="px-3 py-2.5">{deliveryLabel(row)}</td>
+          <td className="px-3 py-2.5">{transferStatusLabel(row.status)}</td><td className="px-3 py-2.5">{deliveryLabel(row)}</td>
         </tr>)}</tbody>
       </table>
     </div> : <p className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">Chưa có thông báo nhận hàng.</p>)}
     {selected && <div className="space-y-4">
       <section className="grid gap-4 rounded-lg border border-border bg-card p-5 text-sm sm:grid-cols-2">
-        <div><p className="text-xs text-muted-foreground">Trạng thái</p><p className="mt-1 font-medium">{selected.status}</p></div>
+        <div><p className="text-xs text-muted-foreground">Trạng thái</p><p className="mt-1 font-medium">{transferStatusLabel(selected.status)}</p></div>
         <div><p className="text-xs text-muted-foreground">Tình trạng nhận</p><p className="mt-1 font-medium">{deliveryLabel(selected)}</p></div>
-        <div><p className="text-xs text-muted-foreground">Phiếu xuất</p><p className="mt-1 break-all">{selected.linkedIssueNumber} · {selected.linkedIssueId}</p></div>
-        <div><p className="text-xs text-muted-foreground">Đối tác nhận</p><p className="mt-1 break-all">{selected.destinationPartnerId} · {selected.recipientInstanceId}</p></div>
+        <div><p className="text-xs text-muted-foreground">Phiếu xuất</p>
+          <p className="mt-1">
+            {selected.linkedIssueNumber
+              ? <Link className="font-medium text-orange-700 hover:underline dark:text-orange-400" href={`/trading/issues/${selected.linkedIssueId}`}>{selected.linkedIssueNumber}</Link>
+              : "Phiếu xuất đã liên kết"}
+          </p>
+        </div>
+        <div><p className="text-xs text-muted-foreground">Đối tác nhận</p>
+          <p className="mt-1">{selected.destinationPartnerName
+            ?? options.partners.find((p) => p.id === selected.destinationPartnerId)?.displayName
+            ?? "Đối tác đã chọn"}</p>
+        </div>
         {selected.announcement?.technicalAckAt && <div><p className="text-xs text-muted-foreground">ACK kỹ thuật</p><p className="mt-1">{selected.announcement.technicalAckAt}</p></div>}
       </section>
       {selected.businessReceipt && <section className="space-y-2 rounded-lg border border-border bg-card p-5 text-sm">
@@ -172,25 +199,31 @@ export function TransfersClient({
         <p>Nhận lúc {selected.businessReceipt.receivedAt}</p>
         <p>Đã gửi {selected.businessReceipt.sentQuantity} · thực nhận {selected.businessReceipt.actualQuantity} · chênh {selected.businessReceipt.discrepancyQuantity}</p>
         {selected.businessReceipt.discrepancyReason && <p>Lý do: {selected.businessReceipt.discrepancyReason}</p>}
-        <ul className="space-y-1">{selected.businessReceipt.lines.map((line) => <li key={line.sourceLineId} className="break-all">
-          {line.actualQuantity}/{line.sentQuantity} {line.unit} · lô nhận {line.receiverBatchId}
+        <ul className="space-y-1">{selected.businessReceipt.lines.map((line) => <li key={line.sourceLineId}>
+          {line.actualQuantity}/{line.sentQuantity} {line.unit}
         </li>)}</ul>
       </section>}
       <section className="space-y-2 rounded-lg border border-border bg-card p-5 text-sm">
         <h2 className="font-semibold">Dòng hàng</h2>
-        <ul className="space-y-2">{selected.lines.map((line) => <li key={line.id} className="break-all border-b border-border/70 pb-2 last:border-0">
-          {line.batchId} · {line.quantity} · {line.uomId}
+        <ul className="space-y-2">{selected.lines.map((line) => <li key={line.id} className="border-b border-border/70 pb-2 last:border-0" title={line.batchId}>
+          {line.batchLocalCode ?? "Lô"} · {line.quantity} {line.uomName ?? ""}
         </li>)}</ul>
       </section>
       <section className="space-y-3 rounded-lg border border-border bg-card p-5 text-sm">
         <h2 className="font-semibold">Thông báo gửi đối tác</h2>
-        {selected.announcement ? <dl className="grid gap-2 sm:grid-cols-2">
-          <div><dt className="text-muted-foreground">Message ID</dt><dd className="break-all">{selected.announcement.messageId}</dd></div>
-          <div><dt className="text-muted-foreground">Trạng thái gửi</dt><dd>{selected.announcement.status}</dd></div>
-          <div><dt className="text-muted-foreground">Số lần thử</dt><dd>{selected.announcement.attempts}</dd></div>
-          <div><dt className="text-muted-foreground">Lần thử tiếp</dt><dd>{selected.announcement.nextAttemptAt}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-muted-foreground">Lỗi gần nhất</dt><dd>{selected.announcement.lastError ?? "—"}</dd></div>
-        </dl> : <p className="text-muted-foreground">Chưa gửi thông báo.</p>}
+        {selected.announcement ? <>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div><dt className="text-muted-foreground">Trạng thái gửi</dt><dd>{selected.announcement.status}</dd></div>
+            <div><dt className="text-muted-foreground">Số lần thử</dt><dd>{selected.announcement.attempts}</dd></div>
+            <div><dt className="text-muted-foreground">Lần thử tiếp</dt><dd>{selected.announcement.nextAttemptAt}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-muted-foreground">Lỗi gần nhất</dt><dd>{selected.announcement.lastError ?? "—"}</dd></div>
+          </dl>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer hover:text-foreground">Chi tiết đối soát kỹ thuật</summary>
+            <p className="mt-1 break-all">Message ID: {selected.announcement.messageId}</p>
+            {selected.recipientInstanceId && <p className="break-all">Instance nhận: {selected.recipientInstanceId}</p>}
+          </details>
+        </> : <p className="text-muted-foreground">Chưa gửi thông báo.</p>}
         {selected.announcement?.status === "dead_letter" && <Button type="button" variant="outline" disabled={busy}
           onClick={() => void retryAnnouncement()}>Quản trị viên gửi lại</Button>}
         {selected.status === "draft" && <div className="flex flex-wrap gap-2">

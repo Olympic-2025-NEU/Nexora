@@ -202,7 +202,11 @@ export function validateConfig(env, service) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const [mode, argument] = process.argv.slice(2);
-    if (mode === "--file" && argument) validateConfig(parseEnv(readFileSync(argument, "utf8")));
+    if (mode === "--file" && argument) {
+      // Strip UTF-8 BOM so the first key is not "\uFEFFINSTANCE_ID" (same as seed-demo/lib.mjs).
+      const text = readFileSync(argument, "utf8").replace(/^\uFEFF/, "");
+      validateConfig(parseEnv(text));
+    }
     else if (mode === "--runtime" && argument) validateConfig(process.env, argument);
     else fail("config arguments");
     console.log("Config valid");

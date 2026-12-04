@@ -25,6 +25,15 @@ export type StockBalanceRecord = {
   quantity: Decimal;
   version: number;
   updatedAt: Date;
+  warehouseCode?: string;
+  warehouseName?: string;
+  productName?: string;
+  variantSku?: string | null;
+  variantBarcode?: string | null;
+  batchLocalCode?: string;
+  batchExpiresOn?: Date | null;
+  batchQualityStatus?: string;
+  stockUomName?: string;
 };
 
 export type StockMovementRecord = {
@@ -41,4 +50,10 @@ export type StockMovementRecord = {
   actorSub: string;
   correlationId: string;
   reversalOf: string | null;
+  warehouseCode?: string;
+  warehouseName?: string;
+  productName?: string;
+  variantSku?: string | null;
+  batchLocalCode?: string;
+  stockUomName?: string;
 };

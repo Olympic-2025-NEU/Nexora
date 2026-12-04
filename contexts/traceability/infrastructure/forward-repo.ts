@@ -85,27 +85,46 @@ export function createPrismaForwardPort(db: PrismaClient, actor: Actor): Forward
       const documents = await db.document.findMany({ where: { id: { in: documentIds }, status: "confirmed" },
         include: { lines: { include: { uom: { select: { code: true } } },
           orderBy: { lineNo: "asc" } }, transferDetail: {
-          include: { destinationPartner: { select: { id: true, issuerInstanceId: true } } } },
+          include: { destinationPartner: {
+            select: { id: true, issuerInstanceId: true, code: true, displayName: true } } } },
           receivingDetail: true } });
       const byId = new Map(documents.map((document) => [document.id, document]));
+      const issuerIds = [...new Set(documents.flatMap((document) =>
+        document.receivingDetail?.sourceIssuerInstanceId
+          ? [document.receivingDetail.sourceIssuerInstanceId] : []))];
+      const remotePartnerRefs = [...new Set(events.flatMap((event) => {
+        if (event.eventType !== "downstream.impact.v1" || event.documentId) return [];
+        const safe = event.summary as { downstreamPartnerRef?: string } | null;
+        return safe?.downstreamPartnerRef ? [safe.downstreamPartnerRef] : [];
+      }))];
+      const partnersByIssuer = new Map((await db.partner.findMany({
+        where: { issuerInstanceId: { in: [...new Set([...issuerIds, ...remotePartnerRefs])] } },
+        select: { id: true, issuerInstanceId: true, code: true, displayName: true },
+      })).map((partner) => [partner.issuerInstanceId, partner]));
       const result: ImpactLine[] = [];
       const seen = new Set<string>();
       for (const event of events) {
         if (event.eventType === "downstream.impact.v1" && !event.documentId &&
             event.verificationState === "partner_asserted") {
           const safe = event.summary as { quantity?: string; unit?: string;
-            sourceLineId?: string; sourceDocument?: { id?: string };
+            sourceLineId?: string; sourceDocument?: { id?: string; documentNumber?: string };
             downstreamPartnerRef?: string } | null;
           if (safe?.quantity && safe.unit && safe.sourceLineId && safe.sourceDocument?.id &&
               safe.downstreamPartnerRef) {
             const unitKind = federationUnitKinds[safe.unit];
             const uomId = event.batchId && unitKind
               ? localUnitByBatchKind.get(`${event.batchId}:${unitKind}`) : undefined;
+            const known = partnersByIssuer.get(safe.downstreamPartnerRef);
             if (uomId) result.push({ eventId: event.id,
               sourceDocumentId: safe.sourceDocument.id, sourceLineId: safe.sourceLineId,
               kind: "sale", quantity: safe.quantity, uomId, uomCode: safe.unit,
               verificationState: "partner_asserted",
-              partner: { issuerInstanceId: safe.downstreamPartnerRef } });
+              ...(safe.sourceDocument.documentNumber
+                ? { sourceDocumentNumber: safe.sourceDocument.documentNumber } : {}),
+              partner: {
+                issuerInstanceId: safe.downstreamPartnerRef,
+                ...(known ? { id: known.id, code: known.code, displayName: known.displayName } : {}),
+              } });
           }
         }
         const kind = kinds[event.eventType];
@@ -121,11 +140,24 @@ export function createPrismaForwardPort(db: PrismaClient, actor: Actor): Forward
           const sent = line.quantity?.toString();
           const quantity = kind === "receiving" ? actual : sent;
           if (quantity === undefined) continue;
-          const partner = kind === "transfer" ? document.transferDetail?.destinationPartner
-            : kind === "receiving" && document.receivingDetail
-              ? { issuerInstanceId: document.receivingDetail.sourceIssuerInstanceId } : undefined;
+          let partner: ImpactLine["partner"] | undefined;
+          if (kind === "transfer" && document.transferDetail?.destinationPartner) {
+            const dest = document.transferDetail.destinationPartner;
+            partner = {
+              id: dest.id, issuerInstanceId: dest.issuerInstanceId,
+              code: dest.code, displayName: dest.displayName,
+            };
+          } else if (kind === "receiving" && document.receivingDetail) {
+            const issuer = document.receivingDetail.sourceIssuerInstanceId;
+            const known = partnersByIssuer.get(issuer);
+            partner = {
+              issuerInstanceId: issuer,
+              ...(known ? { id: known.id, code: known.code, displayName: known.displayName } : {}),
+            };
+          }
           result.push({ eventId: event.id, sourceDocumentId: document.id, sourceLineId: line.id,
             kind, quantity, uomId: line.uomId, uomCode: line.uom.code,
+            sourceDocumentNumber: document.documentNumber,
             verificationState: event.verificationState === "partner_asserted"
               ? "partner_asserted" : "confirmed",
             ...(line.sourceIssueLineId ? { sourceIssueLineId: line.sourceIssueLineId } : {}),
