@@ -1,6 +1,6 @@
 # Plan: M03 — Trading & Distribution
 
-> Plan tổng quan. DevOps bổ sung chi tiết hệ thống, giao diện, kiểm thử, kết nối trước khi code sâu.
+> Plan tổng quan module. IA bán/kho: [`BRD-partner-link.md`](../requirements/BRD-partner-link.md) §1.2; Phase C nhập NCC lẻ: [`PHASE-C-local-receipt-approval.md`](./PHASE-C-local-receipt-approval.md).
 
 ## 1. Mục tiêu / phạm vi MVP
 
@@ -52,10 +52,12 @@ Confirm phiếu **sở hữu movement** (GoodsReceipt+, GoodsIssue−, Receiving
 
 ## 6. UI bề mặt
 
-- Form draft phiếu nhập/xuất/chuyển/kiểm kê/bán
-- Nút Confirm / Cancel
-- Lịch sử chứng từ
+Canonical prefix **`/trading/*`** (ADR 0016) — not under `/admin`:
+
+- `/trading/...` — form draft phiếu nhập/xuất/chuyển/kiểm kê/bán
+- Nút Confirm / Cancel; lịch sử chứng từ
 - Màn nhận hàng từ đối tác (so sánh số lượng)
+- Approval inbox for Approver (separate from system admin)
 
 ## 7. Kiểm thử tối thiểu
 

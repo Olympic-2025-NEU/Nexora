@@ -6,7 +6,7 @@ Nexora được thiết kế để giúp doanh nghiệp quản lý sản phẩm,
 
 Trong MVP đích, người tiêu dùng sẽ tra cứu nguồn gốc được phép công bố qua mã QR / Product Passport. AI sẽ hỗ trợ tra cứu và tạo chứng từ dự thảo; xác nhận nghiệp vụ vẫn do con người thực hiện.
 
-> Ràng buộc dự thi lấy theo đề thi/thể lệ OLP PMNM 2026. Phạm vi chức năng MVP lấy theo **Chương 6** đề xuất; tech stack Nexora lấy theo **Chương 7 §7.12**. Đây là kiến trúc đích, chưa phải danh sách tính năng đã chạy.
+> Ràng buộc dự thi lấy theo đề thi/thể lệ OLP PMNM 2026. Phạm vi chức năng MVP lấy theo **Chương 6** đề xuất; tech stack Nexora lấy theo **Chương 7 §7.12**. Phase 00–13 đã đóng; phát triển tiếp theo module/sản phẩm, **không** xếp hàng hay chờ gate phase.
 
 ## Vì sao Nexora
 
@@ -78,12 +78,12 @@ nexora/
   services/core-data/   # API dữ liệu/tệp headless (đích)
   services/ai/          # AI01
   composition/          # Wire ports giữa contexts
-  db/migrations/        # Schema PostgreSQL
-  deploy/               # Docker Compose, env mẫu
+  prisma/               # Prisma schema + Migrate (D03)
+  deploy/               # compose.yml, instances A/B/C, APISIX stubs
   documents/
     referents/          # Luật & nguồn chân lý cho Agent/DevOps
-    plans/              # Plan tổng quan theo module
-    phase-plan/         # Task chi tiết theo phase, gate và test matrix
+    plans/              # Plan tổng quan theo module (hướng dẫn làm việc hiện tại)
+    phase-plan/         # Lưu trữ kế hoạch/gate Phase 00–13 + evidence (không còn lộ trình chờ)
     nexora/             # Đề xuất dự án
 ```
 
@@ -94,57 +94,94 @@ Luật import và schema: [documents/referents/FOLDER_STRUCTURE.md](./documents/
 | Tài liệu | Mục đích |
 | --- | --- |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Kiến trúc tổng thể |
+| [documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md](./documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md) | Hướng dẫn sản phẩm, USP, MVP, liên kết A↔B, lộ trình sau MVP |
 | [AGENTS.md](./AGENTS.md) | Hướng dẫn AI Agent khi code |
 | [CHANGELOG.md](./CHANGELOG.md) | Lịch sử thay đổi và trạng thái release |
 | [documents/referents/](./documents/referents/) | Nguồn chân lý, catalog module, coding rules, glossary, AC |
 | [documents/referents/OLP_2026_ALIGNMENT.md](./documents/referents/OLP_2026_ALIGNMENT.md) | Ràng buộc đề thi và hiện trạng chưa triển khai |
-| [documents/plans/](./documents/plans/) | Plan triển khai từng module |
-| [documents/phase-plan/](./documents/phase-plan/) | Kế hoạch thực thi chi tiết Phase 00–13, contract, fixture và gate nghiệm thu |
+| [documents/plans/](./documents/plans/) | Plan triển khai từng module — điểm vào khi làm tính năng mới |
+| [documents/phase-plan/](./documents/phase-plan/) | Lưu trữ Phase 00–13 (contract, fixture, gate, evidence); tham chiếu lịch sử, không phải hàng đợi thi công |
 | [documents/nexora/Nexora - NEU.OPUS5.5.md](./documents/nexora/Nexora%20-%20NEU.OPUS5.5.md) | Đề xuất đầy đủ (Chương 6 = MVP, Chương 7 = kiến trúc/stack) |
 | [.cursor/rules/](./.cursor/rules/) · [.cursor/skills/](./.cursor/skills/) | Rules & skills cho Cursor Agent |
 
 Tiêu chí nghiệm thu MVP (AC-01…AC-13): [documents/referents/ACCEPTANCE_MVP.md](./documents/referents/ACCEPTANCE_MVP.md).
 
-## Bắt đầu nhanh
+## Bắt đầu nhanh (clean install)
+
+Hướng dẫn này giả định máy/VM **không** có secret của tác giả, không dùng registry private, và chạy container bằng Compose với project name độc lập (không phụ thuộc đường dẫn checkout máy người viết). Chi tiết đầy đủ: [deploy/README.md](./deploy/README.md).
 
 ### Yêu cầu
 
-- Node.js (khuyến nghị bản LTS tương thích Next.js 16)
-- npm
-- Docker (cho PostgreSQL cục bộ)
+| Thành phần | Ghi chú |
+| --- | --- |
+| Node.js | LTS tương thích Next.js 16 (đã thử Node 22 / 24 trên máy demo) |
+| npm | Đi kèm Node; **chỉ** `npm ci` từ `package-lock.json` |
+| Docker Engine + Compose v2 | Build image từ Dockerfile trong repo; không cần image private |
+| RAM trống khuyến nghị | ≥ **8 GiB** free cho một instance A + apps; ≥ **12 GiB** nếu cố A+B+C song song. Máy demo hẹp (~1.5–2 GiB free với A) → chỉ một stack / tắt profile thừa |
+| Ổ đĩa | ≥ **20 GiB** trống (image build + ClamAV signatures) |
 
-### Chạy scaffold giao diện
+### Linux / macOS (Bash)
 
 ```bash
-npm install
+git clone --branch phase-13 https://github.com/Olympic-2025-NEU/Nexora.git Nexora-clean
+cd Nexora-clean/nexora   # hoặc thư mục chứa package.json nếu monorepo layout khác
+npm ci
+bash deploy/scripts/bootstrap.sh a
+docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps config -q
+docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps up -d --build
+bash deploy/scripts/smoke.sh a nexora-a
+# optional seed (dev fixtures): bash deploy/scripts/seed.sh a nexora-a
+```
+
+### Windows (PowerShell)
+
+```powershell
+git clone --branch phase-13 https://github.com/Olympic-2025-NEU/Nexora.git Nexora-clean
+cd Nexora-clean\nexora
+npm ci
+./deploy/scripts/bootstrap.ps1 a
+docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps config -q
+docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps up -d --build
+bash deploy/scripts/smoke.sh a nexora-a   # Git Bash / WSL; or use Docker Desktop bash
+```
+
+`bootstrap` tạo `deploy/instances/a.env` từ `a.env.example`, điền `CHANGE_ME_*`, **không** cần file secret có sẵn trên laptop tác giả. Migration chạy qua service `db-migrate` trước ERP. Không commit `.env`. Instance B/C: thay `a` → `b`/`c` và cổng trong env example (B gateway `19081`).
+
+**Chạy ngoài path máy tác giả:** dùng `-p nexora-a` (hoặc tên project bất kỳ) và checkout vào thư mục mới (`Nexora-clean`). Volume/network gắn theo project name, không hard-code `E:\Working\…`.
+
+### Chỉ UI scaffold (không Compose)
+
+```bash
+npm ci
 npm run dev
 ```
 
 Mở [http://localhost:3000](http://localhost:3000).
 
-### PostgreSQL cục bộ
+### Lỗi thường gặp
 
-```bash
-cp deploy/.env.example deploy/.env
-docker compose -f deploy/docker-compose.yml up -d
-```
-
-- `deploy/.env` chỉ dùng máy dev — không commit secret.
-- `db/migrations/0001_platform.sql` hiện rỗng; Compose chỉ khởi động PostgreSQL, chưa khởi động app hoặc lõi DX-OS.
+| Triệu chứng | Cách xử lý |
+| --- | --- |
+| Port `19080` đã chiếm | Đổi `GATEWAY_HTTP_PORT` / `PUBLIC_BASE_URL` / OIDC redirect trong `a.env`, rồi `bootstrap` validate lại |
+| OOM / Docker kill khi build hoặc up A+B+C | Chỉ một instance; bỏ `--profile dxlab`/`ai` nếu cần; xem [known-limitations.md](./documents/phase-plan/evidence/known-limitations.md) |
+| `docker compose` unknown | Cài Compose plugin; fallback CLI image trong [deploy/README.md](./deploy/README.md) |
+| Smoke fail khi service còn starting | Đợi healthy rồi chạy lại `smoke.sh` |
+| Muốn reset an toàn | `docker compose … down` (giữ volume) hoặc theo [backup-restore.md](./deploy/backup-restore.md); không xóa volume production |
 
 ### Scripts
 
 | Lệnh | Việc |
 | --- | --- |
-| `npm run dev` | Dev server |
-| `npm run build` | Build production |
-| `npm run start` | Chạy bản build |
-| `npm run lint` | ESLint |
+| `npm ci` | Cài đúng lockfile |
+| `npm run dev` / `build` / `start` / `lint` | Dev / production / lint |
+| `npm test` | Gate unit/contract/security checks (không thay smoke Compose) |
 
 ## Trạng thái hiện tại
 
-Repo đang ở giai đoạn **scaffold Next.js + định hướng kiến trúc + tài liệu Agent/plan module**. Trang chủ vẫn là trang mặc định; API health trả trạng thái tĩnh; các context cũ `sales`, `procurement`, `finance`, `master-data` không thuộc cấu trúc MVP đích. Chưa có triển khai M01–M04, AI01, Keycloak, API Gateway, Flowable, object storage hoặc demo ba instance. Bảng chênh lệch để lập plan nằm trong [OLP_2026_ALIGNMENT.md](./documents/referents/OLP_2026_ALIGNMENT.md).
+Stack Compose (PostgreSQL, Keycloak, APISIX, Flowable, SeaweedFS, ERP, core-data, worker, DX-Lab, AI) và nghiệp vụ MVP đã có trên nhánh release `phase-13` (và các nhánh sản phẩm tiếp theo). **Không còn lộ trình phase mở:** không đợi `Pxx-Tyy`, không tạo file `*-PLAN.md` root theo task phase, không chặn công việc vì “phase trước chưa Done”. Làm việc theo module (`documents/plans/`), BRD/SRS và nhu cầu sản phẩm. Evidence/gate cũ và khoảng trống trung thực: [known-limitations.md](./documents/phase-plan/evidence/known-limitations.md), [phase-plan (lưu trữ)](./documents/phase-plan/README.md).
 
 ## Giấy phép
 
-Dự án áp dụng **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`); xem [LICENSE](./LICENSE). `private: true` trong `package.json` chỉ ngăn phát hành gói npm, không xác nhận quyền truy cập công khai của kho Git. Trước release, nhóm cần gắn thông báo SPDX trên từng tệp mã tự viết, kiểm tra quyền phát hành và giấy phép của thành phần bên thứ ba, và cung cấp cách lấy mã nguồn tương ứng cho người sử dụng qua mạng.
+Dự án áp dụng **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`); xem [LICENSE](./LICENSE) và [NOTICE](./NOTICE). `package.json` khai báo `"license": "AGPL-3.0-only"`. `private: true` chỉ ngăn phát hành gói npm, không xác nhận quyền truy cập công khai của kho Git.
+
+**Source offer (AGPL network use):** mã nguồn tương ứng phiên bản đang chạy được cung cấp tại [https://github.com/Olympic-2025-NEU/Nexora](https://github.com/Olympic-2025-NEU/Nexora) (clone nhánh/tag trùng commit deploy), kèm `LICENSE`, `NOTICE`, và inventory SPDX/npm trong `documents/phase-plan/evidence/`. SPDX trên mã tự viết và inventory third-party được kiểm bằng `npm run check:spdx` và `npm run check:licenses`.

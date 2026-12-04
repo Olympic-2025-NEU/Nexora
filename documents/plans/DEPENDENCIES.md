@@ -1,6 +1,6 @@
 # Phụ thuộc và thứ tự xây dựng module
 
-Task nhỏ, phase gate và ma trận nghiệm thu nằm trong [documents/phase-plan/README.md](../phase-plan/README.md). Tài liệu này giữ quan hệ phụ thuộc ở cấp module.
+Phase 00–13 đã đóng; [phase-plan](../phase-plan/README.md) chỉ còn evidence/contract. Tài liệu này giữ quan hệ phụ thuộc ở cấp module khi làm tính năng mới — không xếp hàng theo gate phase.
 
 ```mermaid
 flowchart LR

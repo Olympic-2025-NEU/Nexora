@@ -1,6 +1,6 @@
 # Workflow `goods-issue-approval` v1 — Flowable OSS
 
-Tài liệu này định nghĩa quy trình **một phiếu GoodsIssue** để AI viết `deploy/flowable/processes/goods-issue-approval.bpmn20.xml` và adapter. Flowable engine chỉ quyết định duyệt/từ chối; M03 `confirm` của người dùng mới trừ tồn. Đây là đề xuất v1 phải được spike D06 trên Flowable OSS REST + PG riêng trước khi đóng ADR.
+Tài liệu này khóa contract v1 cho quy trình **một phiếu GoodsIssue** để AI viết `deploy/flowable/processes/goods-issue-approval.bpmn20.xml` và adapter. Spike D06 đã kiểm Flowable OSS REST + PG riêng; BPMN/adapter sản phẩm và test luồng chưa hoàn thành. Flowable engine chỉ quyết định duyệt/từ chối; M03 `confirm` của người dùng mới trừ tồn.
 
 ## BPMN và biến
 
@@ -35,3 +35,7 @@ Process key `goods-issue-approval`; businessKey = `approval_request.id` UUID (m�
 | Engine restart | Không mất process/task vì PG | Poller tiếp tục, process ID giữ |
 
 Gate AC-12 cần Flowable deployment ID/version, process instance/task/history từ engine, local approval/document state, balance trước/sau và tests restart/retry/self-approval/reject. [Flowable REST official](https://www.flowable.com/open-source/docs/bpmn/ch14-REST) xác nhận endpoint start process, query businessKey và task action; pin version thực tế trong D06.
+
+## Expiry v1 (P07-T07)
+
+V1 has no approval expiry. BPMN has no boundary timer; an app-only expiry leaves a live engine task for a dead request. Auto-cancellation would add an unappointed second decision maker. Requests wait for a decision or creator cancellation; inbox displays request age. Any future expiry must include a BPMN boundary timer and app/engine synchronization in one designed protocol.

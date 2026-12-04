@@ -1,0 +1,44 @@
+---
+description: Cây nhánh sản phẩm — feature/fix từ develop; phase-XX chỉ còn lịch sử
+alwaysApply: true
+---
+
+# Git branch — product-first (post phase-13)
+
+## Cây chuẩn
+
+```text
+main
+ └── develop
+      ├── feature/<slug>
+      ├── fix/<slug>
+      ├── chore/<slug>
+      ├── docs/<slug>
+      └── hotfix/<slug>
+```
+
+Luồng merge:
+
+1. **Công việc → develop:** PR từ `feature|fix|chore|docs|hotfix/<slug>` vào `develop`.
+2. **develop → main:** chỉ khi ổn định; không làm việc trực tiếp trên `main`/`develop`.
+3. Nhánh `phase-00`…`phase-13` và `phase-XX/<task-slug>` là **lưu trữ**. Không tạo phase/task mới; không đợi gate phase trước khi làm tính năng.
+
+## Trước khi code
+
+1. `git branch --show-current` và `git status --short --branch`.
+2. Không commit/push thẳng `main` hoặc `develop`.
+3. Base từ `develop` (hoặc nhánh sản phẩm hiện tại theo chỉ dẫn user); đặt tên `feature|fix|chore|docs/<slug>` (kebab-case).
+4. Working tree bẩn với thay đổi không liên quan → dừng, báo status; chỉ stash/đổi nhánh khi user xác nhận.
+5. Không rewrite lịch sử dùng chung; không force-push `main` / `develop` đã share.
+
+## Đặt tên
+
+| Loại | Pattern | Ví dụ |
+| --- | --- | --- |
+| Tính năng | `feature/<slug>` | `feature/partner-hub-modal` |
+| Sửa lỗi | `fix/<slug>` | `fix/keycloak-invalid-grant` |
+| Bảo trì | `chore/<slug>` | `chore/remove-obsolete-smokes` |
+| Tài liệu | `docs/<slug>` | `docs/readme-post-phase` |
+| Hotfix khẩn | `hotfix/<slug>` → PR `develop` | `hotfix/ci-node-version` |
+
+Không tạo file kế hoạch root kiểu `Pxx-Tyy-PLAN.md`. Plan làm việc nằm ở `documents/plans/` (module) hoặc issue/PR description.

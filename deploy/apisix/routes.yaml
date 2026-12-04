@@ -1,0 +1,709 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# P02 — API Gateway routes.
+# Private routes enforce OIDC bearer; public route is anonymous but rate-limited.
+# Strip client-supplied identity headers before OIDC plugin sets verified ones.
+
+# ---------------------------------------------------------------------------
+# Shared header-stripping function (injected via serverless-pre-function).
+# Removes X-Userinfo, X-Access-Token, X-Authenticated-User and similar
+# headers that a client could forge to escalate privileges if the gateway
+# were bypassed or if header injection were possible upstream.
+# ---------------------------------------------------------------------------
+x-strip-identity-headers: &strip-identity-headers
+  serverless-pre-function:
+    phase: access
+    functions:
+      - |
+        return function(conf, ctx)
+          local core = require("apisix.core")
+          local headers_to_strip = {
+            "x-userinfo", "x-access-token", "x-authenticated-user",
+            "x-remote-user", "x-forwarded-user", "x-consumer-username",
+            "x-consumer-id", "x-consumer-custom-id",
+          }
+          for _, h in ipairs(headers_to_strip) do
+            core.request.set_header(ctx, h, nil)
+          end
+        end
+
+routes:
+  # The local federation network reaches Keycloak only through this exact
+  # token route on the receiver gateway. Keycloak itself stays on internal.
+  - id: federation-client-token-v1
+    uri: /realms/nexora/protocol/openid-connect/token
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "keycloak:8080": 1
+    plugins:
+      request-id: {}
+      limit-req:
+        rate: 10
+        burst: 5
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 0. Gateway liveness ping (public, no upstream)
+  # -------------------------------------------------------------------------
+  - id: public-gateway-ping
+    uri: /gateway/ping
+    methods: [GET, HEAD]
+    plugins:
+      request-id: {}
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+      serverless-pre-function:
+        phase: access
+        functions:
+          - return function(conf, ctx) local core = require("apisix.core"); core.response.exit(200, "{\"status\":\"up\",\"service\":\"gateway\"}") end
+
+  # -------------------------------------------------------------------------
+  # 1. Core data API — specific prefix BEFORE catch-all /api/v1/*
+  # -------------------------------------------------------------------------
+  - id: core-api-v1
+    uri: /api/v1/core/*
+    methods: [GET, HEAD, POST, PUT, PATCH, DELETE]
+    upstream:
+      type: roundrobin
+      nodes:
+        "core-data:8080": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        # Bearer-only: gateway verifies token; core verifies Authorization again.
+        # Discover through the private Keycloak backchannel; metadata issuer is the frontend URL.
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        introspection_endpoint_auth_method: client_secret_post
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+      proxy-rewrite:
+        regex_uri: ["^/api/v1/core/(.*)", "/$1"]
+
+  # -------------------------------------------------------------------------
+  # 2. Files API — specific prefix BEFORE catch-all /api/v1/*
+  # -------------------------------------------------------------------------
+  - id: files-api-v1
+    uris: [/api/v1/files, /api/v1/files/*]
+    methods: [GET, HEAD, POST, PUT, PATCH, DELETE]
+    upstream:
+      type: roundrobin
+      nodes:
+        "core-data:8080": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+      limit-req:
+        rate: 50
+        burst: 20
+        key: remote_addr
+        rejected_code: 429
+      proxy-rewrite:
+        regex_uri: ["^/api/v1/files/?(.*)$", "/files/$1"]
+
+  # -------------------------------------------------------------------------
+  # 3. Public passport route — anonymous, GET/HEAD only, rate-limited
+  # -------------------------------------------------------------------------
+  - id: public-passport-v1
+    uri: /api/v1/public/passport/*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 30
+        burst: 15
+        key: remote_addr
+        rejected_code: 429
+
+  # P14 — public invoice trace + incident submit (anonymous)
+  - id: public-invoice-trace-v1
+    uri: /api/v1/public/orders/trace/*
+    methods: [GET, HEAD, POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  - id: public-evidence-v1
+    uri: /api/v1/public/evidence/*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "core-data:8080": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 30
+        burst: 15
+        key: remote_addr
+        rejected_code: 429
+      proxy-rewrite:
+        regex_uri: ["^/api/v1/public/evidence/(.*)", "/public/evidence/$1"]
+
+  # -------------------------------------------------------------------------
+  # 4. Federation M2M events — POST only, bearer + required scope
+  # -------------------------------------------------------------------------
+  - id: federation-events-v1
+    uri: /api/v1/federation/events
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+        # Required scope for M2M federation partners.
+        # APISIX openid-connect >= 3.x supports scope_claim_name + required_scopes.
+        scope_claim_name: scope
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5. Federation M2M acks — POST only, bearer + required scope
+  # -------------------------------------------------------------------------
+  - id: federation-acks-v1
+    uri: /api/v1/federation/acks
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+        scope_claim_name: scope
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5b. Federation M2M connectivity probe — not inbox (P09)
+  # -------------------------------------------------------------------------
+  - id: federation-connectivity-v1
+    uri: /api/v1/federation/connectivity
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+        scope_claim_name: scope
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5c. Partner link hello — public identity health-check (no M2M)
+  # -------------------------------------------------------------------------
+  - id: federation-hello-v1
+    uri: /api/v1/federation/hello
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 30
+        burst: 15
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5d. Partner link-requests — public invite ingest (admin must accept)
+  # -------------------------------------------------------------------------
+  - id: federation-link-requests-v1
+    uri: /api/v1/federation/link-requests
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 5e. Partner link accept/reject callback — M2M (pending initiator allowed)
+  # -------------------------------------------------------------------------
+  - id: federation-link-accept-v1
+    uri: /api/v1/federation/link-requests/accept
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+        scope_claim_name: scope
+      limit-req:
+        rate: 20
+        burst: 10
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 6. Simulated OT ingest — authenticated user, tightly rate-limited; the ERP
+  #    also checks role, device allowlist and local batch ownership.
+  - id: ot-readings-v1
+    uri: /api/v1/ot/readings
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+      limit-req:
+        rate: 5
+        burst: 5
+        key: remote_addr
+        rejected_code: 429
+
+  # 7. ERP app API catch-all /api/v1/* — MUST be AFTER specific prefixes above
+  # -------------------------------------------------------------------------
+  - id: erp-api-v1
+    uri: /api/v1/*
+    methods: [GET, HEAD, POST, PUT, PATCH, DELETE]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      openid-connect:
+        # NOTE: If APISIX standalone does not support env-var substitution in
+        # Render the private OIDC_BASE_URL; validate tokens against metadata's frontend issuer.
+        discovery: "${OIDC_BASE_URL}/realms/nexora/.well-known/openid-configuration"
+        client_id: "${OIDC_GATEWAY_CLIENT_ID}"
+        client_secret: "${OIDC_GATEWAY_CLIENT_SECRET}"
+        bearer_only: true
+        use_jwks: true
+        realm: nexora
+        introspection_endpoint_auth_method: client_secret_post
+        set_access_token_header: false
+        set_userinfo_header: false
+        access_token_in_authorization_header: true
+      limit-req:
+        rate: 200
+        burst: 100
+        key: remote_addr
+        rejected_code: 429
+
+  # DX-Lab is a separate Next runtime. Its built-in /dxlab basePath keeps
+  # assets, callbacks and application routes on this upstream.
+  - id: dx-lab-app
+    uris: [/dxlab, /dxlab/*]
+    methods: [GET, HEAD, POST, PUT, PATCH, DELETE]
+    upstream:
+      type: roundrobin
+      nodes:
+        "dx-lab:3001": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 7. ERP UI via /erp/* (strip prefix) plus root /_next and /admin that Next
+  #    emits in HTML when basePath is unset. Without these, CSS/JS 404 at the
+  #    gateway while /erp/admin still returns HTML.
+  # -------------------------------------------------------------------------
+  - id: erp-app
+    uri: /erp/*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+      proxy-rewrite:
+        regex_uri: ["^/erp/(.*)", "/$1"]
+
+  - id: erp-next-static
+    uri: /_next/*
+    # GET/HEAD for assets; enable_websocket for Turbopack/Webpack HMR when ERP_UPSTREAM is host Next.
+    methods: [GET, HEAD]
+    enable_websocket: true
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 200
+        burst: 100
+        key: remote_addr
+        rejected_code: 429
+
+
+  - id: erp-admin-ui
+    uri: /admin*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  # Bounded-context UI surfaces (ADR 0016) — same unauthenticated HTML GET as /admin*.
+  - id: erp-partners-ui
+    uri: /partners*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-catalog-ui
+    uri: /catalog*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-inventory-ui
+    uri: /inventory*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-trading-ui
+    uri: /trading*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-trace-ui
+    uri: /trace*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-passport-ui
+    uri: /passport/*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 30
+        burst: 15
+        key: remote_addr
+        rejected_code: 429
+
+  # Featured ERP shell routes (login redirects to /dashboard; nav uses flat paths).
+  - id: erp-featured-ui
+    uris:
+      - /dashboard*
+      - /products*
+      - /categories*
+      - /uom*
+      - /batches*
+      - /pricing*
+      - /orders*
+      - /pos*
+      - /assistant*
+      - /ai*
+      - /theme*
+      - /auth*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  # Public auth + home when browsers hit gateway root (not only /erp/*).
+  - id: erp-public-home
+    uri: /
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-public-auth
+    uris: [/login, /login/, /logout, /logout/, /reset-password, /reset-password/]
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  - id: erp-favicon
+    uri: /favicon.ico
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+
+  - id: erp-icon
+    uris: [/icon, /icon.png]
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+
+  - id: erp-assets
+    uri: /assets/*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 100
+        burst: 50
+        key: remote_addr
+        rejected_code: 429
+
+  # Local Admin UI login helper (password grant). Handler returns 404 unless
+  # ALLOW_DEV_PASSWORD_LOGIN=true on ERP. Not a production auth path.
+  - id: erp-dev-token
+    uri: /auth/dev-token
+    methods: [POST]
+    upstream:
+      type: roundrobin
+      nodes:
+        "${ERP_UPSTREAM}": 1
+    plugins:
+      request-id: {}
+      <<: *strip-identity-headers
+      limit-req:
+        rate: 10
+        burst: 5
+        key: remote_addr
+        rejected_code: 429
+
+  # -------------------------------------------------------------------------
+  # 8. Legacy /core/* route (non-versioned) — kept for compatibility
+  # -------------------------------------------------------------------------
+  - id: core-api-legacy
+    uri: /core/*
+    methods: [GET, HEAD]
+    upstream:
+      type: roundrobin
+      nodes:
+        "core-data:8080": 1
+    plugins:
+      request-id: {}
+      proxy-rewrite:
+        regex_uri: ["^/core/(.*)", "/$1"]
+#END

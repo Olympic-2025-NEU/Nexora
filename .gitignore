@@ -12,17 +12,33 @@
 
 # testing
 /coverage
+**/__pycache__/
+*.pyc
 
 # next.js
 /.next/
+/apps/dx-lab/.next/
 /out/
 
 # production
 /build
+/worker/dist/
+/dist/
 
 # misc
 .DS_Store
 *.pem
+*.temp-*
+# P14 public incident evidence (local MVP storage)
+/data/incident-evidence/
+# Local scratch only — put ad-hoc scripts/logs/tokens under .tmp/
+.tmp/**
+!.tmp/.gitkeep
+.tmp-*
+*.yaml.tmp
+*.yml.tmp
+*.json.tmp
+*.txt.tmp
 
 # debug
 npm-debug.log*
@@ -33,6 +49,19 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!**/.env.example
+!deploy/.env.example
+!deploy/instances/*.env.example
+deploy/instances/*.env
+deploy/apisix/apisix.generated.yaml
+deploy/instances/*/apisix.generated.yaml
+deploy/instances/*/fixture-manifest.json
+deploy/instances/abc-drill-result.json
+deploy/certs/*.pem
+deploy/certs/*-key.pem
+deploy/certs/*.key
+!deploy/certs/.gitkeep
+!deploy/certs/README.md
 
 # vercel
 .vercel
@@ -40,3 +69,4 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.browser-temp/

@@ -6,23 +6,57 @@ Internet chỉ đến Gateway HTTPS. User token từ Keycloak, partner token t�
 
 ## 2. Danh tính và quyền
 
-| Chủ thể | Xác thực | Quyền mẫu |
-| --- | --- | --- |
-| Administrator | OIDC user | Org, members, partner connection, retry, policy; không tự duyệt nếu separation-of-duties cấm |
-| Staff | OIDC user | Tạo Draft, confirm trong kho được cấp, xem lot/trace và file theo scope |
-| Approver | Vai/quyền nghiệp vụ gắn một Flowable task | Approve/reject task; không đồng nghĩa tự confirm document |
-| Partner client | Client credentials cấp ở receiver | Chỉ federation endpoints/phạm vi partner, không xem ERP private |
-| Public consumer | Không đăng nhập | Chỉ Passport projection theo QR/policy/rate limit |
-| AI service | Internal service identity | Chỉ inference/tool request allowlist, không có DB credential ghi |
+**Auth model (D04 P02-T01):** Bearer API auth — browser lấy token qua authorization-code + PKCE; mọi API call dùng `Authorization: Bearer <token>`. Không có BFF/cookie session trên API layer ở P02. `organizationId` lấy từ DB membership row, không bao giờ từ token body hoặc payload.
 
-M01 quản lý mapping `Keycloak sub -> membership/role/scope`. Vai trò tối thiểu Admin/Staff theo Ch6; Approver là quyền/task assignment của workflow, không nhất thiết một role toàn hệ thống. Resource authz theo product/warehouse/partner/row phải chạy trong app kể cả khi gateway đã chấp nhận token. Mọi 403 phải có audit an toàn; tránh phân biệt tài nguyên không tồn tại với không được phép nếu gây lộ ID.
+**MFA bắt buộc cho `administrator` và `warehouse_manager`:** Keycloak gán `CONFIGURE_TOTP` khi membership chứa các role này. Các job role khác không bắt buộc MFA mặc định.
+
+| Chủ thể / job role | Xác thực | MFA | Quyền mẫu |
+| --- | --- | --- | --- |
+| `administrator` | OIDC Bearer | **TOTP** | Full human rights (org/members/partners/catalog/trading/approve/confirm/POS/quality); được tự duyệt; trừ M2M partner |
+| `warehouse_staff` | OIDC Bearer | Không | Tạo/sửa/nộp/confirm phiếu nhập-xuất-chuyển-kiểm kho; không duyệt; không quản lý danh mục/SP/ĐVT |
+| `warehouse_manager` | OIDC Bearer | **TOTP** | Mọi quyền staff + duyệt (`workflow:approval:*`) + catalog/UOM/category/price/product + quality |
+| `cashier` | OIDC Bearer | Không | POS / sale / sales order |
+| `auditor` | OIDC Bearer | Không | Read-only rộng (catalog/inventory/trading/trace/org) |
+| Partner client | Client credentials | N/A | Chỉ federation endpoints |
+| Public consumer | Không đăng nhập | N/A | Passport projection |
+| AI service | Internal secret | N/A | Tool theo quyền actor |
+
+M01: mapping `Keycloak sub → membership + membership_role + warehouse scope` qua **admin invite** (không open JIT). Invite/PATCH nhận `roles: string[]` (min 1; fixed codes). DB authoritative; Keycloak realm roles mirror tập job roles. `warehouse_manager` gắn Flowable candidate group; confirm chứng từ thuộc staff/manager/admin.
+
+Permission keys: `platform/access/policy.ts`. Warehouse scope: `administrator` = toàn instance; các role khác = `system.membership_warehouse`. Mọi 403 có audit an toàn.
+
+### Ma trận job-role × chứng từ (state machine)
+
+| Document | create/edit | submit | approve/reject | confirm/cancel |
+|----------|-------------|--------|----------------|----------------|
+| receipt | `warehouse_staff` / `warehouse_manager` | staff/manager | `warehouse_manager` (+ admin) | staff/manager |
+| issue | staff/manager | staff/manager | `warehouse_manager` / `administrator` (`workflow:approval:*`) | staff/manager (sau approved) |
+| transfer / receiving | staff/manager | — | — | staff/manager |
+| stocktake | staff/manager | — | — | staff/manager |
+| sale / POS | `cashier` (+ admin) | — | — | `cashier` (+ admin) |
+
+Catalog manage → `warehouse_manager` (+ admin); warehouse manage → `administrator` only. SoD `creator ≠ approver` áp dụng cho manager; **administrator được tự duyệt**.
+
+Migrate (retired codes): `inventory_clerk`/`stocktake_clerk` → `warehouse_staff`; `catalog_manager`/`issue_approver`/`quality_officer` → `warehouse_manager`; `sales_clerk` → `cashier`; legacy `staff` → `warehouse_staff`; `approver` → `warehouse_manager`+`auditor`; `viewer` → `auditor`.
+
+## 2.1. XSS, CSRF, SQL Injection (bắt buộc)
+
+| Threat | Biện pháp |
+| --- | --- |
+| **SQL Injection** | Chỉ Prisma Client API; `$queryRaw`/`$executeRaw` dùng tagged template hoặc bind values — **cấm** nối chuỗi SQL từ input. Sort/filter/report: allowlist cột trong code. |
+| **XSS** | React escape mặc định; cấm `dangerouslySetInnerHTML` trừ allowlist + sanitize. CSP qua Next/gateway. Passport/public chỉ field projection; không render HTML từ partner payload thô. Encode output API khi đưa vào UI. |
+| **CSRF** | **Bearer primary (P02): CSRF N/A cho Bearer-only API — không có session cookie trên API layer.** Nếu BFF/cookie layer được thêm trong tương lai: `SameSite=Lax` hoặc `Strict`, `Secure`, CSRF token hoặc double-submit cookie cho mutative browser calls. API bearer M2M/federation: không dùng cookie session → không áp CSRF cookie. Origin/Referer check bổ sung khi dùng cookie. |
+| **Mass assignment** | Zod schema cố định; bỏ field `role`, `orgId`, `createdBy`, `status` từ body nếu client tự gửi. |
+
+Threat-test tối thiểu: XSS reflection trên field text chứng từ/Passport; CSRF thiếu token → 403; filter report với payload SQL → 400 và không đổi dữ liệu.
 
 ## 3. Route và dữ liệu
 
 - Gateway đặt default deny, route allowlist; OIDC bearer cho private/federation, auth-code+PKCE cho browser theo ADR; public route giới hạn method/size/rate. Header do gateway thêm phải được xóa từ request bên ngoài trước khi set lại.
 - Keycloak admin, Flowable REST, storage console, metrics nội bộ và gateway admin API không public. Secret trong env/secret store dev, không commit; rotate test cho partner credential.
 - File upload: MIME/extension/size allowlist, key ngẫu nhiên, bucket quarantine, ClamAV scan theo phiên bản signature; chỉ chuyển trạng thái `clean` mới cho tải/chia sẻ. Scan lỗi = fail closed, không tạo public URL. Chứng từ private không đi qua QR policy mặc định.
-- QR token opaque, không mã hóa raw DB ID; revoke/rotate được; projection allowlist, không PII, giá, credential, ghi chú nội bộ. Cache public phải invalidated khi chính sách/batch status đổi.
+- QR token opaque 256 bit, không mã hóa raw DB ID; DB chỉ lưu hash, raw URL trả một lần, hết hạn sau 30 ngày. Revoke/rotate được; policy/version hoặc quality đổi làm token cũ vô hiệu. Endpoint API và trang `/passport/*` đều đi qua gateway rate limit 30 req/s burst 15; 404 đồng nhất khi token sai/hết hạn/revoked. Projection allowlist, không PII, giá, credential, ghi chú nội bộ. Public API và HTML dùng `no-store`, `no-referrer`, không index để chính sách/batch status đổi có hiệu lực ngay.
+- Evidence public (P08-T07) chỉ tạo từ attachment scan `clean` trong bucket private, checksum snapshot trùng bytes metadata, event local confirmed, policy timeline/evidence public đã duyệt và Administrator. URL capability 256 bit chỉ sống 60 giây; Core Data kiểm lại QR/policy/quality/projection/link/file qua view hạn chế quyền và đối chiếu checksum bytes trước khi stream. Không trả raw S3 URL hoặc credential. Private/infected/pending/revoked file không có link Passport; thay scan/checksum hay revoke làm projection stale, URL cũ 404. Access grant hết hạn được worker dọn; response `no-store`, `no-referrer`, `nosniff`, CSP sandbox.
 - AI: tool input schema, output limit, log redacted, không SQL tùy ý; kết quả dữ liệu có ID nguồn và quyền của user; prompt injection từ document/partner event không được biến thành lệnh hệ thống.
 
 ## 4. Các tình huống đe dọa phải test
@@ -37,6 +71,9 @@ M01 quản lý mapping `Keycloak sub -> membership/role/scope`. Vai trò tối t
 | Upload tệp độc hại, scan timeout | Quarantine, không download/public |
 | QR đoán được, truy cập private attachment | Không thể truy cập; rate limit và policy |
 | Prompt injection yêu cầu confirm hoặc đọc lot ngoài quyền | Tool reject; không có confirmed document/stock movement |
+| XSS payload trong text field / Passport | Không thực thi script; CSP chặn inline nếu cấu hình |
+| CSRF: POST confirm cookie session thiếu token | 403; không side effect |
+| SQLi trong `sort`/`filter` report hoặc list | 400; query không chạy chuỗi tùy ý; audit/deny |
 
 ## 5. Chứng cứ bảo mật cần bàn giao
 

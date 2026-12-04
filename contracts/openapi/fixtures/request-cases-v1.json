@@ -1,0 +1,540 @@
+{
+  "schemaVersion": 1,
+  "cases": {
+    "OtReadingInput": {
+      "valid": {
+        "deviceId": "sim-temp-a1",
+        "readingId": "reading-1",
+        "batchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "value": "4.500",
+        "observedAt": "2026-11-27T00:00:00.000Z"
+      },
+      "invalid": {
+        "deviceId": "sim-temp-a1",
+        "batchId": "not-a-uuid",
+        "value": "4.500"
+      }
+    },
+    "OpsRetryInput": {
+      "valid": { "messageId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+      "invalid": { "messageId": "not-a-uuid" }
+    },
+    "OpsReprocessInput": {
+      "valid": { "action": "reprocess", "inboxId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+      "invalid": { "action": "reprocess", "inboxId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "payload": {} }
+    },
+    "FederationSummaryPublishInput": {
+      "valid": { "recipientInstanceId": "nexora-c" },
+      "invalid": { "recipientInstanceId": "" }
+    },
+    "FederationImpactPublishInput": {
+      "valid": { "recipientInstanceId": "nexora-b",
+        "sourceDocumentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+      "invalid": { "recipientInstanceId": "nexora-b" }
+    },
+    "AiChatInput": {
+      "valid": {
+        "question": "Lô LOT-A-001 của nexora-a?"
+      },
+      "invalid": {}
+    },
+    "AiDraftProposeInput": {
+      "valid": {
+        "request": "Tạo phiếu nhập 10 KG cho LOT-A-001 kho KHO-A1"
+      },
+      "invalid": {
+        "request": ""
+      }
+    },
+    "AiDraftCreateInput": {
+      "valid": {
+        "proposalId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fields": {
+          "warehouseId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "batchId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "quantity": "10.000",
+          "unit": "KG"
+        }
+      },
+      "invalid": {
+        "proposalId": "short"
+      }
+    },
+    "AiRiskFeedbackInput": {
+      "valid": {
+        "alertFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ruleId": "NEAR_EXPIRY",
+        "ruleVersion": "risk-v1",
+        "verdict": "correct"
+      },
+      "invalid": {
+        "verdict": "maybe"
+      }
+    },
+    "ApprovalDecisionInput": {
+      "valid": {
+        "decision": "approve",
+        "version": 1
+      },
+      "invalid": {}
+    },
+    "BatchCreate": {
+      "valid": {
+        "productVariantId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "localCode": "A-L1"
+      },
+      "invalid": {
+        "localCode": "A-L1"
+      }
+    },
+    "BatchQualityAction": {
+      "valid": {
+        "action": "mark_available",
+        "reason": "Inspection passed"
+      },
+      "invalid": {
+        "reason": "Inspection passed"
+      }
+    },
+    "CoreRecordCreate": {
+      "valid": {
+        "kind": "evidence_metadata",
+        "payload": {
+          "schemaVersion": 1,
+          "ownerType": "membership",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "attachmentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "title": "Quality document"
+        }
+      },
+      "invalid": {
+        "payload": {
+          "schemaVersion": 1,
+          "ownerType": "batch",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "attachmentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "title": "Quality document"
+        },
+        "sourceType": "evidence"
+      }
+    },
+    "FederationEnvelope": {
+      "valid": {
+        "schemaVersion": "1.0",
+        "messageId": "11111111-1111-4111-8111-111111111111",
+        "eventId": "22222222-2222-4222-8222-222222222222",
+        "eventType": "transfer.announced.v1",
+        "issuerInstanceId": "A",
+        "recipientInstanceId": "B",
+        "occurredAt": "2026-11-14T08:00:00Z",
+        "publishedAt": "2026-11-14T08:00:01Z",
+        "correlationId": "33333333-3333-4333-8333-333333333333",
+        "causationId": "44444444-4444-4444-8444-444444444444",
+        "sourceDocument": {
+          "type": "partner_transfer",
+          "id": "55555555-5555-4555-8555-555555555555",
+          "version": 2
+        },
+        "lots": [
+          {
+            "sourceLineId": "66666666-6666-4666-8666-666666666666",
+            "originLot": {
+              "issuerInstanceId": "A",
+              "lotId": "77777777-7777-4777-8777-777777777777"
+            },
+            "senderBatch": {
+              "instanceId": "A",
+              "batchId": "77777777-7777-4777-8777-777777777777"
+            },
+            "product": {
+              "instanceId": "A",
+              "productId": "88888888-8888-4888-8888-888888888888"
+            },
+            "quantity": "12",
+            "unit": "EA"
+          }
+        ],
+        "upstreamReferences": [],
+        "evidence": [],
+        "sharingPolicyVersion": "v1",
+        "linkedIssueId": "99999999-9999-4999-8999-999999999999",
+        "sentQuantity": "12"
+      },
+      "invalid": {
+        "messageId": "11111111-1111-4111-8111-111111111111",
+        "eventId": "22222222-2222-4222-8222-222222222222",
+        "eventType": "transfer.announced.v1",
+        "issuerInstanceId": "A",
+        "recipientInstanceId": "B",
+        "occurredAt": "2026-11-14T08:00:00Z",
+        "publishedAt": "2026-11-14T08:00:01Z",
+        "correlationId": "33333333-3333-4333-8333-333333333333",
+        "causationId": "44444444-4444-4444-8444-444444444444",
+        "sourceDocument": {
+          "type": "partner_transfer",
+          "id": "55555555-5555-4555-8555-555555555555",
+          "version": 2
+        },
+        "lots": [
+          {
+            "sourceLineId": "66666666-6666-4666-8666-666666666666",
+            "originLot": {
+              "issuerInstanceId": "A",
+              "lotId": "77777777-7777-4777-8777-777777777777"
+            },
+            "senderBatch": {
+              "instanceId": "A",
+              "batchId": "77777777-7777-4777-8777-777777777777"
+            },
+            "product": {
+              "instanceId": "A",
+              "productId": "88888888-8888-4888-8888-888888888888"
+            },
+            "quantity": "12",
+            "unit": "EA"
+          }
+        ],
+        "upstreamReferences": [],
+        "evidence": [],
+        "sharingPolicyVersion": "v1",
+        "linkedIssueId": "99999999-9999-4999-8999-999999999999",
+        "sentQuantity": "12"
+      }
+    },
+    "FileUpload": {
+      "valid": {
+        "file": "binary-content"
+      },
+      "invalid": {}
+    },
+    "IssueCreate": {
+      "valid": {
+        "purpose": "partner_transfer",
+        "lines": [
+          {
+            "warehouseId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "productVariantId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "batchId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "quantity": "12",
+            "uomId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            "sources": [
+              { "sourceLineId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "quantity": "7" },
+              { "sourceLineId": "ffffffff-ffff-4fff-8fff-ffffffffffff", "quantity": "5" }
+            ]
+          }
+        ]
+      },
+      "invalid": {
+        "lines": [
+          {
+            "warehouseId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "productVariantId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "batchId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "quantity": "12",
+            "uomId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+          }
+        ]
+      }
+    },
+    "IssuePatch": {
+      "valid": {
+        "note": "Corrected note"
+      },
+      "invalid": {}
+    },
+    "MemberCreate": {
+      "valid": {
+        "username": "staff.a",
+        "displayName": "Staff A",
+        "roles": ["warehouse_staff"]
+      },
+      "invalid": {
+        "displayName": "Staff A",
+        "roles": ["warehouse_staff"]
+      }
+    },
+    "MemberPatch": {
+      "valid": {
+        "roles": ["auditor"]
+      },
+      "invalid": {}
+    },
+    "OrganizationPatch": {
+      "valid": {
+        "name": "Nexora A"
+      },
+      "invalid": {}
+    },
+    "PartnerConnectionInput": {
+      "valid": {
+        "endpointUrl": "https://partner.example/api/v1/federation/events",
+        "outboundTokenUrl": "https://sso.partner.example/realms/nexora/protocol/openid-connect/token",
+        "outboundClientId": "sender-a",
+        "outboundSecretRef": "vault://nexora/a",
+        "outboundAudience": "partner-b",
+        "inboundClientId": "sender-b",
+        "allowedInboundScope": "federation:write"
+      },
+      "invalid": {
+        "outboundTokenUrl": "https://sso.partner.example/realms/nexora/protocol/openid-connect/token",
+        "outboundClientId": "sender-a",
+        "outboundSecretRef": "vault://nexora/a",
+        "outboundAudience": "partner-b",
+        "inboundClientId": "sender-b",
+        "allowedInboundScope": "federation:write"
+      }
+    },
+    "PartnerCreate": {
+      "valid": {
+        "issuerInstanceId": "B",
+        "code": "PARTNER-B",
+        "displayName": "Partner B"
+      },
+      "invalid": {
+        "code": "PARTNER-B",
+        "displayName": "Partner B"
+      }
+    },
+    "PartnerPatch": {
+      "valid": {
+        "displayName": "Partner B updated"
+      },
+      "invalid": {}
+    },
+    "ProductCreate": {
+      "valid": {
+        "name": "Sample product",
+        "categoryId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      },
+      "invalid": {
+        "name": "Sample product"
+      }
+    },
+    "ProductVariantCreate": {
+      "valid": {
+        "sku": "SKU-001"
+      },
+      "invalid": {
+        "unknown": true
+      }
+    },
+    "ProductVariantPatch": {
+      "valid": {
+        "isActive": false
+      },
+      "invalid": {}
+    },
+    "CategoryCreate": {
+      "valid": {
+        "code": "CAT-01",
+        "name": "Beverages"
+      },
+      "invalid": {
+        "name": "Beverages"
+      }
+    },
+    "UomCreate": {
+      "valid": {
+        "name": "Each",
+        "kind": "count"
+      },
+      "invalid": {
+        "name": "Each"
+      }
+    },
+    "PriceListCreate": {
+      "valid": {
+        "name": "Retail",
+        "currency": "VND"
+      },
+      "invalid": {
+        "name": "Retail"
+      }
+    },
+    "PriceListItemCreate": {
+      "valid": {
+        "productVariantId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "uomId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "priceType": "retail",
+        "amount": "12000"
+      },
+      "invalid": {
+        "productVariantId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "uomId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "priceType": "retail"
+      }
+    },
+    "ProductPatch": {
+      "valid": {
+        "name": "Updated product"
+      },
+      "invalid": {}
+    },
+    "PassportPolicyAccess": {
+      "valid": {
+        "organization": "public",
+        "product": "public",
+        "batch": "public",
+        "timeline": "public",
+        "evidence": "private"
+      },
+      "invalid": {
+        "organization": "public",
+        "product": "public",
+        "batch": "public",
+        "timeline": "all",
+        "evidence": "private"
+      }
+    },
+    "PassportPolicyVersion": {
+      "valid": { "version": 1 },
+      "invalid": { "version": 0 }
+    },
+    "QrCreate": {
+      "valid": {
+        "policyVersion": "v1"
+      },
+      "invalid": {}
+    },
+    "TraceEvidenceAttach": {
+      "valid": {
+        "eventId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "attachmentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "visibility": "private"
+      },
+      "invalid": {
+        "eventId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "attachmentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "visibility": "unsafe"
+      }
+    },
+    "Reason": {
+      "valid": {
+        "reason": "Reviewed by administrator"
+      },
+      "invalid": {}
+    },
+    "ReceiptCreate": {
+      "valid": {
+        "lines": [
+          {
+            "warehouseId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "productVariantId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "batchId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "quantity": "12",
+            "uomId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+          }
+        ]
+      },
+      "invalid": {}
+    },
+    "ReceiptPatch": {
+      "valid": {
+        "note": "Corrected receipt note"
+      },
+      "invalid": {}
+    },
+    "ReceivingCreate": {
+      "valid": {
+        "inboundMessageId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "actualLines": [
+          {
+            "sourceLineId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "localBatchId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "warehouseId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "actualQuantity": "10",
+            "uomId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+          }
+        ],
+        "discrepancyReason": "Two units damaged in transit"
+      },
+      "invalid": {
+        "actualLines": [
+          {
+            "sourceLineId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "localBatchId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "warehouseId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "actualQuantity": "10",
+            "uomId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+          }
+        ],
+        "discrepancyReason": "Two units damaged in transit"
+      }
+    },
+    "ReceivingPatch": {
+      "valid": {
+        "discrepancyReason": "Confirmed discrepancy"
+      },
+      "invalid": {}
+    },
+    "SaleCreate": {
+      "valid": {
+        "linkedIssueId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      },
+      "invalid": {}
+    },
+    "StocktakeCreate": {
+      "valid": {
+        "lines": [
+          {
+            "warehouseId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "productVariantId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "batchId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "countedQuantity": "10",
+            "uomId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+          }
+        ],
+        "note": "Cycle count"
+      },
+      "invalid": {
+        "note": "Cycle count"
+      }
+    },
+    "StocktakePatch": {
+      "valid": {
+        "note": "Recount completed"
+      },
+      "invalid": {}
+    },
+    "TransferCreate": {
+      "valid": {
+        "linkedIssueId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "destinationPartnerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      },
+      "invalid": {
+        "destinationPartnerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      }
+    },
+    "WarehouseCreate": {
+      "valid": {
+        "code": "WH-A",
+        "name": "Main warehouse"
+      },
+      "invalid": {
+        "name": "Main warehouse"
+      }
+    },
+    "PublicLotIncidentCreate": {
+      "valid": {
+        "lineKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "issueType": "damaged",
+        "affectedQuantity": "1",
+        "description": "Torn packaging on delivery",
+        "reporterName": "Customer A",
+        "reporterContact": "customer-a@example.com"
+      },
+      "invalid": {
+        "lineKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "issueType": "damaged"
+      }
+    },
+    "LotIncidentPatch": {
+      "valid": {
+        "status": "investigating"
+      },
+      "invalid": {
+        "status": "submitted"
+      }
+    }
+  }
+}
