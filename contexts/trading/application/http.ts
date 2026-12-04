@@ -144,6 +144,13 @@ export async function transferRoute(request: NextRequest, id?: string, action?: 
       return tradingRead(async (tx) => {
         const ctx = { tx, actor, requestId, emit: () => {} };
         if (id) return ok(await service.view(ctx, id), requestId);
+        const linkedIssueId = request.nextUrl.searchParams.get("linkedIssueId");
+        if (linkedIssueId !== null) {
+          if (!isUuid(linkedIssueId)) throw new DomainError("LINKED_ISSUE_ID_INVALID", 422);
+          const existing = await service.forIssue(ctx, linkedIssueId);
+          return NextResponse.json({ data: existing ? [existing] : [],
+            page: { nextCursor: null }, requestId });
+        }
         if (request.nextUrl.searchParams.has("options")) return ok(await service.options(ctx), requestId);
         const page = await service.list(ctx);
         return NextResponse.json({ data: page.items, page: { nextCursor: page.nextCursorId }, requestId });

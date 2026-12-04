@@ -39,6 +39,8 @@ export type ProductListItem = ProductRecord & {
   primaryImageAttachmentId: string | null;
   /** Sum of on-hand stock across warehouses/batches (stock UOM). */
   stockOnHand?: string | null;
+  /** On-hand quantity in lots still awaiting quality inspection. */
+  stockAwaitingInspection?: string | null;
 };
 
 export type ProductVariantRecord = {
@@ -130,6 +132,8 @@ export type BatchRecord = {
   expiresOn: string | null;
   qualityStatus: QualityStatus;
   sourcePartnerId: string | null;
+  sourceLocalSupplierId: string | null;
+  supplierLotCode: string | null;
   version: number;
   productName?: string;
   variantSku?: string | null;

@@ -1,7 +1,7 @@
 # Submission checklist (P13-T08)
 
 Owner: contest lead (fill BTC / receipt fields — **do not invent**).  
-Repo: https://github.com/Olympic-2025-NEU/Nexora · Branch SoT: `phase-13`  
+Repo: https://github.com/Olympic-NEU/Nexora · Branch SoT: `phase-13`  
 **Push Git ≠ đã nộp bài** nếu thể lệ yêu cầu form/email riêng.
 
 ## A. BTC confirmation (empty until verified)
@@ -18,7 +18,7 @@ Repo: https://github.com/Olympic-2025-NEU/Nexora · Branch SoT: `phase-13`
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Public repo + issues | Ready | https://github.com/Olympic-2025-NEU/Nexora · Issues |
+| Public repo + issues | Ready | https://github.com/Olympic-NEU/Nexora · Issues |
 | AGPL LICENSE + SPDX + NOTICE + inventory | Ready | [p13-t04.md](../phase-plan/evidence/p13-t04.md) |
 | CHANGELOG | Ready | [CHANGELOG.md](../../CHANGELOG.md) |
 | Clean-install docs | Ready; AC-13 second-person pending | [p13-t03.md](../phase-plan/evidence/p13-t03.md) |

@@ -16,7 +16,7 @@
 
 | Phút | Mục tiêu đề thi | Thao tác / lệnh / URL |
 | ---: | --- | --- |
-| 0–1 | Mở đầu + phạm vi | Nexora = ERP + truy xuất phân tán; **AGPL**; MVP Ch6 — không finance/CRM/POS đầy đủ |
+| 0–1 | Mở đầu + phạm vi | Nexora = truy xuất liên DN + Private DB; **AGPL**; MVP Ch6 — không finance/CRM/POS đầy đủ |
 | 1–3 | Lõi headless qua API | `GET {PUBLIC_BASE_URL}/gateway/ping` → 200; `GET /api/v1/health/live` (Bearer nếu 401); OpenAPI `contracts/openapi/nexora-v1.yaml` |
 | 3–5 | H-P-D-I (DX-Lab) | Mở DX-Lab (profile `dxlab`): Home / Process / Data / Intelligence — một màn hình mỗi chữ |
 | 5–8 | A→B→C DB riêng | Chỉ rõ 3 instance env/ports; nếu chỉ A live: topology assert + giải thích federation; nếu đủ RAM: `DEMO_ONLY=true npm run test:e2e:abc:live` hoặc UI trading A→B→C theo fixtures |

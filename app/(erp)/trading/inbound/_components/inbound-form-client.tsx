@@ -30,6 +30,7 @@ type LocalLine = {
   warehouseId: string;
   uomId: string;
   quantity: string;
+  supplierLotCode?: string;
   productLabel?: string;
 };
 
@@ -65,7 +66,8 @@ type NexoraEntry = {
   unit: NexoraLot["unit"];
 };
 
-type BatchOption = { id: string; localCode: string; productVariantId: string };
+type BatchOption = { id: string; localCode: string; productVariantId: string;
+  sourceLocalSupplierId: string | null; supplierLotCode: string | null };
 type VariantOption = { id: string; label: string; productId: string };
 type UomOption = { uomId: string; isStockKeeping: boolean; code?: string };
 
@@ -163,7 +165,8 @@ export function InboundFormClient({
   const [localLines, setLocalLines] = useState<LocalLine[]>([
     { key: newLineKey(), productVariantId: "", batchId: "", warehouseId: "", uomId: "", quantity: "" },
   ]);
-  const [manualLot, setManualLot] = useState(false);
+  // An inbound line always gets a new internal stock lot. Its supplier code is metadata.
+  const manualLot = false;
   const [uomsByVariant, setUomsByVariant] = useState<Record<string, UomOption[]>>({});
   const [receipt, setReceipt] = useState<ReceiptDoc | null>(null);
 
@@ -193,6 +196,8 @@ export function InboundFormClient({
           id: b.id,
           localCode: b.localCode,
           productVariantId: b.productVariantId,
+          sourceLocalSupplierId: b.sourceLocalSupplierId,
+          supplierLotCode: b.supplierLotCode,
         })),
       );
     }
@@ -386,21 +391,30 @@ export function InboundFormClient({
     setBusy(true);
     setError(null);
     try {
+      if (!supplierId) throw new Error("Vui lòng chọn nhà cung cấp trước khi lưu phiếu nhập.");
       const ensured = [...localLines];
       // Local supplier inbound may start without manual lot selection.
       // We auto-create an internal lot per line before posting/saving.
       for (let i = 0; i < ensured.length; i += 1) {
         const line = ensured[i]!;
-        if (line.batchId) continue;
+        if (line.batchId) {
+          const chosen = batches.find((batch) => batch.id === line.batchId);
+          if (chosen && chosen.sourceLocalSupplierId !== supplierId) {
+            throw new Error("Lô đã chọn thuộc nhà cung cấp khác. Hãy tạo lô mới cho nguồn hàng này.");
+          }
+          continue;
+        }
         const variant = variants.find((v) => v.id === line.productVariantId);
         if (!variant) throw new Error(t("inbound.linesIncomplete"));
-        const code = `IN-${Date.now().toString(36).toUpperCase()}-${(i + 1).toString().padStart(2, "0")}`;
+        const code = `IN-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
         const createBatch = await adminApi("/api/v1/batches", {
           method: "POST",
           body: JSON.stringify({
             productVariantId: line.productVariantId,
             productId: variant.productId,
             localCode: code,
+            sourceLocalSupplierId: supplierId,
+            ...(line.supplierLotCode?.trim() ? { supplierLotCode: line.supplierLotCode.trim() } : {}),
           }),
         });
         if (!createBatch.ok) {
@@ -673,7 +687,10 @@ export function InboundFormClient({
               <div className="flex gap-2">
                 <Select
                   value={supplierId || "__none__"}
-                  onValueChange={(v) => setSupplierId(v === "__none__" ? "" : v)}
+                  onValueChange={(v) => {
+                    setSupplierId(v === "__none__" ? "" : v);
+                    setLocalLines((rows) => rows.map((row) => ({ ...row, batchId: "" })));
+                  }}
                   disabled={readOnly}
                 >
                   <SelectTrigger className="flex-1">
@@ -747,22 +764,6 @@ export function InboundFormClient({
           <h2 className="text-sm font-semibold">{t("inbound.linesTitle")}</h2>
           <div className="flex flex-wrap items-center gap-3">
             {sourceKind === "local" && !readOnly ? (
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={manualLot}
-                  onChange={(event) => {
-                    const on = event.target.checked;
-                    setManualLot(on);
-                    if (!on) {
-                      setLocalLines((rows) => rows.map((row) => ({ ...row, batchId: "" })));
-                    }
-                  }}
-                />
-                {t("inbound.lotManualToggle")}
-              </label>
-            ) : null}
-            {sourceKind === "local" && !readOnly ? (
               <Button
                 type="button"
                 size="sm"
@@ -794,9 +795,8 @@ export function InboundFormClient({
         {sourceKind === "local" ? (
           <div className="space-y-3">
             {localLines.map((line) => {
-              const variantBatches = batches.filter(
-                (b) => !line.productVariantId || b.productVariantId === line.productVariantId,
-              );
+              const variantBatches = batches.filter((b) =>
+                b.productVariantId === line.productVariantId && b.sourceLocalSupplierId === supplierId);
               const uoms = uomsByVariant[line.productVariantId] ?? [];
               return (
                 <div
@@ -850,11 +850,21 @@ export function InboundFormClient({
                           <SelectItem value="__none__">{t("inbound.pickBatchOptional")}</SelectItem>
                           {variantBatches.map((b) => (
                             <SelectItem key={b.id} value={b.id}>
-                              {b.localCode}
+                              {b.localCode}{b.supplierLotCode ? ` · Lô NCC ${b.supplierLotCode}` : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                    </div>
+                  ) : null}
+                  {!manualLot ? (
+                    <div className="space-y-1">
+                      <Label htmlFor={`supplier-lot-${line.key}`}>Mã lô nhà cung cấp (nếu có)</Label>
+                      <Input id={`supplier-lot-${line.key}`} value={line.supplierLotCode ?? ""}
+                        maxLength={80} disabled={readOnly}
+                        placeholder="Ví dụ: LOT-2026-01"
+                        onChange={(event) => updateLocalLine(line.key,
+                          { supplierLotCode: event.target.value })} />
                     </div>
                   ) : null}
                   <div className="space-y-1">

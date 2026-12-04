@@ -9,7 +9,7 @@
 | Full npm dependency provenance | Checked from lockfile | `npm run check:licenses`, [505-entry inventory](./npm-license-inventory.json). Metadata does not itself prove legal compatibility. |
 | Third-party attribution | Prepared | Repo-root `NOTICE`; recheck actual bundled packages/assets for each release. |
 | Tracked-file secret scan | Checked | `npm run check:secrets` in CI plus `.gitignore` for `.env*`; scanner covers known token/key formats and is not a full history scan. |
-| Public repo and issue tracker | Present | https://github.com/Olympic-2025-NEU/Nexora and https://github.com/Olympic-2025-NEU/Nexora/issues. |
+| Public repo and issue tracker | Present | https://github.com/Olympic-NEU/Nexora and https://github.com/Olympic-NEU/Nexora/issues. |
 | Changelog | Present | `CHANGELOG.md`; add release entries before tags. |
 | Dependency security advisories | Open risk, owned | See [license-inventory.md](./license-inventory.md): Prisma major upgrade and moderate tooling advisories require P01/P13 triage. |
 | Reproducible release, build runbook and PoF | P13 | AC-13, phase-13-release.md; not a Phase 00 runtime claim. |

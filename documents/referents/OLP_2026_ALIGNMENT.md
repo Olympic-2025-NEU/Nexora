@@ -1,6 +1,17 @@
 # Đối chiếu Nexora với OLP PMNM 2026
 
-> Ảnh chụp hiện trạng repo ngày 14/11/2026. Đây là bản ghi ràng buộc và khoảng trống để nhóm lập plan, không phải plan triển khai hoặc xác nhận sản phẩm đã đạt tiêu chí dự thi.
+> Ảnh chụp ràng buộc đề thi (lịch sử 14/11/2026 bên dưới). **Cập nhật định vị 2026-12-04:** Nexora trình bày là nền tảng truy xuất liên doanh nghiệp + Private DB + sự kiện có xác thực — không dẫn bằng “hệ thống ERP”. Chi tiết: `README.md`, `documents/plans/REPOSITIONING-PLAN.md`.
+
+## Bốn nguyên lý đề thi (trạng thái 2026-12-04)
+
+| Nguyên lý | Nhãn | Bằng chứng / ghi chú | Roadmap |
+| --- | --- | --- | --- |
+| (i) Tách vòng đời / tốc độ dữ liệu | 🟡 Một phần | OLTP PostgreSQL + archive export/checksum (`workers/archive-export.ts`); **không** lakehouse | R7 |
+| (ii) Hội tụ IT–OT | 🟡 Một phần | `POST /api/v1/ot/readings` **simulated** gắn lot (KL-04) | R6 |
+| (iii) Quản trị dữ liệu / phả hệ / chất lượng | 🟡→✅ một phần vững | `trace_event`, verification states, quality; Passport policy | R2 (EPCIS) |
+| (iv) Zero-Trust + GitOps | 🟡 / 🧭 | Gateway OIDC + ClamAV fail-closed ✅; **GitOps controller Not Done** (KL-01) | R8 |
+
+**Đa thuê ước vs cô lập instance:** đề có thể nhắc multi-tenancy; Nexora **chủ động** chọn một doanh nghiệp = một instance = một PostgreSQL (chủ quyền dữ liệu), liên thông bằng federation — không dùng chung DB đa tổ chức.
 
 ## Nguồn và cách đọc
 

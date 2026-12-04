@@ -30,7 +30,6 @@ COPY services/core-data/records ./records
 COPY contracts/core-records /contracts/core-records
 COPY deploy/config.mjs ./config.mjs
 COPY deploy/health.mjs ./health.mjs
-RUN chown -R nexora:nexora /app
 USER nexora
 EXPOSE 8080
 CMD ["node", "server.js"]

@@ -136,6 +136,7 @@ export function projectProduct(product: ProductRecord | ProductListItem) {
           priceWholesale: list.priceWholesale,
           primaryImageAttachmentId: list.primaryImageAttachmentId ?? null,
           stockOnHand: list.stockOnHand ?? null,
+          stockAwaitingInspection: list.stockAwaitingInspection ?? null,
         }
       : {}),
   };
@@ -237,6 +238,8 @@ export function projectBatch(batch: BatchRecord) {
       lotId: batch.originLotId,
     },
     qualityStatus: batch.qualityStatus,
+    sourceLocalSupplierId: batch.sourceLocalSupplierId,
+    supplierLotCode: batch.supplierLotCode,
     ...(batch.manufacturedOn ? { manufacturedOn: batch.manufacturedOn } : {}),
     ...(batch.expiresOn ? { expiresOn: batch.expiresOn } : {}),
     ...(batch.productName ? { productName: batch.productName } : {}),

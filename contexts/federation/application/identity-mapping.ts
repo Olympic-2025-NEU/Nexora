@@ -116,11 +116,13 @@ export async function resolveInbox(tx: Tx, inboxId: string): Promise<"validated"
   for (const lot of envelope.lots) {
     if (lot.senderBatch.instanceId !== envelope.issuerInstanceId)
       throw new MappingError("SENDER_BATCH_ISSUER_MISMATCH", 422);
-    let mapping = await tx.identityMapping.findUnique({ where: {
-      senderInstanceId_senderBatchId_originIssuerInstanceId_originLotId: {
-        senderInstanceId: lot.senderBatch.instanceId, senderBatchId: lot.senderBatch.batchId,
-        originIssuerInstanceId: lot.originLot.issuerInstanceId, originLotId: lot.originLot.lotId,
-      } } });
+    let mapping = await tx.identityMapping.findFirst({ where: {
+      sourceMessageId: inbox.id, sourceLineId: lot.sourceLineId } });
+    if (!mapping) mapping = await tx.identityMapping.findFirst({ where: {
+      sourceMessageId: inbox.id, sourceLineId: null,
+      senderInstanceId: lot.senderBatch.instanceId, senderBatchId: lot.senderBatch.batchId,
+      originIssuerInstanceId: lot.originLot.issuerInstanceId,
+      originLotId: lot.originLot.lotId } });
     if (!mapping && envelope.eventType === "downstream.impact.v1") {
       const receivedLine = await tx.businessReceiptLine.findFirst({ where: {
         receiverBatchId: lot.senderBatch.batchId,
@@ -133,6 +135,7 @@ export async function resolveInbox(tx: Tx, inboxId: string): Promise<"validated"
         senderBatchId: lot.senderBatch.batchId,
         originIssuerInstanceId: lot.originLot.issuerInstanceId,
         originLotId: lot.originLot.lotId, localBatchId: receivedLine.sourceLine.batchId,
+        sourceLineId: lot.sourceLineId,
         sourceMessageId: inbox.id, verificationState: "partner_asserted" } });
     }
     if (!mapping) { missingMapping = true; continue; }
@@ -212,16 +215,18 @@ export async function bindExternalLotInTx(tx: Tx, input: { inboxId: string; sour
     senderBatchId: lot.senderBatch.batchId,
     originIssuerInstanceId: lot.originLot.issuerInstanceId,
     originLotId: lot.originLot.lotId };
-  const lockKey = `mapping:${key.senderInstanceId}:${key.senderBatchId}:${key.originIssuerInstanceId}:${key.originLotId}`;
+  const lockKey = `mapping:${inbox.id}:${lot.sourceLineId}`;
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-  const existing = await tx.identityMapping.findUnique({ where: {
-    senderInstanceId_senderBatchId_originIssuerInstanceId_originLotId: key } });
+  const existing = await tx.identityMapping.findFirst({ where: {
+    sourceMessageId: inbox.id, sourceLineId: lot.sourceLineId } }) ??
+    await tx.identityMapping.findFirst({ where: {
+      sourceMessageId: inbox.id, sourceLineId: null, ...key } });
   if (existing) {
     if (existing.localBatchId !== batch.id) throw new MappingError("MAPPING_CONFLICT");
     return existing.id;
   }
   const mapped = await tx.identityMapping.create({ data: { id: randomUUID(), ...key,
-    localBatchId: batch.id, sourceMessageId: inbox.id,
+    localBatchId: batch.id, sourceMessageId: inbox.id, sourceLineId: lot.sourceLineId,
     verificationState: "partner_asserted" } });
   await resolveInbox(tx, inbox.id);
   return mapped.id;

@@ -55,6 +55,23 @@ test("private timeline is withheld and missing source stays explicit", () => {
   }), { code: "PASSPORT_NOT_PUBLIC" });
 });
 
+test("a disclosed partner assertion appears as partner supplied history", () => {
+  const eventId = randomUUID();
+  const event = { id: eventId, type: "transfer.announced.v1", occurredAt: now,
+    recordedAt: now, issuer: "partner-a", sourceId: eventId,
+    verificationState: "partner_asserted", confirmed: false, checksumValid: true,
+    evidence: [], links: [] };
+  const source = { productName: "Coffee", publicLotCode: "LOT-2",
+    originIssuer: "partner-a", approvedAt: now, events: [event] };
+  const hidden = buildPassportPayload(publicAccess, source);
+  assert.equal(hidden.payload.timeline.length, 0);
+  const shown = buildPassportPayload(publicAccess, { ...source,
+    events: [{ ...event, publicPartnerAssertion: true }] });
+  assert.equal(shown.payload.timeline[0]?.verificationState, "partner_asserted");
+  assert.equal(shown.payload.timeline[0]?.evidence.length, 0);
+  assert.equal(shown.payload.verificationState, "partial");
+});
+
 test("P08-T07 preserves occurred/recorded ordering and flags inconsistent source", () => {
   const earlier = new Date("2026-11-23T18:00:00+07:00");
   const later = new Date("2026-11-23T19:00:00+07:00");

@@ -4,7 +4,8 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { TraceStatus } from "./trace-status";
-import { LotPicker } from "./lot-picker";
+import { LotDashboardClient } from "./lot-dashboard-client";
+import { LotJourneyClient } from "./lot-journey-client";
 import { BackwardTrace } from "./backward-trace";
 import { ForwardImpact } from "./forward-impact";
 import { QrPassport } from "./qr-passport";
@@ -23,25 +24,26 @@ function TraceHubBody() {
 
   return (
     <>
-      <TraceStatus />
+      <div className="mb-4 rounded-xl border border-border bg-card px-4 py-2 text-xs text-muted-foreground"><TraceStatus /></div>
       {invalidBatch ? (
         <p role="alert" className="mt-4 text-sm text-destructive">
           Mã lô trên đường dẫn không hợp lệ. Hãy chọn sản phẩm và lô từ công cụ tìm kiếm bên dưới.
         </p>
       ) : null}
-      <LotPicker />
-      <BackwardTrace
-        initialBatchId={batchId}
-        initialDocumentId={documentId}
-        autoLoad={Boolean(batchId) && direction === "backward"}
-      />
-      <ForwardImpact
-        initialBatchId={batchId}
-        autoLoad={Boolean(batchId) && direction === "forward"}
-      />
-      <QrPassport />
-      <TraceEvidence />
-      <FederationShare />
+      <LotDashboardClient selectedBatchId={batchId} />
+      {batchId && <>
+        <LotJourneyClient batchId={batchId} documentId={documentId} />
+        <QrPassport key={batchId} initialBatchId={batchId} />
+      </>}
+      <details className="mt-8 rounded-2xl border border-border bg-card p-4 text-sm">
+        <summary className="cursor-pointer font-medium">Công cụ truy xuất và đối soát chuyên sâu</summary>
+        <p className="mt-2 text-muted-foreground">Dành cho người cần kiểm tra chứng từ, tác động phía sau và bằng chứng kỹ thuật.</p>
+        <BackwardTrace initialBatchId={batchId} initialDocumentId={documentId}
+          autoLoad={Boolean(batchId) && direction === "backward"} />
+        <ForwardImpact initialBatchId={batchId} autoLoad={Boolean(batchId) && direction === "forward"} />
+        <TraceEvidence />
+        <FederationShare />
+      </details>
     </>
   );
 }

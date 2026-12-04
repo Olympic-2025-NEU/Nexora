@@ -124,6 +124,7 @@ export function PosClient() {
   const [warehouses, setWarehouses] = useState<WarehouseRow[]>([]);
   const [stockByVariant, setStockByVariant] = useState<Record<string, number>>({});
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
+  const [checkoutNeedsQualityReview, setCheckoutNeedsQualityReview] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
 
   const [cart, setCart] = useState<CartLine[]>(() => readPosOrderDraft()?.cart ?? []);
@@ -470,6 +471,7 @@ export function PosClient() {
 
     setCheckoutBusy(true);
     setCheckoutMessage(null);
+    setCheckoutNeedsQualityReview(false);
     try {
       const body = {
         warehouseId,
@@ -495,6 +497,13 @@ export function PosClient() {
       });
       if (!res.ok) {
         const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (errBody?.error === "BATCH_QUALITY_BLOCKED") {
+          setCheckoutNeedsQualityReview(true);
+          throw new Error(t("pos.batchAwaitingInspection"));
+        }
+        if (errBody?.error === "INSUFFICIENT_STOCK") {
+          throw new Error(t("pos.insufficientStock"));
+        }
         throw new Error(errBody?.error ?? t("pos.checkoutFailed"));
       }
       const created = (await res.json()).data as { id: string };
@@ -875,7 +884,14 @@ export function PosClient() {
 
           <div className="space-y-2 border-t border-border p-4">
             {checkoutMessage ? (
-              <p className="text-xs text-amber-700 dark:text-amber-400">{checkoutMessage}</p>
+              <div className="space-y-1 text-xs text-amber-700 dark:text-amber-400">
+                <p>{checkoutMessage}</p>
+                {checkoutNeedsQualityReview ? (
+                  <Link href="/batches" className="font-medium underline underline-offset-2">
+                    {t("pos.openBatchQuality")}
+                  </Link>
+                ) : null}
+              </div>
             ) : null}
             <Button
               type="button"

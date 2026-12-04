@@ -10,6 +10,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Nexora Agent Instructions
 
+## Product positioning (do not drift)
+
+Nexora is an **open-source inter-enterprise goods traceability platform**: each organization self-hosts and keeps its **own PostgreSQL**; partners exchange authenticated trace events via API Gateway. Product/lot/warehouse/document modules (M02/M03) **generate** trace data. Do **not** introduce Nexora as a generic “ERP system” in README, pitches, or new docs. Prefer: Private Database + inter-enterprise events. See `README.md`, `documents/guides/VALUE-AND-MARKET.md`, `documents/guides/TRUST-AND-LIMITS.md`.
+
+Do not claim EPCIS 2.0 compliance, absolute immutability against DB owners, Internet federation as already running, or closed G11 unless evidence says so.
+
 ## Read project context
 
 Read only the sections needed for the task; search for headings or terms before opening long documents.
@@ -63,11 +69,11 @@ See `.cursor/rules/nexora-git-branch.mdc`.
 
 ## Hard constraints
 
-- Self-hosted single-org per instance; not SaaS multi-tenant.
+- Self-hosted single-org per instance (one org = one install = one PostgreSQL); not SaaS multi-tenant shared DB. Inter-org = federation events, not shared schema.
 - Stack: Next.js + TypeScript + PostgreSQL + **Prisma** (Chapter 7.12 / D03) — not Laravel, not a second ORM.
 - Thin Controller / Application+Domain / Prisma Repository only — no fat routes, no `prisma` in domain.
 - License: GNU AGPL v3 only (`AGPL-3.0-only`). Preserve the full `LICENSE`; add SPDX notices to authored source files before release.
-- Contest core: headless Identity/SSO, API Gateway, structured/unstructured data, and executable Workflow. The Next.js UI/API is the business application, not proof that the headless core exists.
+- Contest core: headless Identity/SSO, API Gateway, structured/unstructured data, and executable Workflow. The Next.js UI/API is the **tier-3 business app**; DX-Lab is the tier-2 H-P-D-I workspace — neither replaces proof of the headless core.
 - Do not expand MVP with finance/CRM/full POS/production.
 - Target folders: `contexts/system|catalog|inventory|trading|traceability|federation`, `services/core-data`, `services/ai`, `apps/dx-lab`. Legacy `sales|finance|procurement|master-data` scaffolds are not the standard.
 

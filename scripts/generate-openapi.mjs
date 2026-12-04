@@ -18,7 +18,8 @@ const APPROVER = ["administrator", "warehouse_manager"];
 const filterTypes = {
   cursor: str(), limit: { type: "integer", minimum: 1, maximum: 100, default: 20 },
   depth: { type: "integer", minimum: 1, maximum: 10 },
-  id: uuid, documentId: uuid, warehouseId: uuid, productId: uuid, batchId: uuid, partnerId: uuid, messageId: uuid,
+  id: uuid, documentId: uuid, warehouseId: uuid, productId: uuid, batchId: uuid, partnerId: uuid,
+  linkedIssueId: uuid, messageId: uuid,
   targetId: str({ maxLength: 128 }), requestId: str({ maxLength: 128 }),
   download: str({ enum: ["1"] }),
   from: str({ format: "date-time" }), to: str({ format: "date-time" }),
@@ -206,7 +207,8 @@ const documentTypes = [
 ];
 for (const [name, createBody, patchBody] of documentTypes) {
   const base = `/api/v1/${name}`;
-  list(base, "M03", `List ${name}`, "Document", EVERY_USER, ["status", "batchId", "partnerId", "from", "to"]);
+  list(base, "M03", `List ${name}`, "Document", EVERY_USER,
+    ["status", "batchId", "partnerId", "from", "to", ...(name === "transfers" ? ["linkedIssueId"] : [])]);
   create(base, "M03", `Create ${name} draft`, "Document", createBody);
   detail(`${base}/{id}`, "M03", `Get ${name} document`, "Document");
   if (patchBody) patch(`${base}/{id}`, "M03", `Update ${name} draft`, "Document", patchBody);
@@ -227,6 +229,10 @@ add("post", "/api/v1/approvals/{id}/decisions", "M03", "Record approval decision
 
 add("get", "/api/v1/trace/status", "M04", "Local trace projector status", "TraceProjectorStatus", {
   description: "Authenticated local outbox lag. A caught-up queue does not assert that remote partner history is complete." });
+add("get", "/api/v1/trace/lots", "M04", "Inbound lot dashboard", "LotDashboardPage", {
+  query: ["q", "supplierId", "warehouseId", "batchId", "sourceKind", "cursor", "limit"],
+  errors: [401, 403, 422, 429, 503],
+  description: "Warehouse-scoped confirmed inbound stock lots. Every new receipt owns a distinct batch; historical batches with multiple confirmed inbound lines are flagged for reconciliation. Cursor limit defaults to 20 and caps at 50." });
 add("get", "/api/v1/lots/{id}/history", "M04", "Lot history", "TraceHistory", { query: ["cursor", "limit"] });
 add("post", "/api/v1/ot/readings", "Operations", "Ingest a simulated device reading", "OtReadingAccepted", {
   roles: WRITER, body: "OtReadingInput", status: 202, errors: [400, 401, 403, 404, 409, 413, 415, 422, 429, 503],

@@ -312,6 +312,10 @@ export function createDocumentService(ports: TradingPorts) {
           }
           : confirmApproval,
     });
+    if (kind === "goods_receipt" && actionName === "confirm") {
+      await repo.bindReceiptLots(lines.map((line) => line.batchId),
+        doc.receiptDetail?.localSupplierId ?? null);
+    }
     const updated = await repo.transition(id, doc.status, version, next, ctx.actor.userId);
     if (!updated) throw new DomainError("VERSION_CONFLICT", 409);
     if (kind === "goods_issue" && actionName === "submit") {

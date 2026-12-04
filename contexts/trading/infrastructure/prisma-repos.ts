@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { DomainError } from "../../../platform/kernel/errors";
 import type { DocumentType, DocumentStatus } from "../domain/document";
+import { assertReceiptOrigin } from "../domain/receipt-origin";
 
 export class TradingUniqueViolation extends Error {
   constructor(readonly constraint: string) {
@@ -22,6 +23,18 @@ export function nextDocumentNumber(type: DocumentType): string {
 }
 
 export function createTradingRepos(tx: Prisma.TransactionClient) {
+  async function assertFreshInboundLots(batchIds: readonly string[]) {
+    if (new Set(batchIds).size !== batchIds.length) {
+      throw new DomainError("RECEIPT_LOT_ALREADY_USED", 409);
+    }
+    for (const id of [...batchIds].sort()) {
+      await tx.$queryRaw`SELECT id FROM catalog.batch WHERE id = ${id}::uuid FOR UPDATE`;
+      const used = await tx.documentLine.findFirst({ where: { batchId: id,
+        document: { status: "confirmed", documentType: {
+          in: ["goods_receipt", "receiving_confirmation"] } } }, select: { id: true } });
+      if (used) throw new DomainError("RECEIPT_LOT_ALREADY_USED", 409);
+    }
+  }
   return {
     nextDocumentNumber,
 
@@ -84,6 +97,20 @@ export function createTradingRepos(tx: Prisma.TransactionClient) {
     async lockDocument(id: string) {
       await tx.$queryRaw`SELECT id FROM trading.document WHERE id = ${id}::uuid FOR UPDATE`;
     },
+    async bindReceiptLots(batchIds: readonly string[], supplierId: string | null) {
+      await assertFreshInboundLots(batchIds);
+      for (const id of [...new Set(batchIds)].sort()) {
+        const batch = await tx.batch.findUniqueOrThrow({ where: { id },
+          select: { sourcePartnerId: true, sourceLocalSupplierId: true } });
+        assertReceiptOrigin({ supplierId, sourcePartnerId: batch.sourcePartnerId,
+          boundSupplierId: batch.sourceLocalSupplierId });
+        if (supplierId && !batch.sourceLocalSupplierId) {
+          await tx.batch.update({ where: { id }, data: {
+            sourceLocalSupplierId: supplierId, updatedAt: new Date() } });
+        }
+      }
+    },
+    assertFreshInboundLots,
     async lockReceivingSource(issuer: string, transferId: string) {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${issuer} || ':' || ${transferId}, 0))::text`;
     },

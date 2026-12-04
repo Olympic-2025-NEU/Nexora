@@ -90,6 +90,29 @@ test(
 );
 
 test(
+  "password login directs an unconfigured account to OTP setup",
+  withDevLoginEnv(async () => {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: "invalid_grant",
+          error_description: "Account is not fully set up",
+        }),
+        { status: 400, headers: { "content-type": "application/json" } },
+      );
+
+    const res = await POST(
+      new Request("http://localhost/auth/dev-token", {
+        method: "POST",
+        body: JSON.stringify({ username: "admin", password: "secret" }),
+      }),
+    );
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).error, "ACCOUNT_SETUP_REQUIRED");
+  }),
+);
+
+test(
   "password login succeeds without totp when Keycloak issues tokens",
   withDevLoginEnv(async () => {
     globalThis.fetch = async (_input, init) => {

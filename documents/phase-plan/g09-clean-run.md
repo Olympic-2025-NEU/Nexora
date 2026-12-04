@@ -13,7 +13,7 @@ Nếu máy không đủ RAM cho hai bộ A/B/C cùng lúc, dừng **container** 
 Từ một thư mục trống ngoài checkout đang làm:
 
 ```powershell
-git clone --branch phase-09 https://github.com/Olympic-2025-NEU/Nexora.git Nexora-G09-clean
+git clone --branch phase-09 https://github.com/Olympic-NEU/Nexora.git Nexora-G09-clean
 Set-Location Nexora-G09-clean
 git status --short --branch            # phải sạch, branch phase-09
 npm ci

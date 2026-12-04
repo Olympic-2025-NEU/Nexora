@@ -28,7 +28,10 @@ export async function approvalInbox(actor: Actor) {
     return [];
   }
   const engine = FlowableClient.fromEnv();
-  const tasks = await engine.queryTasks({ candidateGroup: WAREHOUSE_MANAGER_ROLE });
+  // Older deployed process versions still use the retired issue_approver group.
+  // Authorization comes from the membership and warehouse scope checks below;
+  // match tasks by their persisted Flowable IDs across process versions.
+  const tasks = await engine.queryTasks();
   const db = getPrismaClient();
   const rows = await db.approvalRequest.findMany({
     where: {
@@ -46,6 +49,7 @@ export async function approvalInbox(actor: Actor) {
         },
       },
     },
+    orderBy: { createdAt: "desc" },
     take: 200,
   });
   const documentIds = rows.map((row) => row.documentId);

@@ -11,6 +11,7 @@ export type PassportSource = {
   projectionPending?: boolean;
   events: { id: string; type: string; occurredAt: Date; recordedAt: Date;
     issuer: string; sourceId: string; verificationState: string; confirmed: boolean;
+    publicPartnerAssertion?: boolean;
     checksumValid: boolean; sentQuantity?: string; actualQuantity?: string;
     evidence: { id: string; checksum: string; visibility: string; state: string;
       scanState: string; bucket: string; fileChecksum: string }[];
@@ -41,14 +42,16 @@ export function canPublishPassport(access: PassportAccess) {
 /** Construct an exact public allowlist; raw event/document/attachment rows never cross this boundary. */
 export function buildPassportPayload(access: PassportAccess, source: PassportSource) {
   if (!canPublishPassport(access)) throw new DomainError("PASSPORT_NOT_PUBLIC", 409);
-  const events = source.events.filter((event) => event.confirmed &&
-    event.verificationState === "local_verified" && event.checksumValid);
+  const events = source.events.filter((event) => event.checksumValid &&
+    ((event.confirmed && event.verificationState === "local_verified") ||
+      (event.verificationState === "partner_asserted" && event.publicPartnerAssertion)));
   const gaps = new Set<string>();
   if (!events.length) gaps.add("no_confirmed_trace_events");
   if (source.projectionPending) gaps.add("projection_pending");
   if (source.events.some((event) => event.verificationState === "partner_asserted"))
     gaps.add("partner_source_unverified");
-  if (source.events.some((event) => !event.confirmed || !event.checksumValid))
+  if (source.events.some((event) =>
+    (!event.confirmed && !event.publicPartnerAssertion) || !event.checksumValid))
     gaps.add("source_investigation");
   for (const event of events) {
     if (event.links.some((link) => link.missingRef)) gaps.add("remote_source_unavailable");
@@ -68,14 +71,15 @@ export function buildPassportPayload(access: PassportAccess, source: PassportSou
     type: event.type, occurredAt: event.occurredAt.toISOString(),
     recordedAt: event.recordedAt.toISOString(), issuer: event.issuer,
     sourceId: event.sourceId,
-    verificationState: event.links.some((link) => link.missingRef) ||
+    verificationState: event.verificationState === "partner_asserted" ? "partner_asserted" :
+      event.links.some((link) => link.missingRef) ||
       (event.type === "trading.issue.confirmed.v1" &&
         !event.links.some((link) => link.toEventId)) ||
       (event.sentQuantity !== undefined && event.actualQuantity !== undefined &&
         event.sentQuantity !== event.actualQuantity) ? "partial" : "confirmed",
     ...(event.sentQuantity !== undefined ? { sentQuantity: event.sentQuantity } : {}),
     ...(event.actualQuantity !== undefined ? { actualQuantity: event.actualQuantity } : {}),
-    evidence: access.evidence === "public" ? event.evidence.filter((row) =>
+    evidence: access.evidence === "public" && event.verificationState === "local_verified" ? event.evidence.filter((row) =>
       row.visibility === "public" && row.state === "active" && row.scanState === "clean" &&
       row.bucket === "private" && row.checksum === row.fileChecksum)
       .map((row) => ({ id: row.id, checksum: row.checksum })) : [],

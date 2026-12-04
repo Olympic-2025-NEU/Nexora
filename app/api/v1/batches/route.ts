@@ -86,6 +86,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       "localCode",
       "manufacturedOn",
       "expiresOn",
+      "sourceLocalSupplierId",
+      "supplierLotCode",
     ]);
     const productVariantId =
       typeof body.productVariantId === "string" ? body.productVariantId : null;
@@ -93,6 +95,15 @@ export async function POST(request: NextRequest): Promise<Response> {
       throw new DomainError("VARIANT_ID_INVALID", 422);
     }
     const localCode = requireText(body.localCode, "LOCAL_CODE_INVALID", 80);
+    const sourceLocalSupplierId = body.sourceLocalSupplierId;
+    if (sourceLocalSupplierId !== undefined && !isUuid(sourceLocalSupplierId)) {
+      throw new DomainError("LOCAL_SUPPLIER_ID_INVALID", 422);
+    }
+    const supplierLotCode = body.supplierLotCode === undefined ? null
+      : requireText(body.supplierLotCode, "SUPPLIER_LOT_CODE_INVALID", 80);
+    if (supplierLotCode && !sourceLocalSupplierId) {
+      throw new DomainError("LOCAL_SUPPLIER_REQUIRED", 422);
+    }
     if (body.manufacturedOn !== undefined && !isDateOnly(body.manufacturedOn)) {
       throw new DomainError("DATE_INVALID", 422);
     }
@@ -127,6 +138,12 @@ export async function POST(request: NextRequest): Promise<Response> {
           if (!instanceId) throw new DomainError("INSTANCE_ID_NOT_CONFIGURED", 500);
           const sub = ctx.actor.userId;
           const repos = createCatalogRepos(ctx.tx);
+          if (sourceLocalSupplierId) {
+            const supplier = await ctx.tx.localSupplier.findUnique({
+              where: { id: sourceLocalSupplierId as string }, select: { status: true },
+            });
+            if (supplier?.status !== "active") throw new DomainError("LOCAL_SUPPLIER_NOT_FOUND", 422);
+          }
           const variant = await repos.findVariantById(productVariantId);
           if (!variant || variant.deletedAt || !variant.isActive) {
             throw new DomainError("VARIANT_NOT_FOUND", 404);
@@ -142,6 +159,8 @@ export async function POST(request: NextRequest): Promise<Response> {
               id: batchId,
               productVariantId,
               localCode,
+              sourceLocalSupplierId: sourceLocalSupplierId as string | undefined,
+              supplierLotCode,
               originIssuerInstanceId: instanceId,
               originLotId: batchId,
               manufacturedOn,

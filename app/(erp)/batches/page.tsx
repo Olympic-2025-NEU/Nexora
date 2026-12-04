@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
@@ -25,6 +25,7 @@ type Batch = {
   localCode: string;
   qualityStatus: string;
   expiresOn?: string;
+  version: number;
 };
 
 type VariantOpt = { value: string; label: string };
@@ -60,6 +61,10 @@ export default function CatalogBatchesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [qualityBatchId, setQualityBatchId] = useState<string | null>(null);
+  const [qualityReason, setQualityReason] = useState("");
+  const [qualityBusy, setQualityBusy] = useState(false);
+  const [qualityNotice, setQualityNotice] = useState<string | null>(null);
   const [productVariantId, setProductVariantId] = useState("");
   const [localCode, setLocalCode] = useState("");
 
@@ -168,6 +173,34 @@ export default function CatalogBatchesPage() {
     }
   }
 
+  async function markAvailable(batch: Batch) {
+    if (!qualityReason.trim()) return;
+    setQualityBusy(true);
+    setError(null);
+    setQualityNotice(null);
+    try {
+      const res = await adminApi(`/api/v1/batches/${batch.id}/quality-actions`, {
+        method: "POST",
+        headers: { "If-Match": String(batch.version) },
+        body: JSON.stringify({
+          action: "mark_available",
+          reason: qualityReason.trim(),
+          version: batch.version,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(body.error || t("catalog.qualityReleaseFailed"));
+      setQualityBatchId(null);
+      setQualityReason("");
+      await load();
+      setQualityNotice(t("catalog.qualityReleased"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("catalog.qualityReleaseFailed"));
+    } finally {
+      setQualityBusy(false);
+    }
+  }
+
   return (
     <section className="w-full space-y-6">
       <PageHeader
@@ -200,6 +233,11 @@ export default function CatalogBatchesPage() {
           {error}
         </p>
       ) : null}
+      {qualityNotice ? (
+        <p role="status" className="text-sm text-emerald-600">
+          {qualityNotice}
+        </p>
+      ) : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>
@@ -221,35 +259,94 @@ export default function CatalogBatchesPage() {
               {items.map((b) => {
                 const badge = qualityBadge(b.qualityStatus, t);
                 return (
-                  <tr key={b.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-medium">{b.localCode}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-foreground">
-                        {b.productName ?? t("nav.products")}
-                      </p>
-                      {b.variantSku ? (
-                        <p className="text-xs text-muted-foreground">SKU: {b.variantSku}</p>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{b.expiresOn ?? "—"}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={cn(
-                          "inline-flex rounded-md px-2 py-0.5 text-xs font-medium",
-                          badge.cls,
-                        )}
-                      >
-                        {badge.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`/trace?batchId=${encodeURIComponent(b.id)}`}>
-                          {t("catalog.traceLot")}
-                        </Link>
-                      </Button>
-                    </td>
-                  </tr>
+                  <Fragment key={b.id}>
+                    <tr className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-medium">{b.localCode}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-foreground">
+                          {b.productName ?? t("nav.products")}
+                        </p>
+                        {b.variantSku ? (
+                          <p className="text-xs text-muted-foreground">SKU: {b.variantSku}</p>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{b.expiresOn ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-md px-2 py-0.5 text-xs font-medium",
+                            badge.cls,
+                          )}
+                        >
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          {b.qualityStatus === "inspect" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setQualityBatchId(b.id);
+                                setQualityReason("");
+                                setQualityNotice(null);
+                              }}
+                            >
+                              {t("catalog.qualityRelease")}
+                            </Button>
+                          ) : null}
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link href={`/trace?batchId=${encodeURIComponent(b.id)}`}>
+                              {t("catalog.traceLot")}
+                            </Link>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                    {qualityBatchId === b.id ? (
+                      <tr className="bg-muted/20">
+                        <td colSpan={5} className="px-4 py-3">
+                          <form
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void markAvailable(b);
+                            }}
+                            className="flex flex-wrap items-end gap-3"
+                          >
+                            <div className="min-w-64 flex-1 space-y-1">
+                              <Label htmlFor={`quality-reason-${b.id}`}>
+                                {t("catalog.qualityReason")}
+                              </Label>
+                              <Input
+                                id={`quality-reason-${b.id}`}
+                                value={qualityReason}
+                                maxLength={500}
+                                required
+                                onChange={(event) => setQualityReason(event.target.value)}
+                                placeholder={t("catalog.qualityReasonHint")}
+                              />
+                            </div>
+                            <Button
+                              type="submit"
+                              disabled={qualityBusy || !qualityReason.trim()}
+                            >
+                              {t("catalog.qualityConfirm")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={qualityBusy}
+                              onClick={() => setQualityBatchId(null)}
+                            >
+                              {t("catalog.qualityCancel")}
+                            </Button>
+                          </form>
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>

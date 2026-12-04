@@ -44,6 +44,11 @@ async function project(tx: Tx, batchId: string, policyVersion: number,
       evidence: { include: { attachment: { select: { scanState: true, bucket: true,
         sha256Hex: true } } }, orderBy: { id: "asc" } } },
     orderBy: [{ occurredAt: "asc" }, { id: "asc" }] });
+  const publicGrants = await tx.federatedTraceSummary.findMany({ where: { batchId,
+    state: "active", disclosureScope: "public" },
+    select: { issuerInstanceId: true, externalEventId: true } });
+  const granted = new Set(publicGrants.map((row) =>
+    `${row.issuerInstanceId}:${row.externalEventId}`));
   const sourceDocuments = await tx.documentLine.findMany({ where: { batchId },
     select: { documentId: true }, distinct: ["documentId"] });
   const pending = sourceDocuments.length ? await tx.outboxMessage.count({ where: {
@@ -79,14 +84,18 @@ async function project(tx: Tx, batchId: string, policyVersion: number,
       const actualQuantity = receiving && sameUnit && lines.every((line) => line.actualQuantity)
         ? lines.reduce((sum, line) => sum.add(line.actualQuantity!), new Decimal(0)).toFixed(3)
         : undefined;
+      const publicPartnerAssertion = event.verificationState === "partner_asserted" &&
+        granted.has(`${event.issuerInstanceId}:${event.externalEventId}`);
       return { id: event.id, type: event.eventType,
         occurredAt: event.occurredAt, recordedAt: event.createdAt,
         issuer: event.issuerInstanceId, sourceId: event.externalEventId,
         verificationState: event.verificationState,
         confirmed: event.document?.status === "confirmed",
-        checksumValid: hash({ summary: event.summary, evidenceRefs: event.evidenceRefs }) ===
-          event.checksumHex && summary.documentVersion === event.document?.version &&
-          quantitiesMatch && (!receiving || sameUnit),
+        publicPartnerAssertion,
+        checksumValid: publicPartnerAssertion ? hash(event.summary) === event.checksumHex :
+          hash({ summary: event.summary, evidenceRefs: event.evidenceRefs }) ===
+            event.checksumHex && summary.documentVersion === event.document?.version &&
+            quantitiesMatch && (!receiving || sameUnit),
         ...(sentQuantity !== undefined ? { sentQuantity } : {}),
         ...(actualQuantity !== undefined ? { actualQuantity } : {}),
         evidence: event.evidence.map((link) => ({ id: link.id, checksum: link.checksumHex,

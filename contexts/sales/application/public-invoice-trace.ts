@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
+import canonicalize from "canonicalize";
 import { DomainError } from "@/platform/kernel/errors";
+import { safePublicPassport } from "@/contexts/traceability/application/qr-token";
+import { loadCustodyTrail } from "@/contexts/traceability/application/custody-trail";
 import {
   persistIncidentEvidence,
   prepareIncidentEvidenceFiles,
@@ -64,25 +67,59 @@ export async function getPublicInvoiceTrace(db: PrismaClient, rawToken: string) 
   const batches = batchIds.length
     ? await db.batch.findMany({
       where: { id: { in: batchIds } },
-      select: { id: true, qualityStatus: true },
+      select: { id: true, qualityStatus: true, originIssuerInstanceId: true,
+        inboundSourceKey: true,
+        passportProjection: true },
     })
     : [];
+  const [organization, custodyTrails] = await Promise.all([
+    db.organization.findUnique({ where: { singletonSlot: 1 },
+      select: { instanceId: true, name: true } }),
+    Promise.all(batchIds.map((batchId) => loadCustodyTrail(db, batchId))),
+  ]);
+  const custodyByBatch = new Map(batchIds.map((batchId, index) =>
+    [batchId, custodyTrails[index]!] as const));
+  const batchById = new Map(batches.map((batch) => [batch.id, batch]));
+  const policies = batchIds.length ? await db.passportPolicy.findMany({ where: {
+    batchId: { in: batchIds }, state: "approved", timelineVisibility: "public" },
+    select: { batchId: true, policyVersion: true } }) : [];
+  const policyByBatch = new Map(policies.map((policy) => [policy.batchId, policy]));
   const lotByItem = new Map(lots.map((lot) => [lot.id, lot]));
   const qualityByBatch = new Map(batches.map((batch) => [batch.id, batch.qualityStatus]));
+  const publicJourneyByBatch = new Map(batches.flatMap((batch) => {
+    const projection = batch.passportProjection;
+    const policy = policyByBatch.get(batch.id);
+    if (!projection || projection.state !== "active" ||
+        projection.policyVersion !== `v${policy?.policyVersion}` ||
+        !safePublicPassport(projection.publicPayload) ||
+        sha(canonicalize(projection.publicPayload)!) !== projection.checksumHex) return [];
+    return [[batch.id, { state: projection.publicPayload.verificationState,
+      gaps: projection.publicPayload.gaps,
+      steps: projection.publicPayload.timeline.map((step) => ({ type: step.type,
+        occurredAt: step.occurredAt, verificationState: step.verificationState })) }]] as const;
+  }));
 
   const lines = snapshot.lines.map((line) => {
     const lot = lotByItem.get(line.invoiceItemId);
     const quality = lot ? qualityByBatch.get(lot.batchId) : undefined;
+    const batch = lot ? batchById.get(lot.batchId) : undefined;
+    const custody = lot ? custodyByBatch.get(lot.batchId) : undefined;
+    const localOrigin = Boolean(batch && !batch.inboundSourceKey && organization &&
+      batch.originIssuerInstanceId === organization.instanceId);
     return {
       lineKey: line.invoiceItemId,
       productName: line.productName,
       publicLotCode: line.batchPublicCode,
       quantity: line.quantity,
       unit: line.uomName,
-      originSummary: line.originSummary ?? null,
+      originSummary: null,
       expiresOn: line.expiresOn ?? null,
       safetyStatus: safetyStatus(quality),
       batchId: lot?.batchId ?? null,
+      journey: lot ? publicJourneyByBatch.get(lot.batchId) ?? null : null,
+      custodyRoute: batch ? [...(custody?.hops.map((hop) => hop.organizationName) ?? []),
+        organization?.name ?? snapshot.orgDisplayName] : [],
+      custodyTrailComplete: custody?.hops.length ? custody.complete : localOrigin,
     };
   });
 
