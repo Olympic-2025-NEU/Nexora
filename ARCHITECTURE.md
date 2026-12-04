@@ -1,19 +1,31 @@
 # Kiến trúc Nexora
 
-Nexora là ERP nguồn mở self-hosted, tích hợp truy xuất nguồn gốc và liên thông chuỗi cung ứng (federated). Ứng dụng nghiệp vụ Next.js phục vụ UI và API theo Modular Monolith; lớp dịch vụ DX-OS bên dưới phải cung cấp năng lực headless qua API. Mỗi doanh nghiệp chạy một instance với một PostgreSQL riêng.
+Nexora là **nền tảng mã nguồn mở truy xuất nguồn gốc liên doanh nghiệp**: mỗi doanh nghiệp self-host một instance với **một PostgreSQL riêng**; đối tác trao đổi sự kiện truy xuất qua API có xác thực đi qua **API Gateway**. Module quản lý sản phẩm, lô, kho và chứng từ (M02/M03) là nguồn sinh dữ liệu truy xuất — không định vị Nexora như “ERP đầy đủ”.
 
-Ràng buộc cuộc thi lấy theo đề thi/thể lệ OLP 2026; phạm vi nghiệp vụ lấy theo **Chương 6**; tech stack Nexora lấy theo **Chương 7 §7.12**. Chi tiết: `documents/referents/SOURCE_OF_TRUTH.md`.
+Ứng dụng nghiệp vụ Next.js (UI + API) theo Modular Monolith + DDD; lớp DX-OS headless cung cấp SSO, Gateway, dữ liệu cấu trúc/phi cấu trúc và Workflow qua API.
 
-## Ánh xạ ba tầng DX-OS (kiến trúc đích)
+Ràng buộc cuộc thi: đề/thể lệ OLP 2026; phạm vi MVP Chương 6; stack Chương 7 §7.12. Chi tiết: `documents/referents/SOURCE_OF_TRUTH.md`. Tin cậy & giới hạn: `documents/guides/TRUST-AND-LIMITS.md`.
+
+## Vì sao các thành phần lõi (SSO / Gateway)
+
+| Thành phần | Vai trò | Lý do chọn (ADR / đề thi) |
+| --- | --- | --- |
+| **API Gateway (APISIX)** | Biên mạng duy nhất công khai; OIDC/JWT; rate limit; tách PG/Flowable/storage khỏi Internet | Đề thi bắt buộc Gateway; Zero-Trust tại biên |
+| **Keycloak (SSO)** | Đăng nhập người dùng, role; nền tảng client M2M giữa instance | ADR 0004; phân quyền + federation trust |
+| **PostgreSQL + Prisma** | OLTP một org/instance | ADR 0003; chủ quyền dữ liệu |
+| **Flowable** | Phê duyệt phiếu xuất (BPMN) | ADR 0006 |
+| **Cô lập instance (không multi-tenant chung DB)** | Một DN = một cài = một DB | Chủ quyền số; federation không share schema |
+
+## Ánh xạ ba tầng DX-OS
 
 ```mermaid
 flowchart TB
   subgraph t3 ["Tầng 3 — ứng dụng nghiệp vụ"]
-    ERP["Nexora ERP UI: Next.js"]
+    BizUI["Nexora business UI: Next.js"]
     BusinessAPI["Nexora API + contexts M01–M04, gồm Federation API"]
     Passport["Product Passport UI"]
   end
-  subgraph t2 ["Tầng 2 — ứng dụng minh họa H-P-D-I"]
+  subgraph t2 ["Tầng 2 — Operations Workspace H-P-D-I"]
     Human["H: công việc cá nhân và SSO"]
     Process["P: phê duyệt và giao nhận"]
     Data["D: lịch sử lô và dữ liệu truy xuất"]
@@ -27,7 +39,7 @@ flowchart TB
     Storage["Object storage S3-compatible"]
     Workflow["Flowable / Workflow"]
   end
-  ERP --> Gateway
+  BizUI --> Gateway
   Passport --> Gateway
   Human --> Gateway
   Process --> Gateway
@@ -43,7 +55,7 @@ flowchart TB
   BusinessAPI --> Workflow
 ```
 
-Sơ đồ thể hiện **trách nhiệm đích**, chưa phải các tiến trình đã triển khai. Theo [phase plan](./documents/phase-plan/README.md), core data/file API là runtime không UI, cung cấp metadata/projection có cấu trúc và tệp có quyền. DX-Lab Operations Workspace là ứng dụng frontend tầng 2 triển khai riêng, gom bốn vùng H/P/D/I; Nexora ERP tầng 3 vẫn sở hữu transaction chứng từ/tồn và business API. Core data API không cho ghi tồn trực tiếp hoặc thay transaction M03. `platform/` là mã tích hợp/port dùng chung trong ứng dụng, không phải bằng chứng tự thân rằng toàn bộ lõi DX-OS đã hoạt động.
+Core data/file API là runtime không UI. DX-Lab (`apps/dx-lab`) là frontend tầng 2 riêng, gom H/P/D/I; tầng 3 sở hữu transaction chứng từ/tồn. Core data không ghi tồn thay M03. `platform/` là port/adapter — không tự chứng minh toàn bộ PaaS. Trạng thái triển khai và gate: `README.md`, `known-limitations.md`, G11.
 
 ## Module MVP
 
@@ -99,7 +111,7 @@ Schema: `platform`, `system`, `catalog`, `inventory`, `trading`, `traceability`,
 
 ## Triển khai
 
-Docker Compose triển khai ERP app, DX-Lab frontend riêng, core data/file API, API Gateway, PostgreSQL, Redis, Keycloak, object storage, Flowable (và AI service khi bật). A/B/C là ba Compose project với DB riêng và giao tiếp qua Federation API. P11-T01 đã smoke lõi headless trên instance A khi ERP, DX-Lab và worker dừng; xem [bằng chứng](./documents/phase-plan/evidence/p11-t01.md). Phần UX và gate G11 vẫn phải kiểm chứng.
+Docker Compose triển khai business app, DX-Lab, core data/file API, API Gateway, PostgreSQL, Redis, Keycloak, object storage, Flowable (và AI khi bật). A/B/C là ba Compose project với DB riêng; federation hiện trên mạng Docker nội bộ (Internet = roadmap R1). P11-T01 đã smoke lõi headless khi UI/worker dừng; xem [bằng chứng](./documents/phase-plan/evidence/p11-t01.md). Gate G11 (rehearsal thủ công H-P-D-I) vẫn mở.
 
 ## Tài liệu liên quan
 

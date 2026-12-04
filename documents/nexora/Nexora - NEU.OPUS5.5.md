@@ -1,6 +1,8 @@
 # Nexora
 
-**Nền tảng ERP nguồn mở tích hợp truy xuất nguồn gốc và liên thông chuỗi cung ứng theo kiến trúc phân tán**
+> **Ghi chú định vị (2026-12-04):** Đây là **đề xuất lịch sử** (Chương 6–7). Định vị công khai hiện tại — nền tảng truy xuất liên doanh nghiệp, Private Database, không dẫn bằng “hệ thống ERP” — nằm ở [`README.md`](../../README.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md) và [`documents/plans/REPOSITIONING-PLAN.md`](../plans/REPOSITIONING-PLAN.md). Không dùng câu mở đầu dưới đây làm pitch nộp bài.
+
+**Nền tảng ERP nguồn mở tích hợp truy xuất nguồn gốc và liên thông chuỗi cung ứng theo kiến trúc phân tán** *(câu gốc đề xuất — xem ghi chú trên)*
 
 # LỜI NÓI ĐẦU
 

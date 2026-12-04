@@ -19,7 +19,7 @@ Ngày đo: 2026-11-16 (Asia/Saigon). Nguồn: nhánh phase-00/baseline-t03 tại
 Lệnh tái tạo trên PowerShell với bản clone sạch:
 
 ~~~powershell
-git clone https://github.com/Olympic-2025-NEU/Nexora.git Nexora-baseline
+git clone https://github.com/Olympic-NEU/Nexora.git Nexora-baseline
 Set-Location Nexora-baseline
 git checkout 37f532d4527e8efcf989b7818f21f3c4d1f3d2e8
 git status --short --branch
@@ -129,13 +129,13 @@ Tất cả gap ở bảng là **chưa hoàn thành**. Repo đã có các issue t
 
 | Gap | GitHub issue theo dõi |
 | --- | --- |
-| P00-GAP-01 | [#42 gateway](https://github.com/Olympic-2025-NEU/Nexora/issues/42), [#34 identity](https://github.com/Olympic-2025-NEU/Nexora/issues/34), [#35 workflow](https://github.com/Olympic-2025-NEU/Nexora/issues/35), [#36 file/audit](https://github.com/Olympic-2025-NEU/Nexora/issues/36), [#43 DX-Lab](https://github.com/Olympic-2025-NEU/Nexora/issues/43) |
-| P00-GAP-02 | [#2 system](https://github.com/Olympic-2025-NEU/Nexora/issues/2), [#3 product/inventory](https://github.com/Olympic-2025-NEU/Nexora/issues/3), [#4 trading](https://github.com/Olympic-2025-NEU/Nexora/issues/4), [#5 trace/federation](https://github.com/Olympic-2025-NEU/Nexora/issues/5), [#6 AI](https://github.com/Olympic-2025-NEU/Nexora/issues/6) |
-| P00-GAP-03 | [#37 deployment/health](https://github.com/Olympic-2025-NEU/Nexora/issues/37) |
-| P00-GAP-04 | [#33 PostgreSQL/migrations](https://github.com/Olympic-2025-NEU/Nexora/issues/33) |
-| P00-GAP-05 | [#39 tests/CI](https://github.com/Olympic-2025-NEU/Nexora/issues/39) |
-| P00-GAP-06 | [#40 license/documentation](https://github.com/Olympic-2025-NEU/Nexora/issues/40) |
-| P00-GAP-07 | [#40 dependency/license inventory](https://github.com/Olympic-2025-NEU/Nexora/issues/40) |
-| P00-GAP-08 | [#26 event exchange](https://github.com/Olympic-2025-NEU/Nexora/issues/26), [#27 partner auth/mapping](https://github.com/Olympic-2025-NEU/Nexora/issues/27), [#38 A→B→C E2E](https://github.com/Olympic-2025-NEU/Nexora/issues/38) |
+| P00-GAP-01 | [#42 gateway](https://github.com/Olympic-NEU/Nexora/issues/42), [#34 identity](https://github.com/Olympic-NEU/Nexora/issues/34), [#35 workflow](https://github.com/Olympic-NEU/Nexora/issues/35), [#36 file/audit](https://github.com/Olympic-NEU/Nexora/issues/36), [#43 DX-Lab](https://github.com/Olympic-NEU/Nexora/issues/43) |
+| P00-GAP-02 | [#2 system](https://github.com/Olympic-NEU/Nexora/issues/2), [#3 product/inventory](https://github.com/Olympic-NEU/Nexora/issues/3), [#4 trading](https://github.com/Olympic-NEU/Nexora/issues/4), [#5 trace/federation](https://github.com/Olympic-NEU/Nexora/issues/5), [#6 AI](https://github.com/Olympic-NEU/Nexora/issues/6) |
+| P00-GAP-03 | [#37 deployment/health](https://github.com/Olympic-NEU/Nexora/issues/37) |
+| P00-GAP-04 | [#33 PostgreSQL/migrations](https://github.com/Olympic-NEU/Nexora/issues/33) |
+| P00-GAP-05 | [#39 tests/CI](https://github.com/Olympic-NEU/Nexora/issues/39) |
+| P00-GAP-06 | [#40 license/documentation](https://github.com/Olympic-NEU/Nexora/issues/40) |
+| P00-GAP-07 | [#40 dependency/license inventory](https://github.com/Olympic-NEU/Nexora/issues/40) |
+| P00-GAP-08 | [#26 event exchange](https://github.com/Olympic-NEU/Nexora/issues/26), [#27 partner auth/mapping](https://github.com/Olympic-NEU/Nexora/issues/27), [#38 A→B→C E2E](https://github.com/Olympic-NEU/Nexora/issues/38) |
 
 Kết quả kiểm kê này không đánh dấu P00-T01 hoặc G00 Done thay reviewer.
