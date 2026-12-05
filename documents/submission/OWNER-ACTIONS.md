@@ -4,9 +4,9 @@ Checklist việc **chỉ owner/contest lead** có thể hoàn tất. Agent đã 
 
 ## 1. Merge & release (PoF-3)
 
-- [ ] PR `docs/contest-alignment` (hoặc tương đương) merge vào `develop` rồi `main` theo quy ước đội.
-- [ ] Trên `main`: chạy đúng [`RELEASE-v0.1.0.md`](./RELEASE-v0.1.0.md) (checks → `prep:release-archive` → annotated tag `v0.1.0` → `gh release create` + `.tar.gz`/sha256).
-- [ ] Dán Release URL + sha256 + timestamp vào [`checklist.md`](./checklist.md) §B/D.
+- [x] Tag + GitHub Release **`v0.1.0`** published (2026-12-05T09:45:35Z) — https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0 · commit `ad7cb02`.
+- [x] Release URL + timestamp recorded in [`checklist.md`](./checklist.md) §B.
+- [ ] Optional: upload custom `nexora-0.1.0-*.tar.gz` + `.sha256` via `npm run prep:release-archive` then `gh release upload` (GitHub auto Source code tar.gz already available).
 - [ ] Xác nhận anonymous browse: https://github.com/Olympic-NEU/Nexora (PoF-1).
 
 ## 2. AC-13 second-person (PoF-4 / KL-08)
