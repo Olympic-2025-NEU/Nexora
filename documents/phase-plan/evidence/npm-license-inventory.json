@@ -1,7 +1,7 @@
 {
   "source": "package-lock.json",
-  "lockSha256": "789086bbee89f5bbafdfd4e6778d368e7e18727db88670484b1c2b30a2937d60",
-  "packageCount": 611,
+  "lockSha256": "2f9c73189f96098f16aa2bc77fea0f236dd100eedcc363cfde510bb09b551826",
+  "packageCount": 612,
   "packages": [
     {
       "path": "node_modules/@alloc/quick-lru",
@@ -4916,6 +4916,15 @@
       "resolved": "https://registry.npmjs.org/side-channel-weakmap/-/side-channel-weakmap-1.0.2.tgz",
       "integrity": "sha512-WPS/HvHQTYnHisLo9McqBHOJk2FkHO/tlpvldyrnem4aeQp4hai3gythswg6p01oSoTl58rcpiFAjF2br2Ak2A==",
       "dev": true,
+      "optional": false
+    },
+    {
+      "path": "node_modules/sonner",
+      "version": "2.0.8",
+      "license": "MIT",
+      "resolved": "https://registry.npmjs.org/sonner/-/sonner-2.0.8.tgz",
+      "integrity": "sha512-UM/ByIoFra8yzV75n1o0Puu0bw5U/9UNnDacrJNspekBewIfsQ3D6ez1nvlWpt7aTsO6rujQtifBpycwIivqlg==",
+      "dev": false,
       "optional": false
     },
     {
