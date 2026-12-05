@@ -15,7 +15,7 @@ Product version shown in UI/health: **`0.1.0`** (`package.json` → `NEXT_PUBLIC
 4. Optional: `npm run test:e2e:abc` (topology+contract) và `npm run test:e2e:abc:a-api`.
 5. **Video fallback:** record A→B→C (or A-only + topology) once before finals; store offline — use if live OOM (KL-05).
 6. Backup path: [backup-restore.md](../../deploy/backup-restore.md); known gaps: [known-limitations.md](../phase-plan/evidence/known-limitations.md).
-7. G11 multi-actor checklist: [G11-manual-rehearsal.md](../phase-plan/evidence/G11-manual-rehearsal.md) — R0 still open until signed.
+7. Chủ dự án đã báo kiểm tra thủ công **PASS** ([bản ghi](../phase-plan/evidence/owner-manual-demo-2026-12-05.md)); G11 multi-actor checklist vẫn cần commit và kết quả từng bước để ký: [G11-manual-rehearsal.md](../phase-plan/evidence/G11-manual-rehearsal.md).
 
 ## Timeline 15 phút
 
@@ -40,7 +40,7 @@ Product version shown in UI/health: **`0.1.0`** (`package.json` → `NEXT_PUBLIC
 | GitOps? | Compose + CI; **không** Argo/Flux (KL-01) |
 | OT production? | **Không** — `simulated:true` only |
 | EPCIS 2.0? | Ánh xạ tài liệu; **chưa** tuân thủ |
-| G09/G10/G11? | Technical packages; formal gates / rehearsal **unsigned / open** |
+| G09/G10/G11? | G09/G10 formal chưa ký; chủ dự án báo manual demo PASS, G11 thiếu biên bản từng bước nên chưa ký đóng. |
 | AGPL network? | Source tại GitHub tag/commit = bản đang chạy |
 
 ## Cấm trên sân khấu

@@ -2,22 +2,26 @@
 
 Các thay đổi của Nexora sẽ được ghi tại đây.
 
-Product semver source of truth: root `package.json` (`0.1.0`). Contest git tag: **`v0.1.0`** (owner tạo sau merge `main` — [`documents/submission/RELEASE-v0.1.0.md`](./documents/submission/RELEASE-v0.1.0.md)).
+Product semver source of truth: root `package.json` (`0.1.0`). Contest git tag **`v0.1.0`** đã phát hành tại commit `ad7cb02`; các thay đổi dưới mục Unreleased chưa nằm trong tag đó. Xem [hồ sơ release](./documents/submission/RELEASE-v0.1.0.md).
 
 ## Unreleased
 
 ### Contest alignment (2026-12-05)
 
+- Bổ sung CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, mẫu issue/PR; sửa hướng dẫn Compose nhiều instance và thủ tục release sau khi tag đã tồn tại.
+- Chuẩn bị gói source `.tar.gz` và SHA-256 từ tag `v0.1.0`; ghi PASS theo xác nhận kiểm tra thủ công của chủ dự án, với phạm vi bằng chứng được nêu rõ.
+- Bổ sung SPDX cho OpenAPI sinh tự động, seed SQL, CI YAML và các YAML mẫu; migration đã áp dụng dùng tệp giấy phép kèm theo để giữ nguyên checksum.
 - Judge-facing docs: `OLP_2026_ALIGNMENT.md`, `SOURCE_OF_TRUTH.md`, contest scorecard, submission checklist synced to Compose/runtime.
 - Release path locked to tag `v0.1.0`; `prep:release-archive` prefix `nexora-<version>`; retired contest tag aliases.
 - README clean-install clone uses `v0.1.0`; Internet federation remains roadmap R1.
+- **Post-release:** GitHub Release [`v0.1.0`](https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0) verified published; checklist/scorecard PoF-3 marked Ready.
 
 ### Phase 13 — Release / nghiệm thu (P13-T01–T09 / G13)
 
 - Freeze AC/PoF traceability (`documents/phase-plan/evidence/release-traceability.md`); known limitations register.
 - Security refresh (`test:security:p12`, `check:secrets`) and AGPL SPDX/license inventory re-verify.
 - Clean-install and deploy runbooks; E2E A→B→C journey script; demo 15m runbook; submission checklist (BTC fields owner-owned).
-- Release artifact prep (`npm run prep:release-archive` → source `.tar.gz` + sha256); **git tag `v0.1.0` owner-owned after merge `main`**.
+- Release artifact prep (`npm run prep:release-archive` → source `.tar.gz` + sha256); tag `v0.1.0` sau đó đã được tạo trên `main`.
 - Gate package `evidence/G13.md` — conditional release-ready if BTC/AC-13 second-person/submission receipt still open.
 
 ## [0.1.0] — contest candidate

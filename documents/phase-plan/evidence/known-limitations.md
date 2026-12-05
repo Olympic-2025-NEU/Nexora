@@ -11,11 +11,11 @@ Date: 2026-11-27. Owners: Nexora release (P13-T05). Do **not** hide these in dem
 | KL-05 | **Full 3-stack A+B+C live** may OOM on narrow demo host (~1.5–2.2 GiB free with A alone) | Medium | Prefer API journey on A + topology config asserts; sequential Compose up if needed | Demo / P13-T02 |
 | KL-06 | **DR restore E2E to fresh Compose project** remains operator-run (`restore.sh`); automated asserts cover post-restore checks on live A | Medium | [p12-t08.md](./p12-t08.md) | Ops |
 | KL-07 | **Load SLO** measured on health/metrics paths (gateway p95 ≈ 141 ms, n=40), not full transaction mix | Low | [p12-t07.md](./p12-t07.md); do not extrapolate to OLTP capacity | Observability |
-| KL-08 | **AC-13 second-person clean VM** may be pending until another person confirms install from tag **`v0.1.0`** | Medium | Agent/host evidence in [p13-t03.md](./p13-t03.md); peer template in same file; blocked until PoF-3 tag exists | Release |
+| KL-08 | **AC-13 second-person clean VM** may be pending until another person confirms install from tag **`v0.1.0`** | Medium | Tag published; peer template in [p13-t03.md](./p13-t03.md) — run `git clone --branch v0.1.0` | Release |
 | KL-09 | **BTC / submission receipt** not inventable by agent — checklist owns empty confirmation fields | High (process) | [checklist.md](../../submission/checklist.md); push Git ≠ submitted | Contest |
 | KL-10 | **Archive query against host `postgres:5432`** can fail when only Compose DNS applies | Low | Use in-network service hostname / documented connection string | Archive |
-| KL-11 | **GitHub Release `v0.1.0` not published** until owner runs [RELEASE-v0.1.0.md](../../submission/RELEASE-v0.1.0.md) after merge `main` | High (PoF-3) | Dry-run archive script OK; tag/release = owner | Contest |
-| KL-12 | **G11 manual rehearsal** (multi-actor, A→B→C browser, phone QR) still open — SP-8/9 risk | Medium | [G11-manual-rehearsal.md](./G11-manual-rehearsal.md); R0 | Demo |
+| KL-11 | **Custom release assets** (`nexora-0.1.0-*.tar.gz` + sha256) prepared locally but not attached to GitHub Release | Low (PoF-3 mostly OK) | [Release record](../../submission/RELEASE-v0.1.0.md) has SHA-256; GitHub auto Source code tar.gz available; owner can upload | Contest |
+| KL-12 | **G11 detailed rehearsal record** remains open — owner reports manual PASS, but commit, per-step results and artifacts were not recorded | Medium | [Owner confirmation](./owner-manual-demo-2026-12-05.md), [G11-manual-rehearsal.md](./G11-manual-rehearsal.md); R0 | Demo |
 
 ## Non-claims (carry forward from G12)
 

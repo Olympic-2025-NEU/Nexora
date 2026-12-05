@@ -1,6 +1,6 @@
 # Roadmap Nexora
 
-Cập nhật: 2026-12-04. Nhãn: ✅ Đã có · 🟡 Một phần · 🧭 Roadmap · ⛔ Ngoài phạm vi.
+Cập nhật: 2026-12-05. Nhãn: ✅ Đã có · 🟡 Một phần · 🧭 Roadmap · ⛔ Ngoài phạm vi.
 
 Quy tắc: mục **cần code/schema/hạ tầng** chỉ ghi kế hoạch — triển khai riêng có phê duyệt. Không hứa ngày cụ thể khi chưa có owner.
 
@@ -8,7 +8,7 @@ Quy tắc: mục **cần code/schema/hạ tầng** chỉ ghi kế hoạch — tr
 
 | ID | Tên | Lý do | Trạng thái | Phụ thuộc | Tiêu chí hoàn thành | Loại |
 | --- | --- | --- | --- | --- | --- | --- |
-| R0 | Đóng G11 rehearsal thủ công | Chứng minh hoàn thiện & thân thiện H-P-D-I | 🟡 **còn mở** (KL-12) | DX-Lab UI, G11.md | Checklist [G11-manual-rehearsal](documents/phase-plan/evidence/G11-manual-rehearsal.md) ký PASS: đa actor, A→B→C browser (hoặc video fallback + topology), QR desktop/phone, a11y cơ bản. Demo 15p: [documents/demo/runbook.md](documents/demo/runbook.md) | Vận hành / QA |
+| R0 | Đóng G11 rehearsal thủ công | Chứng minh hoàn thiện & thân thiện H-P-D-I | 🟡 **chủ dự án báo manual PASS; biên bản chi tiết còn mở** (KL-12) | DX-Lab UI, G11.md | [Bản ghi xác nhận của chủ dự án](documents/phase-plan/evidence/owner-manual-demo-2026-12-05.md); bổ sung commit, vai trò, bước T03–T08 và ký [G11-manual-rehearsal](documents/phase-plan/evidence/G11-manual-rehearsal.md). Demo 15p: [documents/demo/runbook.md](documents/demo/runbook.md) | Vận hành / QA |
 | R2-docs | Ánh xạ EPCIS (tài liệu) | Giám khảo hỏi chuẩn trao đổi | 🟡 → tiến tới ✅ docs | Schema `trace_event` | File [EVENT-MODEL-AND-EPCIS.md](documents/guides/EVENT-MODEL-AND-EPCIS.md) khớp schema; không claim tuân thủ | Tài liệu |
 | R9 | Kênh cộng đồng / landing thử nghiệm | Điểm thu hút cộng đồng | 🧭 | Repo public, Issues | Có trang/kênh phản hồi + link từ README | Tài liệu / ops |
 

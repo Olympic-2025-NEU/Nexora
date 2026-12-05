@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
 INSERT INTO system.organization (
   id, created_at, updated_at, version, singleton_slot, instance_id, code, name, timezone, status
 ) VALUES (

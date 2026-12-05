@@ -41,7 +41,7 @@
 | Ràng buộc | Quyết định cho Nexora | Hiện trạng repo |
 | --- | --- | --- |
 | Phần mềm nguồn mở | `AGPL-3.0-only` | `LICENSE`, `NOTICE`, `package.json`; `npm run check:spdx` / `check:licenses`; repo public [Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora) |
-| Release PoF-3 | Tag semver `v0.1.0` + source `.tar.gz` | Semver SoT `package.json` `0.1.0`; script `prep:release-archive`; **tag/GitHub Release owner tạo sau merge `main`** |
+| Release PoF-3 | Tag semver `v0.1.0` + source archive | **Published** 2026-12-05: [v0.1.0](https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0) (`ad7cb02`); GitHub Source code tar.gz; custom `prep:release-archive` asset optional |
 | Lõi DX-OS headless | SSO + Gateway + data + Workflow qua API | Compose stack chạy được; `platform/` adapters thật + services core-data |
 | API Gateway | APISIX (OSS) | Đã cấu hình routes/OIDC |
 | Workflow | Flowable phê duyệt phiếu xuất | Process definition + bridge |
@@ -59,14 +59,14 @@ Chi tiết task/gate: [`../phase-plan/contest-scorecard.md`](../phase-plan/conte
 | --- | ---: | --- | --- |
 | PoF-1 SCM Internet | 5 | ✅ | Repo public + Issues + web viewer |
 | PoF-2 Giấy phép OSI | 10 | ✅ / 🟡 | LICENSE + SPDX + NOTICE; inventory lúc tag |
-| PoF-3 Release | 5 | 🧭→owner | Chưa có tag/release trên GitHub cho đến khi owner cắt `v0.1.0` |
-| PoF-4 Build từ source | 10 | 🟡 | README + `deploy/README.md`; AC-13 second-person pending (KL-08) |
+| PoF-3 Release | 5 | ✅ | [v0.1.0](https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0) published 2026-12-05T09:45:35Z |
+| PoF-4 Build từ source | 10 | 🟡 | README + deploy; tag `v0.1.0` cloneable; AC-13 second-person pending (KL-08) |
 | PoF-5 Thư viện / bundling | 10 | ✅ | lockfile; không vendor/patch dependency; `check:licenses` |
 | PoF-6 Tài liệu / giao tiếp | 10 | ✅ | README, CHANGELOG, Issues |
 | SP-7 Nguyên gốc | 10 | 🟡→✅ | Private DB + federation actual≠sent; ADR |
-| SP-8 Hoàn thiện | 10 | 🟡 | G09/G10 unsigned; G11 mở; RAM A+B+C (KL-05) |
-| SP-9 Thân thiện | 10 | 🟡 | DX-Lab a11y/smoke; rehearsal đa actor/QR còn mở |
-| SP-10 Bền vững | 10 | 🟡→✅ | ARCHITECTURE, ADR, runbook, CI; release tag còn thiếu |
+| SP-8 Hoàn thiện | 10 | 🟡 / owner PASS | [Chủ dự án xác nhận kiểm tra thủ công PASS](../phase-plan/evidence/owner-manual-demo-2026-12-05.md); G09/G10 unsigned, G11 chi tiết chưa ký |
+| SP-9 Thân thiện | 10 | 🟡 / owner PASS | [Chủ dự án xác nhận kiểm tra thủ công PASS](../phase-plan/evidence/owner-manual-demo-2026-12-05.md); chưa ghi thiết bị, bước riêng, ảnh/log |
+| SP-10 Bền vững | 10 | ✅ / 🟡 | ARCHITECTURE, ADR, runbook, CI, release `v0.1.0` |
 | SP-11 Showcase | 10 | 🟡 | [`../demo/runbook.md`](../demo/runbook.md); video fallback; không Internet URL |
 
 ## Chênh lệch / lưu ý trình bày
@@ -81,8 +81,8 @@ Chi tiết task/gate: [`../phase-plan/contest-scorecard.md`](../phase-plan/conte
 
 | Việc | Owner | Ghi chú |
 | --- | --- | --- |
-| Annotated tag `v0.1.0` + GitHub Release + `.tar.gz`/sha256 | Contest lead | Sau merge `main`; PoF-3 |
-| AC-13 second-person clean install | Peer / lead | KL-08 |
+| Annotated tag `v0.1.0` + GitHub Release | Done | https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0 — optional: upload custom `.tar.gz`+sha256 |
+| AC-13 second-person clean install from tag | Peer / lead | KL-08 — tag đã có, có thể chạy peer |
 | Đóng G11 rehearsal (đa actor, A→B→C browser, QR) | Demo lead | R0 |
 | BTC deadline / kênh nộp / receipt | Contest lead | Checklist §A |
 | Liên thông Internet (TLS, public URL) | Roadmap R1 | Ngoài phạm vi đợt này |

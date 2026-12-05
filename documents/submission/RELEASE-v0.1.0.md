@@ -1,39 +1,32 @@
 # Release procedure — `v0.1.0` (PoF-3)
 
-Owner-only steps. Do **not** invent timestamps or claim the GitHub Release exists before it is created.
+**Status (verified 2026-12-05):** GitHub Release **published** — https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0  
+Tag commit: `ad7cb026cd9360b3ce66cfde0a5152b86e3ef09f` · publishedAt: `2026-12-05T09:45:35Z`.  
+Custom uploaded assets: none yet (GitHub provides Source code tar.gz/zip from the tag).
+
+The source package was prepared locally from the published tag (not from `develop`):
+
+| File | SHA-256 |
+| --- | --- |
+| `nexora-0.1.0-ad7cb026cd93.tar.gz` | `b6aaa64a687817b2ed6d5a0c83373ca6c77f4096872f6eae1ed38128a91bdab8` |
+
+The matching `.sha256` file is under ignored `dist/release/`. These files are **not yet attached** to GitHub Release; a maintainer with release access must upload them. Regenerate from `v0.1.0` if the local files are unavailable.
 
 Product semver SoT: root [`package.json`](../../package.json) `"version": "0.1.0"`.  
-Git tag: **`v0.1.0`** (no `v0.13.0-contest` / `contest-2026-p13` aliases).
+Git tag: **`v0.1.0`**.
 
-## Preconditions
+## Current release
 
-1. Contest-alignment / release-prep PR merged into **`main`**.
-2. Working tree clean on `main` at the release commit.
-3. `npm run check:spdx` and `npm run check:licenses` PASS on that commit.
-4. Rights to push tags and create GitHub Releases on [Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora).
+The public `v0.1.0` tag and GitHub Release already exist. **Do not recreate or move this tag** to include later `develop` changes. Those changes require a new version and release after review.
 
-## Steps (after merge to `main`)
+To verify the published source from a clean checkout:
 
 ```bash
-git checkout main
-git pull origin main
-
+git clone --branch v0.1.0 https://github.com/Olympic-NEU/Nexora.git Nexora-clean
+cd Nexora-clean
 npm ci
 npm run check:spdx
 npm run check:licenses
-npm run prep:release-archive
-# → dist/release/nexora-0.1.0-<shortsha>.tar.gz
-# → dist/release/nexora-0.1.0-<shortsha>.tar.gz.sha256
-# → dist/release/nexora-0.1.0-<shortsha>.meta.json
-
-git tag -a v0.1.0 -m "Nexora v0.1.0 — OLP PMNM 2026 contest release"
-git push origin v0.1.0
-
-gh release create v0.1.0 \
-  dist/release/nexora-0.1.0-*.tar.gz \
-  dist/release/nexora-0.1.0-*.tar.gz.sha256 \
-  --title "v0.1.0" \
-  --notes-file CHANGELOG.md
 ```
 
 Record in [`checklist.md`](./checklist.md) §B/D:
@@ -41,9 +34,13 @@ Record in [`checklist.md`](./checklist.md) §B/D:
 | Field | Value |
 | --- | --- |
 | Tag | `v0.1.0` |
-| Release URL | _paste after create_ |
-| Archive sha256 | _from `.sha256` file_ |
-| Tag timestamp (UTC) | _from GitHub / `git show v0.1.0`_ |
+| Release URL | https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0 |
+| Archive sha256 | `b6aaa64a687817b2ed6d5a0c83373ca6c77f4096872f6eae1ed38128a91bdab8` (prepared locally; upload pending) |
+| GitHub Release publication (UTC) | `2026-12-05T09:45:35Z` (not a tag timestamp) |
+
+### Optional: attach custom source archive
+
+From the clean checkout of `v0.1.0` above, run `npm run prep:release-archive`. After checking the generated archive and checksum, an owner with GitHub release access can upload the two exact files using `gh release upload v0.1.0 <archive.tar.gz> <archive.tar.gz.sha256>`. Record the SHA-256 in [`checklist.md`](./checklist.md). This is optional for the PDF rubric because GitHub already provides the tagged source in `.tar.gz` format.
 
 ## Clone for judges / AC-13
 
@@ -55,6 +52,5 @@ See root README and [`deploy/README.md`](../../deploy/README.md).
 
 ## Non-claims
 
-- Creating this doc ≠ release published.
-- Pushing commits to `develop` without tag ≠ PoF-3 satisfied.
-- Archive from a feature branch is only a dry-run; release archive must match the tagged `main` SHA.
+- Later commits on `develop` are not part of the published `v0.1.0` source.
+- The custom release archive must be generated from the published tag, not the current `develop` HEAD.

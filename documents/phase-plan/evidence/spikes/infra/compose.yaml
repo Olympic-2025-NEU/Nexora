@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 name: nexora-p00-spike
 
 # Disposable research stack. It is not the Nexora deployment topology.

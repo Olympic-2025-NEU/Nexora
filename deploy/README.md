@@ -7,7 +7,7 @@ Legacy `docker-compose.yml` (Postgres-only) is removed; do not reintroduce a sec
 
 Audience: someone who did **not** author the laptop paths. Full quickstart lives in the repo root [README.md](../README.md).
 
-1. Clone public repo at tag **`v0.1.0`** (preferred) or `main` if the release tag is not published yet — see root [README.md](../README.md) and [`documents/submission/RELEASE-v0.1.0.md`](../documents/submission/RELEASE-v0.1.0.md). Do not use historical phase branches as the contest SoT.
+1. Clone public repo at published tag **`v0.1.0`** for the contest release — see root [README.md](../README.md) and [`documents/submission/RELEASE-v0.1.0.md`](../documents/submission/RELEASE-v0.1.0.md). Use `main` only when intentionally testing changes after that release. Do not use historical phase branches as the contest SoT.
 2. `npm ci` from lockfile only (Node 22+ recommended).
 3. Copy config via `deploy/scripts/bootstrap.sh` / `bootstrap.ps1` from `deploy/instances/{a,b,c}.env.example` — never invent secrets from memory or author machines.
 4. `docker compose … config -q` then `up -d --build` with an explicit `-p <project>` (e.g. `nexora-a`). Images build from Dockerfiles in-tree; digests for base images are pinned in `compose.yml`.
@@ -70,7 +70,7 @@ docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora
 bash deploy/scripts/smoke.sh a
 ```
 
-Containers are fixed as `nexora-<service>` (e.g. `nexora-postgres`, `nexora-gateway`). Default Compose project is `nexora` (networks/volumes `nexora_*`). When `19080`/`19081` is already bound, edit only `PUBLIC_BASE_URL`, `GATEWAY_HTTP_PORT`, `GATEWAY_HTTPS_PORT`, `OIDC_REDIRECT_URI_ERP`, and `OIDC_REDIRECT_URI_DXLAB` in each ignored instance env file to use a free port before first `up`. Run `bash deploy/scripts/bootstrap.sh a` again to validate. Because `container_name` is fixed, only one Nexora stack can run per Docker host; switch A/B/C via instance env file, not parallel `-p` projects with the same compose file. For an isolated second checkout on the same host, override project **and** remove/adjust `container_name` in a local overlay, or use a separate Docker context.
+Compose generates container names from the project name (for example `nexora-a-postgres-1` and `nexora-b-postgres-1`); `compose.yml` does not set `container_name`. Use a distinct `-p nexora-a` / `-p nexora-b` / `-p nexora-c` and the matching instance env file to run separate databases and volumes on one Docker host. The A/B/C examples reserve different gateway, Keycloak and Flowable host ports. If a host port is occupied, update its matching port, public URL and OIDC redirect values in the ignored env file, then rerun `bash deploy/scripts/bootstrap.sh <instance>` and `docker compose ... config -q` before `up`.
 
 ## PostgreSQL baseline (P01-T03)
 

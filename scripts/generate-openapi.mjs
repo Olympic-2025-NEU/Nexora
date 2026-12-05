@@ -356,7 +356,8 @@ detail("/api/v1/quality/issues/{id}", "Operations", "Get quality issue", "Qualit
 action("/api/v1/quality/issues/{id}/acknowledge", "Operations", "Acknowledge quality issue", "QualityIssue", { body: "Reason", roles: ADMIN });
 action("/api/v1/quality/issues/{id}/resolve", "Operations", "Resolve quality issue", "QualityIssue", { body: "Reason", roles: ADMIN });
 
-const output = stringify(doc, { lineWidth: 0, aliasDuplicateObjects: false });
+const output = "# SPDX-License-Identifier: AGPL-3.0-only\n" +
+  stringify(doc, { lineWidth: 0, aliasDuplicateObjects: false });
 if (process.argv.includes("--check")) {
   if (readFileSync(FILE, "utf8").replaceAll("\r\n", "\n") !== output) {
     console.error(`OpenAPI is stale; run node scripts/generate-openapi.mjs`);
