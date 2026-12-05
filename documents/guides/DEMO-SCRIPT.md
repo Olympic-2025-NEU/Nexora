@@ -6,7 +6,7 @@
 
 ## Chuẩn bị
 
-1. Tag release `vX.Y.Z` (khi đã phát hành) hoặc checkout commit nộp bài.
+1. Tag release **`v0.1.0`** (khi đã phát hành) hoặc checkout `main`/commit nộp bài.
 2. `npm ci` → `bootstrap` instance A (và B/C nếu đủ RAM).
 3. Seed / deploy Flowable BPMN theo deploy scripts.
 4. Video dự phòng sẵn (máy hẹp / OOM — KL-05).
