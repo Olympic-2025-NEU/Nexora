@@ -27,8 +27,9 @@ Owner runbook: [`OWNER-ACTIONS.md`](./OWNER-ACTIONS.md) · Release steps: [`RELE
 | Clean-install docs | Ready; AC-13 second-person pending | [p13-t03.md](../phase-plan/evidence/p13-t03.md) |
 | Source `.tar.gz` prep | Script ready; GitHub auto Source code (tar.gz) on release | [p13-t06.md](../phase-plan/evidence/p13-t06.md) |
 | Release tag / GitHub Release | **Ready** — `v0.1.0` published | https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0 · commit `ad7cb02` · published **2026-12-05T09:45:35Z** |
-| Custom release assets (`nexora-0.1.0-*.tar.gz` + sha256) | Optional follow-up | API `assets: []` — GitHub still serves Source code tar.gz/zip from the tag |
+| Custom release assets (`nexora-0.1.0-*.tar.gz` + sha256) | **Prepared locally; upload pending** | [Archive name + SHA-256](RELEASE-v0.1.0.md); GitHub also serves Source code tar.gz/zip from the tag |
 | Demo runbook | Ready | [demo/runbook.md](../demo/runbook.md) |
+| Kiểm tra thủ công của chủ dự án | **PASS (theo xác nhận của chủ dự án)** | [Bản ghi 2026-12-05](../phase-plan/evidence/owner-manual-demo-2026-12-05.md); chưa có commit, bước riêng hoặc ảnh/log |
 | Known limitations honest | Ready | [known-limitations.md](../phase-plan/evidence/known-limitations.md) |
 | OLP alignment (judge-facing) | Ready 2026-12-05 | [OLP_2026_ALIGNMENT.md](../referents/OLP_2026_ALIGNMENT.md) |
 | Submission receipt | **Empty** | _paste portal/email receipt here after submit_ |
@@ -44,13 +45,13 @@ Owner runbook: [`OWNER-ACTIONS.md`](./OWNER-ACTIONS.md) · Release steps: [`RELE
 | PoF-5 | lockfile + `check:licenses` |
 | PoF-6 | README, Issues, CHANGELOG |
 | Sản phẩm-7 | ADR/D11, federation actual-vs-sent, demo Q&A |
-| Sản phẩm-8 | G00–G12 + [p13-t02.md](../phase-plan/evidence/p13-t02.md) / G13 |
-| Sản phẩm-9 | G11 DX-Lab ([G11-manual-rehearsal.md](../phase-plan/evidence/G11-manual-rehearsal.md)) |
+| Sản phẩm-8 | Chủ dự án báo kiểm tra thủ công **PASS** ([bản ghi](../phase-plan/evidence/owner-manual-demo-2026-12-05.md)); G00–G12 + [p13-t02.md](../phase-plan/evidence/p13-t02.md) / G13 |
+| Sản phẩm-9 | Chủ dự án báo kiểm tra thủ công **PASS** ([bản ghi](../phase-plan/evidence/owner-manual-demo-2026-12-05.md)); G11 chi tiết còn thiếu kết quả từng bước |
 | Sản phẩm-10 | P12 ops + release `v0.1.0` |
 | Sản phẩm-11 | [demo/runbook.md](../demo/runbook.md) |
 
 ## D. After submit
 
 - [ ] Receipt / confirmation ID stored in this file (section B).
-- [ ] Tag/release URL and archive sha256 recorded (release URL done; optional custom sha256 if uploaded).
+- [x] Tag/release URL and locally prepared archive SHA-256 recorded (see §B); custom assets not yet uploaded.
 - [ ] Do not backdate or claim BTC confirmation without a named source.

@@ -2,22 +2,21 @@
 
 Gate chỉ được ký sau khi người kiểm tra ghi **kết quả thực tế** cho các mục dưới đây. Dùng dữ liệu demo synthetic; không gửi mật khẩu, OTP, token QR còn hiệu lực hoặc ảnh chứa thông tin riêng lên issue/chat công khai. Nếu một điều kiện không có dữ liệu để thử, ghi `BLOCKED` thay vì `PASS`.
 
-**Trạng thái contest (2026-12-05):** R0 / KL-12 — rehearsal **chưa đóng**. Agent docs-alignment **không** thay thế buổi kiểm tra đa actor. Prefer checkout tag `v0.1.0` (sau khi publish) hoặc `main`; đường dẫn ổ D / image tag bên dưới là ví dụ lịch sử — chỉnh theo máy thực tế. Demo 15 phút dùng [../../demo/runbook.md](../../demo/runbook.md) (có video fallback).
+**Trạng thái contest (2026-12-05):** chủ dự án xác nhận đã kiểm tra thủ công và kết quả **PASS**; [bản ghi xác nhận](owner-manual-demo-2026-12-05.md) nêu rõ chưa có ảnh/log, commit hoặc kết quả riêng từng T03–T08. G11 chi tiết vẫn chờ bổ sung các trường đó trước khi ký đóng. Prefer checkout tag `v0.1.0` hoặc `main`; đường dẫn ổ D / image tag bên dưới là ví dụ lịch sử — chỉnh theo máy thực tế. Demo 15 phút dùng [../../demo/runbook.md](../../demo/runbook.md) (có video fallback).
 
 ## 1. Chuẩn bị bản UI cần kiểm tra (Windows)
 
 Mở PowerShell tại checkout contest (`v0.1.0` / `main` / nhánh demo). File `a.env` nằm ngoài Git; thay `$instanceEnv` bằng đường dẫn thực. Các lệnh chỉ thay container **DX-Lab A**, không tạo DB mới.
 
 ```powershell
-Set-Location D:\opensource\Nexora
-$instanceEnv = 'D:\opensource\Nexora-phase10\deploy\instances\a.env'
+$instanceEnv = Join-Path (Get-Location) 'deploy/instances/a.env'
 docker build -t nexora-dx-lab:p11-remediation -f apps/dx-lab/Dockerfile .
 $env:NEXORA_IMAGE_TAG = 'p11-remediation'
 docker compose -p nexora-a --env-file $instanceEnv -f deploy/compose.yml --profile dxlab up -d --no-deps --no-build --force-recreate dx-lab
 docker inspect nexora-a-dx-lab-1 --format '{{.Config.Image}} {{.State.Health.Status}}'
 ```
 
-Chỉ bắt đầu khi dòng cuối là `nexora-dx-lab:p11-remediation healthy`. A: `http://127.0.0.1:19080/dxlab`; B/C khi đã được triển khai: cổng `19081`/`19082`. Trên máy kiểm tra hiện tại B/C chưa chạy và RAM trống lúc rà soát khoảng 1 GiB: **không khởi động đồng thời ba stack trên máy này**. Dùng máy khác hoặc giải phóng tài nguyên theo `deploy/README.md` trước khi làm luồng A→B→C.
+Chạy lệnh từ thư mục gốc của checkout; chỉ bắt đầu khi dòng cuối là `nexora-dx-lab:p11-remediation healthy`. A: `http://127.0.0.1:19080/dxlab`; B/C khi đã được triển khai: cổng `19081`/`19082`. Kiểm tra RAM và cổng trên máy thực tế theo `deploy/README.md` trước khi làm luồng A→B→C.
 
 ## 2. Các bước cần làm và kết quả mong đợi
 
@@ -55,7 +54,6 @@ Người kiểm tra và lỗi còn mở:
 ## 4. Trả A về image cũ sau buổi kiểm tra
 
 ```powershell
-Set-Location D:\opensource\Nexora
 $env:NEXORA_IMAGE_TAG = 'p11-local'
 docker compose -p nexora-a --env-file $instanceEnv -f deploy/compose.yml --profile dxlab up -d --no-deps --no-build --force-recreate dx-lab
 docker inspect nexora-a-dx-lab-1 --format '{{.Config.Image}} {{.State.Health.Status}}'

@@ -64,8 +64,8 @@ Chi tiết task/gate: [`../phase-plan/contest-scorecard.md`](../phase-plan/conte
 | PoF-5 Thư viện / bundling | 10 | ✅ | lockfile; không vendor/patch dependency; `check:licenses` |
 | PoF-6 Tài liệu / giao tiếp | 10 | ✅ | README, CHANGELOG, Issues |
 | SP-7 Nguyên gốc | 10 | 🟡→✅ | Private DB + federation actual≠sent; ADR |
-| SP-8 Hoàn thiện | 10 | 🟡 | G09/G10 unsigned; G11 mở; RAM A+B+C (KL-05) |
-| SP-9 Thân thiện | 10 | 🟡 | DX-Lab a11y/smoke; rehearsal đa actor/QR còn mở |
+| SP-8 Hoàn thiện | 10 | 🟡 / owner PASS | [Chủ dự án xác nhận kiểm tra thủ công PASS](../phase-plan/evidence/owner-manual-demo-2026-12-05.md); G09/G10 unsigned, G11 chi tiết chưa ký |
+| SP-9 Thân thiện | 10 | 🟡 / owner PASS | [Chủ dự án xác nhận kiểm tra thủ công PASS](../phase-plan/evidence/owner-manual-demo-2026-12-05.md); chưa ghi thiết bị, bước riêng, ảnh/log |
 | SP-10 Bền vững | 10 | ✅ / 🟡 | ARCHITECTURE, ADR, runbook, CI, release `v0.1.0` |
 | SP-11 Showcase | 10 | 🟡 | [`../demo/runbook.md`](../demo/runbook.md); video fallback; không Internet URL |
 
