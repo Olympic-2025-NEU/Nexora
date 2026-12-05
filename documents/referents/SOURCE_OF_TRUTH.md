@@ -43,8 +43,20 @@ Ngoài MVP: kế toán, CRM, POS đầy đủ, sản xuất, QC nhiều bước,
 
 ## Scaffold cũ không còn chuẩn
 
-Thư mục `contexts/sales`, `contexts/finance`, `contexts/procurement`, `contexts/master-data` (nếu còn) là scaffold lệch Chương 6. Không phát triển tiếp. Cấu trúc đích nằm ở `FOLDER_STRUCTURE.md`.
+Thư mục `contexts/finance`, `contexts/procurement`, `contexts/master-data` (nếu còn) là scaffold lệch Chương 6. Không phát triển tiếp làm bằng chứng MVP. `contexts/sales` chỉ dùng cho bán theo lô / public invoice trace (không phải POS đầy đủ). Cấu trúc đích nằm ở `FOLDER_STRUCTURE.md`.
 
-## Trạng thái và đối chiếu đề thi
+## Trạng thái runtime (2026-12-05)
 
-Các quyết định trên là kiến trúc đích, không phải chức năng đã hoạt động trong repo. `platform/` hiện chủ yếu là hợp đồng TypeScript và hàm mẫu; nó không tự thay thế Keycloak, API Gateway, storage hay Flowable. Xem `OLP_2026_ALIGNMENT.md` trước khi lập plan hoặc mô tả khả năng đã triển khai.
+Các quyết định kiến trúc ở trên **đã được triển khai** trong Compose demo và mã ứng dụng (chi tiết nhãn ✅/🟡/🧭: [`OLP_2026_ALIGNMENT.md`](./OLP_2026_ALIGNMENT.md), [`README.md`](../../README.md)):
+
+| Thành phần | Hiện trạng |
+| --- | --- |
+| Keycloak, APISIX, PostgreSQL, SeaweedFS, Flowable, Redis, ClamAV | Chạy qua `deploy/compose.yml` (instance A/B/C) |
+| Core Data / File APIs (headless) | `services/core-data/` qua gateway |
+| `platform/` | Adapters runtime (identity, workflow, outbox, audit, files, …) — không còn chỉ là contract mẫu |
+| Tier 2 DX-Lab H-P-D-I | `apps/dx-lab/` — UI + smoke; G11 rehearsal thủ công còn mở |
+| Tier 3 M01–M04 + AI01 | `contexts/` + `app/` |
+| Federation | Docker nội bộ; Internet/public domain = roadmap R1 |
+| Product semver | `package.json` `0.1.0` → tag contest dự kiến `v0.1.0` (owner cắt sau merge `main`) |
+
+Khi mô tả khả năng đã triển khai: ưu tiên README status table + `known-limitations.md`; không claim GitOps Done, OT thật, EPCIS compliant, hay liên thông Internet.

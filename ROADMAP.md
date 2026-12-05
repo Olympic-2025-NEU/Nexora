@@ -8,7 +8,7 @@ Quy tắc: mục **cần code/schema/hạ tầng** chỉ ghi kế hoạch — tr
 
 | ID | Tên | Lý do | Trạng thái | Phụ thuộc | Tiêu chí hoàn thành | Loại |
 | --- | --- | --- | --- | --- | --- | --- |
-| R0 | Đóng G11 rehearsal thủ công | Chứng minh hoàn thiện & thân thiện H-P-D-I | 🟡 | DX-Lab UI, G11.md | Checklist [G11-manual-rehearsal](documents/phase-plan/evidence/G11-manual-rehearsal.md): đa actor, A→B→C browser, QR điện thoại, a11y cơ bản | Vận hành / QA |
+| R0 | Đóng G11 rehearsal thủ công | Chứng minh hoàn thiện & thân thiện H-P-D-I | 🟡 **còn mở** (KL-12) | DX-Lab UI, G11.md | Checklist [G11-manual-rehearsal](documents/phase-plan/evidence/G11-manual-rehearsal.md) ký PASS: đa actor, A→B→C browser (hoặc video fallback + topology), QR desktop/phone, a11y cơ bản. Demo 15p: [documents/demo/runbook.md](documents/demo/runbook.md) | Vận hành / QA |
 | R2-docs | Ánh xạ EPCIS (tài liệu) | Giám khảo hỏi chuẩn trao đổi | 🟡 → tiến tới ✅ docs | Schema `trace_event` | File [EVENT-MODEL-AND-EPCIS.md](documents/guides/EVENT-MODEL-AND-EPCIS.md) khớp schema; không claim tuân thủ | Tài liệu |
 | R9 | Kênh cộng đồng / landing thử nghiệm | Điểm thu hút cộng đồng | 🧭 | Repo public, Issues | Có trang/kênh phản hồi + link từ README | Tài liệu / ops |
 
