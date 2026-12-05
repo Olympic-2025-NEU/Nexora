@@ -463,7 +463,10 @@ export function createSalesOrderService(ports: SalesOrderPorts) {
       const page = items.slice(0, limit);
       const sellerIds = [...new Set(page.map((r) => r.sellerMembershipId).filter(Boolean))] as string[];
       const customerIds = [...new Set(page.map((r) => r.customerPartnerId).filter(Boolean))] as string[];
-      const [sellers, customers] = await Promise.all([
+      const productIds = [...new Set(page.flatMap((r) => r.lines.map((l) => l.productId)))];
+      const variantIds = [...new Set(page.flatMap((r) => r.lines.map((l) => l.productVariantId)))];
+      const uomIds = [...new Set(page.flatMap((r) => r.lines.map((l) => l.uomId)))];
+      const [sellers, customers, products, variants, uoms] = await Promise.all([
         sellerIds.length
           ? ctx.tx.membership.findMany({
               where: { id: { in: sellerIds } },
@@ -476,9 +479,30 @@ export function createSalesOrderService(ports: SalesOrderPorts) {
               select: { id: true, displayName: true, code: true },
             })
           : Promise.resolve([] as { id: string; displayName: string; code: string }[]),
+        productIds.length
+          ? ctx.tx.product.findMany({
+              where: { id: { in: productIds } },
+              select: { id: true, name: true },
+            })
+          : Promise.resolve([] as { id: string; name: string }[]),
+        variantIds.length
+          ? ctx.tx.productVariant.findMany({
+              where: { id: { in: variantIds } },
+              select: { id: true, sku: true, barcode: true },
+            })
+          : Promise.resolve([] as { id: string; sku: string | null; barcode: string | null }[]),
+        uomIds.length
+          ? ctx.tx.uom.findMany({
+              where: { id: { in: uomIds } },
+              select: { id: true, name: true },
+            })
+          : Promise.resolve([] as { id: string; name: string }[]),
       ]);
       const sellerById = new Map(sellers.map((s) => [s.id, s.displayName]));
       const customerById = new Map(customers.map((c) => [c.id, c]));
+      const productNames = new Map(products.map((p) => [p.id, p.name]));
+      const variantSkus = new Map(variants.map((v) => [v.id, v.sku ?? v.barcode]));
+      const uomNames = new Map(uoms.map((u) => [u.id, u.name]));
       return {
         items: page.map((row) => {
           const active = row.tokens.find((t) => t.status === "active");
@@ -493,6 +517,9 @@ export function createSalesOrderService(ports: SalesOrderPorts) {
                 : null,
               customerDisplayName: customer?.displayName ?? null,
               customerCode: customer?.code ?? null,
+              productNames,
+              variantSkus,
+              uomNames,
             },
           });
         }),

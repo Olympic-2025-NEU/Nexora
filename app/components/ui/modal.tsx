@@ -14,8 +14,8 @@ type ModalProps = {
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
-  /** Wider panel for multi-step forms. */
-  size?: "md" | "lg";
+  /** Wider panel for multi-step forms / journey. */
+  size?: "md" | "lg" | "xl";
 };
 
 export function Modal({
@@ -57,12 +57,12 @@ export function Modal({
         aria-label={title}
         className={cn(
           "relative z-10 flex max-h-[min(90vh,52rem)] w-full flex-col rounded-lg border border-border bg-card shadow-overlay",
-          size === "lg" ? "max-w-2xl" : "max-w-lg",
+          size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-lg",
           className,
         )}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <h2 className="truncate text-sm font-semibold">{title}</h2>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" />
           </Button>

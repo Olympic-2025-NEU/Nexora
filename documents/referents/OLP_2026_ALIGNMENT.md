@@ -1,46 +1,90 @@
 # Đối chiếu Nexora với OLP PMNM 2026
 
-> Ảnh chụp hiện trạng repo ngày 14/11/2026. Đây là bản ghi ràng buộc và khoảng trống để nhóm lập plan, không phải plan triển khai hoặc xác nhận sản phẩm đã đạt tiêu chí dự thi.
+> **Cập nhật 2026-12-05 (contest alignment):** bảng Claim ↔ Evidence phản ánh Compose/runtime hiện tại. Định vị sản phẩm: nền tảng truy xuất liên doanh nghiệp + Private DB + sự kiện có xác thực — không dẫn bằng “hệ thống ERP”. Chi tiết: [`README.md`](../../README.md), [`ROADMAP.md`](../../ROADMAP.md).
 
 ## Nguồn và cách đọc
 
 - Đề thi: `Đề thi phần mềm nguồn mở - OLP 2026.pdf`, mục 2–4 và 5–6.
 - Hướng dẫn: `Quick-guide-to-DXOS.pdf`, mục 1–3.
 - Thể lệ: `Thể lệ cuộc thi phần mềm nguồn mở - OLP 2026.pdf`, trang 1–3.
-- Proposal: `Nexora - NEU.OPUS5.5.pdf`, Chương 6 và Chương 7, đặc biệt §7.11–7.17.
-- Bốn PDF trên do nhóm cung cấp ở thư mục cha của repo, không nằm trong repository. Nếu bản đề/thể lệ chính thức thay đổi, cần cập nhật bản đối chiếu này.
+- Proposal: `documents/nexora/Nexora - NEU.OPUS5.5.md`, Chương 6 và Chương 7.
+- PDF đề/thể lệ nằm thư mục cha workspace (không commit trong repo). Nếu BTC cập nhật bản chính thức, sửa file này theo nguồn mới.
 
-Điều kiện bắt buộc trong đề thi/thể lệ có ưu tiên cao hơn ngoại lệ ở plan nội bộ. Bảng bảy lớp công nghệ trong đề thi được giới thiệu là **ví dụ tham chiếu**; Next.js/React thay cho Nuxt/Vue không phải sai công nghệ.
+Điều kiện bắt buộc trong đề/thể lệ có ưu tiên cao hơn plan nội bộ. Bảng **bảy lớp công nghệ** trong đề thi là **ví dụ tham chiếu** — Next.js/React thay Nuxt/Vue và SeaweedFS thay MinIO **không** sai công nghệ.
 
-## Các ràng buộc đã chốt
+## Bốn nguyên lý đề thi
+
+| Nguyên lý | Nhãn | Bằng chứng / ghi chú | Roadmap |
+| --- | --- | --- | --- |
+| (i) Tách vòng đời / tốc độ dữ liệu | 🟡 Một phần | OLTP PostgreSQL + archive export/checksum (`workers/archive-export.ts`); **không** lakehouse | R7 |
+| (ii) Hội tụ IT–OT | 🟡 Một phần | `POST /api/v1/ot/readings` **simulated** gắn lot (KL-04) | R6 |
+| (iii) Quản trị dữ liệu / phả hệ / chất lượng | 🟡→✅ một phần vững | `trace_event`, verification states, quality; Passport policy | R2 (EPCIS) |
+| (iv) Zero-Trust + GitOps | 🟡 / 🧭 | Gateway OIDC + ClamAV fail-closed ✅; **GitOps controller Not Done** (KL-01) | R8 |
+
+**Đa thuê ước vs cô lập instance:** đề có thể nhắc multi-tenancy; Nexora **chủ động** chọn một doanh nghiệp = một instance = một PostgreSQL (chủ quyền dữ liệu), liên thông bằng federation — không dùng chung DB đa tổ chức.
+
+## Claim ↔ Evidence (đề mục 3 — DX-OS Open-Core)
+
+| Yêu cầu đề | Nhãn | Bằng chứng trong repo |
+| --- | --- | --- |
+| Tầng 1 headless: Identity/SSO | ✅ Đã có | Keycloak trong `deploy/compose.yml`; `deploy/keycloak/`; OIDC qua APISIX |
+| Tầng 1: API Gateway | ✅ Đã có | Apache APISIX (`deploy/apisix/`, routes render); biên OIDC |
+| Tầng 1: Dữ liệu cấu trúc | ✅ Đã có | PostgreSQL + Prisma (`prisma/schema.prisma`, migrations); Core Data API `services/core-data/` |
+| Tầng 1: Dữ liệu phi cấu trúc / tệp | ✅ Đã có | SeaweedFS S3 + file APIs qua gateway; ClamAV fail-closed |
+| Tầng 1: Workflow | ✅ Đã có | Flowable OSS + BPMN `goods-issue-approval`; `platform/workflow/` |
+| Tầng 1 không UI Nexora | ✅ Đã có | Lõi chạy headless; UI nằm Tier 2/3 |
+| Tầng 2 ≥1 ứng dụng H-P-D-I | 🟡 Một phần | `apps/dx-lab/` bốn không gian; smoke HTTP; **G11 rehearsal thủ công còn mở** |
+| Tầng 3 nghiệp vụ minh họa | ✅ / 🟡 | M01–M04 + AI01 trong `contexts/` + `app/`; G09/G10 chưa ký chính thức |
+
+## Claim ↔ Evidence (ràng buộc đã chốt)
 
 | Ràng buộc | Quyết định cho Nexora | Hiện trạng repo |
 | --- | --- | --- |
-| Phần mềm nguồn mở | GNU AGPL v3 only (`AGPL-3.0-only`), toàn văn trong `LICENSE` | Đã có `LICENSE`, metadata npm và `CHANGELOG.md`; thông báo SPDX từng tệp mã, kiểm tra quyền phát hành, release và truy cập công khai chưa hoàn tất |
-| Lõi DX-OS headless | Tầng dịch vụ cung cấp SSO, API Gateway, dữ liệu cấu trúc/phi cấu trúc và Workflow qua API; không lấy UI Nexora làm lõi | Chưa có stack chạy được; `platform/` mới là ports, types và hàm mẫu |
-| API Gateway | Bắt buộc, sản phẩm nguồn mở và cấu hình cụ thể để plan sau chọn | Chưa có; không thay bằng lời hứa Next.js + Keycloak là đủ |
-| Workflow | Flowable chạy quy trình phê duyệt mẫu; state machine trong TypeScript chỉ là kiểm tra trạng thái nghiệp vụ | Chưa có Flowable hoặc process definition |
-| Dữ liệu | Một instance/doanh nghiệp/DB; PostgreSQL và object storage tương thích S3, ưu tiên tự host cho demo | Compose chỉ có PostgreSQL; migration rỗng; chưa có storage adapter hoạt động |
-| Ứng dụng minh họa | Chỉ rõ ít nhất một giao diện ở không gian H/P/D/I và cách nó tiêu thụ dịch vụ lõi | Chưa có UI nghiệp vụ; `app/page.tsx` là trang Next.js mặc định |
-| Nghiệp vụ MVP | M01–M04 và AI01 theo Chương 6; demo A → B → C, DB riêng | Các context hiện hữu chủ yếu là scaffold cũ, chưa có luồng demo |
-| AI | Tra cứu qua API đã phân quyền, tạo Draft để người dùng xác nhận | Chưa có AI service hoặc API nghiệp vụ để gọi |
+| Phần mềm nguồn mở | `AGPL-3.0-only` | `LICENSE`, `NOTICE`, `package.json`; `npm run check:spdx` / `check:licenses`; repo public [Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora) |
+| Release PoF-3 | Tag semver `v0.1.0` + source `.tar.gz` | Semver SoT `package.json` `0.1.0`; script `prep:release-archive`; **tag/GitHub Release owner tạo sau merge `main`** |
+| Lõi DX-OS headless | SSO + Gateway + data + Workflow qua API | Compose stack chạy được; `platform/` adapters thật + services core-data |
+| API Gateway | APISIX (OSS) | Đã cấu hình routes/OIDC |
+| Workflow | Flowable phê duyệt phiếu xuất | Process definition + bridge |
+| Dữ liệu | 1 org / 1 PostgreSQL / instance; S3 tự host | Compose A/B/C; SeaweedFS; migrations đầy đủ |
+| Ứng dụng minh họa H-P-D-I | DX-Lab Operations Workspace | UI + smoke; G11 mở |
+| Nghiệp vụ MVP | M01–M04, AI01; demo A→B→C DB riêng | Contexts + demo scripts; federation Docker nội bộ |
+| AI | Tra cứu + Draft HITL | `services/ai/` + DX-Lab `/assistant`; G10 unsigned |
+| Liên thông Internet | Roadmap R1 | Hiện chỉ Docker nội bộ — **không claim public domain** |
 
-## Chênh lệch giữa tài liệu nội bộ và đề thi
+## Claim ↔ Evidence (thể lệ PoF + sản phẩm)
 
-1. Đề thi mục 3 yêu cầu API Gateway trong lõi. Proposal §6.8 và §7.17 cũng liệt kê thành phần này, nhưng proposal §7.13 và plan `00-platform-dxos.md` từng cho phép chỉ dùng biên Next.js + Keycloak. Quyết định mới: gateway là bắt buộc; plan hiện đã được sửa, còn proposal PDF gốc vẫn là tài liệu lịch sử chưa chỉnh.
-2. Đề thi yêu cầu lõi **không cung cấp UI**, phục vụ ứng dụng ở tầng trên. Next.js Modular Monolith vẫn phù hợp làm ứng dụng nghiệp vụ. Khi trình bày, phải phân biệt dịch vụ lõi headless với mã `platform/` và giao diện Next.js; chỉ có thư mục `platform/` không chứng minh PaaS đã hoạt động.
-3. Đề thi mục 4 nêu bốn nguyên lý về vòng đời dữ liệu, hội tụ IT/OT, nguồn gốc/chất lượng dữ liệu và zero-trust gắn GitOps. Proposal có định hướng nhưng repo chưa có minh chứng vận hành; plan sau cần chọn minh chứng phù hợp với bài toán lô hàng, tránh tuyên bố đã triển khai toàn bộ kiến trúc tham chiếu.
-4. Các quy trình sản xuất, QC nhiều bước, thu hồi đa cấp và POS đầy đủ ở các chương bối cảnh của proposal là tầm nhìn sau MVP. Chương 6 và `SOURCE_OF_TRUTH.md` giữ phạm vi MVP hẹp hơn; không dùng scaffold `sales`, `finance`, `procurement`, `master-data` làm bằng chứng hoàn thành M01–M04.
-5. Đề thi mục 5 ghi hạn gửi bài là `06/12/2025`, trong khi thể lệ ghi lịch chấm và chung kết tháng 12/2026. Hai PDF không thống nhất; nhóm cần xác nhận mốc nộp bài với BTC trước khi chốt lịch, không lấy năm 2025 làm hạn của mùa 2026.
+Chi tiết task/gate: [`../phase-plan/contest-scorecard.md`](../phase-plan/contest-scorecard.md). Checklist nộp: [`../submission/checklist.md`](../submission/checklist.md).
 
-## Các quyết định kỹ thuật còn phải chốt khi thực thi
+| Mục | Max | Nhãn | Evidence / khoảng trống |
+| --- | ---: | --- | --- |
+| PoF-1 SCM Internet | 5 | ✅ | Repo public + Issues + web viewer |
+| PoF-2 Giấy phép OSI | 10 | ✅ / 🟡 | LICENSE + SPDX + NOTICE; inventory lúc tag |
+| PoF-3 Release | 5 | 🧭→owner | Chưa có tag/release trên GitHub cho đến khi owner cắt `v0.1.0` |
+| PoF-4 Build từ source | 10 | 🟡 | README + `deploy/README.md`; AC-13 second-person pending (KL-08) |
+| PoF-5 Thư viện / bundling | 10 | ✅ | lockfile; không vendor/patch dependency; `check:licenses` |
+| PoF-6 Tài liệu / giao tiếp | 10 | ✅ | README, CHANGELOG, Issues |
+| SP-7 Nguyên gốc | 10 | 🟡→✅ | Private DB + federation actual≠sent; ADR |
+| SP-8 Hoàn thiện | 10 | 🟡 | G09/G10 unsigned; G11 mở; RAM A+B+C (KL-05) |
+| SP-9 Thân thiện | 10 | 🟡 | DX-Lab a11y/smoke; rehearsal đa actor/QR còn mở |
+| SP-10 Bền vững | 10 | 🟡→✅ | ARCHITECTURE, ADR, runbook, CI; release tag còn thiếu |
+| SP-11 Showcase | 10 | 🟡 | [`../demo/runbook.md`](../demo/runbook.md); video fallback; không Internet URL |
 
-Kế hoạch chi tiết và thứ tự gate hiện nằm ở [documents/phase-plan/README.md](../phase-plan/README.md); `decision-log.md` trong thư mục đó ghi đề xuất và spike cần hoàn tất. Các mục dưới đây **chưa** có bằng chứng đã triển khai.
+## Chênh lệch / lưu ý trình bày
 
-- Chốt sản phẩm API Gateway, object storage, cấu hình Keycloak/Flowable và topology Compose theo ADR; core data/file API không UI và DX-Lab frontend tầng 2 riêng theo D15 phải được spike/kiểm chứng.
-- Chốt kịch bản DX-Lab H/P/D/I và mức minh chứng cho bốn nguyên lý ở mục 4 đề thi bằng evidence thật.
-- Thay scaffold context cũ và `platform/modules.ts`/health tĩnh bằng cấu trúc Chương 6 khi bắt đầu triển khai; rà soát tên `tenantId` cũ để bảo đảm không thành SaaS nhiều doanh nghiệp chung DB.
-- Xác định contract giao dịch, outbox, retry/dedupe, xác thực federation và bộ dữ liệu demo A → B → C; dùng AC-01…AC-13 để nghiệm thu.
-- Trước release: bổ sung thông báo `SPDX-License-Identifier: AGPL-3.0-only` vào **từng tệp mã do nhóm viết**, kiểm tra giấy phép/quyền sở hữu tài sản và phụ thuộc, cung cấp liên kết mã nguồn cho người dùng qua mạng, duy trì changelog, có bug tracker, hướng dẫn build/deploy, CI và ít nhất một release.
+1. **Gateway bắt buộc** — đã chọn APISIX; proposal PDF lịch sử từng cho phép chỉ Next.js+Keycloak — khi trình bày lấy ADR/Compose hiện tại làm SoT.
+2. **Lõi headless vs Next.js** — phân biệt Tier 1 (Keycloak/APISIX/core-data/Flowable/SeaweedFS) với Tier 2 DX-Lab và Tier 3 ERP UI.
+3. **Bốn nguyên lý** — minh chứng ở độ sâu D11/G12; **không** tuyên bố lakehouse, OT production, hay GitOps Done.
+4. **Scaffold ngoài MVP** (`finance`, `procurement`, `master-data`, …) không dùng làm bằng chứng M01–M04.
+5. **Hạn nộp:** đề thi từng ghi `06/12/2025`; thể lệ mùa 2026 ghi chấm 7–9/12/2026. **Owner xác nhận với BTC** — không tự chọn ngày.
 
-Không đánh dấu AC nào đã hoàn thành chỉ dựa trên README, folder trống, interface TypeScript hoặc API health trả `ok` tĩnh.
+## Việc còn mở (owner / vận hành — không bịa đã xong)
+
+| Việc | Owner | Ghi chú |
+| --- | --- | --- |
+| Annotated tag `v0.1.0` + GitHub Release + `.tar.gz`/sha256 | Contest lead | Sau merge `main`; PoF-3 |
+| AC-13 second-person clean install | Peer / lead | KL-08 |
+| Đóng G11 rehearsal (đa actor, A→B→C browser, QR) | Demo lead | R0 |
+| BTC deadline / kênh nộp / receipt | Contest lead | Checklist §A |
+| Liên thông Internet (TLS, public URL) | Roadmap R1 | Ngoài phạm vi đợt này |
+
+Không đánh dấu AC/gate đã hoàn thành chỉ dựa trên README, folder trống, interface TypeScript hoặc health `ok` tĩnh.

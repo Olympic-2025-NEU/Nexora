@@ -1,17 +1,23 @@
 # Changelog
 
-Các thay đổi của Nexora sẽ được ghi tại đây. Tag contest/semver chỉ tạo khi owner chốt tên (P13-T06).
+Các thay đổi của Nexora sẽ được ghi tại đây.
 
-Product semver source of truth: root `package.json` (`0.1.0`). Suggested git tag: `v0.1.0`.
+Product semver source of truth: root `package.json` (`0.1.0`). Contest git tag: **`v0.1.0`** (owner tạo sau merge `main` — [`documents/submission/RELEASE-v0.1.0.md`](./documents/submission/RELEASE-v0.1.0.md)).
 
 ## Unreleased
+
+### Contest alignment (2026-12-05)
+
+- Judge-facing docs: `OLP_2026_ALIGNMENT.md`, `SOURCE_OF_TRUTH.md`, contest scorecard, submission checklist synced to Compose/runtime.
+- Release path locked to tag `v0.1.0`; `prep:release-archive` prefix `nexora-<version>`; retired contest tag aliases.
+- README clean-install clone uses `v0.1.0`; Internet federation remains roadmap R1.
 
 ### Phase 13 — Release / nghiệm thu (P13-T01–T09 / G13)
 
 - Freeze AC/PoF traceability (`documents/phase-plan/evidence/release-traceability.md`); known limitations register.
 - Security refresh (`test:security:p12`, `check:secrets`) and AGPL SPDX/license inventory re-verify.
 - Clean-install and deploy runbooks; E2E A→B→C journey script; demo 15m runbook; submission checklist (BTC fields owner-owned).
-- Release artifact prep (`npm run prep:release-archive` → source `.tar.gz` + sha256); **no git tag until user confirms tag name**.
+- Release artifact prep (`npm run prep:release-archive` → source `.tar.gz` + sha256); **git tag `v0.1.0` owner-owned after merge `main`**.
 - Gate package `evidence/G13.md` — conditional release-ready if BTC/AC-13 second-person/submission receipt still open.
 
 ## [0.1.0] — contest candidate

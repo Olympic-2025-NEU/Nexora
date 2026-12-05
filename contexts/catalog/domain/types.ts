@@ -96,6 +96,9 @@ export type ProductVariantUomRecord = {
   uomId: string;
   isStockKeeping: boolean;
   factorToStockUom: string;
+  /** Joined from uom master when listing variant UOMs. */
+  code?: string | null;
+  name?: string | null;
 };
 
 export type PriceListRecord = {
@@ -135,6 +138,9 @@ export type BatchRecord = {
   sourceLocalSupplierId: string | null;
   supplierLotCode: string | null;
   version: number;
+  productName?: string;
+  variantSku?: string | null;
+  variantBarcode?: string | null;
 };
 
 /** @deprecated P06 identifier — removed after P065 */

@@ -2,7 +2,8 @@
 
 Tài liệu thao tác / kỳ vọng tồn kho khi **hai doanh nghiệp cùng dùng Nexora**.  
 Topology & login: [`two-enterprise-ab.md`](./two-enterprise-ab.md).  
-Model Partner (supplier/customer theo chiều chứng từ): [`BRD-partner-link.md`](../../documents/requirements/BRD-partner-link.md).
+Model Partner (supplier/customer theo chiều chứng từ): [`BRD-partner-link.md`](../../documents/requirements/BRD-partner-link.md).  
+Sau G2: kiểm **nguồn nhập + đường đi** trên `/trace` theo [`trace-origin-journey.md`](./trace-origin-journey.md).
 
 ## Vai trò trên mỗi chiều hàng
 

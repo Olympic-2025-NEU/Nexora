@@ -72,10 +72,20 @@ export async function getPublicInvoiceTrace(db: PrismaClient, rawToken: string) 
         passportProjection: true },
     })
     : [];
-  const [organization, custodyTrails] = await Promise.all([
+  const [organization, custodyTrails, tokenIncidents] = await Promise.all([
     db.organization.findUnique({ where: { singletonSlot: 1 },
       select: { instanceId: true, name: true } }),
     Promise.all(batchIds.map((batchId) => loadCustodyTrail(db, batchId))),
+    db.lotIncident.findMany({
+      where: { orderTraceTokenId: token.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        invoiceItemId: true,
+        incidentCode: true,
+        status: true,
+        updatedAt: true,
+      },
+    }),
   ]);
   const custodyByBatch = new Map(batchIds.map((batchId, index) =>
     [batchId, custodyTrails[index]!] as const));
@@ -86,6 +96,22 @@ export async function getPublicInvoiceTrace(db: PrismaClient, rawToken: string) 
   const policyByBatch = new Map(policies.map((policy) => [policy.batchId, policy]));
   const lotByItem = new Map(lots.map((lot) => [lot.id, lot]));
   const qualityByBatch = new Map(batches.map((batch) => [batch.id, batch.qualityStatus]));
+  const latestReportByItem = new Map<string, {
+    code: string;
+    status: "submitted" | "investigating" | "resolved" | "rejected";
+    updatedAt: string;
+  }>();
+  for (const incident of tokenIncidents) {
+    if (latestReportByItem.has(incident.invoiceItemId)) continue;
+    const status = incident.status;
+    if (status !== "submitted" && status !== "investigating"
+      && status !== "resolved" && status !== "rejected") continue;
+    latestReportByItem.set(incident.invoiceItemId, {
+      code: incident.incidentCode,
+      status,
+      updatedAt: incident.updatedAt.toISOString(),
+    });
+  }
   const publicJourneyByBatch = new Map(batches.flatMap((batch) => {
     const projection = batch.passportProjection;
     const policy = policyByBatch.get(batch.id);
@@ -115,6 +141,7 @@ export async function getPublicInvoiceTrace(db: PrismaClient, rawToken: string) 
       originSummary: null,
       expiresOn: line.expiresOn ?? null,
       safetyStatus: safetyStatus(quality),
+      report: latestReportByItem.get(line.invoiceItemId) ?? null,
       batchId: lot?.batchId ?? null,
       journey: lot ? publicJourneyByBatch.get(lot.batchId) ?? null : null,
       custodyRoute: batch ? [...(custody?.hops.map((hop) => hop.organizationName) ?? []),

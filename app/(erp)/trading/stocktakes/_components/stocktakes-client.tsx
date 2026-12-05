@@ -20,6 +20,13 @@ type Batch = { id: string; localCode: string; productVariantId: string;
 type Options = { readAt: string; warehouses: { id: string; name: string }[]; batches: Batch[] };
 const empty = (): Entry => ({ warehouseId: "", productVariantId: "", batchId: "", countedQuantity: "", uomId: "" });
 
+function stocktakeStatusLabel(status: string): string {
+  if (status === "draft") return "Nháp";
+  if (status === "confirmed") return "Đã xác nhận";
+  if (status === "cancelled") return "Đã hủy";
+  return status;
+}
+
 export function StocktakesClient({ id, creating = false }: { id?: string; creating?: boolean }) {
   const router = useRouter();
   const [items, setItems] = useState<Stocktake[]>([]);
@@ -106,7 +113,7 @@ export function StocktakesClient({ id, creating = false }: { id?: string; creati
             update(index, { batchId: event.target.value, productVariantId: next?.productVariantId ?? "",
               uomId: next?.uoms.find((item) => item.isStockKeeping)?.id ?? "" }); }}>
           <option value="">Chọn lô (kể cả lô chưa có tồn)</option>{options.batches.map((item) =>
-            <option key={item.id} value={item.id}>{item.localCode} · {item.id}</option>)}
+            <option key={item.id} value={item.id}>{item.localCode}</option>)}
         </NativeSelect></label>
         <p className="text-sm text-muted-foreground">Tồn tham khảo: {balance}</p>
         <label className="block space-y-1.5 text-sm font-medium">Đã đếm<Input required type="text" inputMode="decimal"
@@ -138,17 +145,21 @@ export function StocktakesClient({ id, creating = false }: { id?: string; creati
     {creating && editor}
     {!id && !creating && (items.length ? <div className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full min-w-[32rem] text-left text-sm">
       <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2.5 font-semibold">Số phiếu</th><th className="px-3 py-2.5 font-semibold">Trạng thái</th><th className="px-3 py-2.5 font-semibold">Tổng chênh tuyệt đối</th></tr></thead>
-      <tbody>{items.map((doc) => <tr key={doc.id} className="border-b border-border/70 hover:bg-muted/20"><td className="px-3 py-2.5"><Link className="font-medium text-orange-700 hover:underline dark:text-orange-400" href={`/trading/stocktakes/${doc.id}`}>{doc.documentNumber}</Link></td><td className="px-3 py-2.5">{doc.status}</td><td className="px-3 py-2.5">{doc.totalVariance ?? "Chưa xác nhận"}</td></tr>)}</tbody>
+      <tbody>{items.map((doc) => <tr key={doc.id} className="border-b border-border/70 hover:bg-muted/20"><td className="px-3 py-2.5"><Link className="font-medium text-orange-700 hover:underline dark:text-orange-400" href={`/trading/stocktakes/${doc.id}`}>{doc.documentNumber}</Link></td><td className="px-3 py-2.5">{stocktakeStatusLabel(doc.status)}</td><td className="px-3 py-2.5">{doc.totalVariance ?? "Chưa xác nhận"}</td></tr>)}</tbody>
     </table></div> : <p className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">Chưa có phiếu kiểm kê.</p>)}
     {selected && <section className="space-y-4">
-      <div className="rounded-lg border border-border bg-card p-5 text-sm"><span className="text-muted-foreground">Trạng thái: </span><strong>{selected.status}</strong></div>
+      <div className="rounded-lg border border-border bg-card p-5 text-sm"><span className="text-muted-foreground">Trạng thái: </span><strong>{stocktakeStatusLabel(selected.status)}</strong></div>
       {selected.status === "draft" ? editor : <>
         <p className="text-sm"><span className="text-muted-foreground">Lý do: </span>{selected.note || "Không chênh lệch"}</p>
         <div className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full min-w-[48rem] text-left text-sm"><thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2.5 font-semibold">Lô / kho</th><th className="px-3 py-2.5 font-semibold">Hệ thống</th><th className="px-3 py-2.5 font-semibold">Đã đếm</th><th className="px-3 py-2.5 font-semibold">Chênh lệch</th><th className="px-3 py-2.5 font-semibold">Mã điều chỉnh</th></tr></thead>
-          <tbody>{selected.lines.map((line) => <tr key={line.id} className="border-b border-border/70">
-            <td className="break-all px-3 py-2.5">{line.batchId} / {line.warehouseId}</td><td className="px-3 py-2.5">{line.systemQuantity ?? "—"}</td>
-            <td className="px-3 py-2.5">{line.countedQuantity} {line.unit}</td><td className="px-3 py-2.5">{line.delta ?? "—"}</td><td className="break-all px-3 py-2.5">{line.movementId ?? "Không điều chỉnh"}</td>
-          </tr>)}</tbody></table></div>
+          <tbody>{selected.lines.map((line) => {
+            const batchCode = options.batches.find((b) => b.id === line.batchId)?.localCode ?? "Lô đã gắn";
+            const whName = options.warehouses.find((w) => w.id === line.warehouseId)?.name ?? "Kho";
+            return <tr key={line.id} className="border-b border-border/70">
+              <td className="px-3 py-2.5" title={line.batchId}>{batchCode} · {whName}</td><td className="px-3 py-2.5">{line.systemQuantity ?? "—"}</td>
+              <td className="px-3 py-2.5">{line.countedQuantity} {line.unit}</td><td className="px-3 py-2.5">{line.delta ?? "—"}</td><td className="px-3 py-2.5" title={line.movementId ?? undefined}>{line.movementId ? "Đã điều chỉnh" : "Không điều chỉnh"}</td>
+            </tr>;
+          })}</tbody></table></div>
       </>}
       {selected.status === "draft" && <div className="flex flex-wrap gap-2">
         <Button disabled={busy || note !== (selected.note ?? "") || (varianceLikely && !selected.note?.trim())}

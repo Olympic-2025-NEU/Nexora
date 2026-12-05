@@ -166,6 +166,8 @@ function mapBatch(row: {
   sourceLocalSupplierId: string | null;
   supplierLotCode: string | null;
   version: number;
+  product?: { name: string };
+  variant?: { sku: string | null; barcode: string | null };
 }): BatchRecord {
   return {
     id: row.id,
@@ -181,6 +183,8 @@ function mapBatch(row: {
     sourceLocalSupplierId: row.sourceLocalSupplierId,
     supplierLotCode: row.supplierLotCode,
     version: row.version,
+    ...(row.product ? { productName: row.product.name } : {}),
+    ...(row.variant ? { variantSku: row.variant.sku, variantBarcode: row.variant.barcode } : {}),
   };
 }
 
@@ -846,6 +850,7 @@ export function createCatalogRepos(db: Db) {
     async listVariantUoms(variantId: string): Promise<ProductVariantUomRecord[]> {
       const rows = await db.productVariantUom.findMany({
         where: { productVariantId: variantId },
+        include: { uom: { select: { code: true, name: true } } },
       });
       return rows.map((r) => ({
         id: r.id,
@@ -853,6 +858,8 @@ export function createCatalogRepos(db: Db) {
         uomId: r.uomId,
         isStockKeeping: r.isStockKeeping,
         factorToStockUom: r.factorToStockUom.toFixed(),
+        code: r.uom?.code ?? null,
+        name: r.uom?.name ?? null,
       }));
     },
 
@@ -1042,12 +1049,18 @@ export function createCatalogRepos(db: Db) {
               OR: [
                 { localCode: { contains: q, mode: "insensitive" } },
                 { originIssuerInstanceId: { contains: q, mode: "insensitive" } },
+                { product: { name: { contains: q, mode: "insensitive" } } },
+                { variant: { sku: { contains: q, mode: "insensitive" } } },
                 ...(/^[0-9a-f-]{36}$/i.test(q)
                   ? [{ id: q }, { originLotId: q }, { productId: q }, { productVariantId: q }]
                   : []),
               ],
             }
             : {}),
+        },
+        include: {
+          product: { select: { name: true } },
+          variant: { select: { sku: true, barcode: true } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: filters.limit + 1,

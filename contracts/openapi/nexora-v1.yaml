@@ -8166,6 +8166,35 @@ components:
         note:
           type: string
       minProperties: 1
+    ApprovalLineSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - lineNo
+        - warehouseName
+        - productName
+        - variantSku
+        - batchLocalCode
+        - quantity
+        - uomName
+      properties:
+        lineNo:
+          type: integer
+          minimum: 1
+        warehouseName:
+          type: string
+        productName:
+          type: string
+          nullable: true
+        variantSku:
+          type: string
+          nullable: true
+        batchLocalCode:
+          type: string
+        quantity:
+          type: string
+        uomName:
+          type: string
     ApprovalTask:
       type: object
       additionalProperties: false
@@ -8193,8 +8222,14 @@ components:
           type: string
         documentType:
           type: string
+        issuePurpose:
+          type: string
+          nullable: true
         creatorSub:
           type: string
+        creatorDisplayName:
+          type: string
+          nullable: true
         submittedAt:
           type: string
           format: date-time
@@ -8221,6 +8256,10 @@ components:
           items:
             type: string
             format: uuid
+        linesSummary:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalLineSummary"
     ApprovalDecisionInput:
       type: object
       additionalProperties: false

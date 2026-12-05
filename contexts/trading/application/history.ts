@@ -72,16 +72,52 @@ export function createHistoryService() {
       const movements = await ctx.tx.stockMovement.findMany({
         where: { sourceLineId: { in: doc.lines.map((line) => line.id) } }, orderBy: { createdAt: "asc" } });
       const approval = await ctx.tx.approvalRequest.findUnique({ where: { documentId: id } });
+      const warehouseIds = [...new Set(doc.lines.map((l) => l.warehouseId))];
+      const batchIds = [...new Set(doc.lines.map((l) => l.batchId))];
+      const productIds = [...new Set(doc.lines.map((l) => l.productId))];
+      const variantIds = [...new Set(doc.lines.map((l) => l.productVariantId))];
+      const uomIds = [...new Set(doc.lines.map((l) => l.uomId))];
+      const [warehouses, batches, products, variants, uoms] = await Promise.all([
+        warehouseIds.length
+          ? ctx.tx.warehouse.findMany({ where: { id: { in: warehouseIds } }, select: { id: true, name: true, code: true } })
+          : Promise.resolve([]),
+        batchIds.length
+          ? ctx.tx.batch.findMany({ where: { id: { in: batchIds } }, select: { id: true, localCode: true } })
+          : Promise.resolve([]),
+        productIds.length
+          ? ctx.tx.product.findMany({ where: { id: { in: productIds } }, select: { id: true, name: true } })
+          : Promise.resolve([]),
+        variantIds.length
+          ? ctx.tx.productVariant.findMany({ where: { id: { in: variantIds } }, select: { id: true, sku: true, barcode: true } })
+          : Promise.resolve([]),
+        uomIds.length
+          ? ctx.tx.uom.findMany({ where: { id: { in: uomIds } }, select: { id: true, name: true } })
+          : Promise.resolve([]),
+      ]);
+      const warehouseById = new Map(warehouses.map((w) => [w.id, w]));
+      const batchById = new Map(batches.map((b) => [b.id, b.localCode]));
+      const productById = new Map(products.map((p) => [p.id, p.name]));
+      const variantById = new Map(variants.map((v) => [v.id, v.sku ?? v.barcode]));
+      const uomById = new Map(uoms.map((u) => [u.id, u.name]));
       return {
         ...summary(doc, doc.transferDetail ?? undefined, doc.receivingDetail ?? undefined,
           doc.saleDetail ?? undefined),
         note: doc.note, correctionReason: doc.correctionReason,
         corrections: doc.corrections,
-        lines: doc.lines.map((line) => ({ id: line.id, lineNo: line.lineNo, warehouseId: line.warehouseId,
-          batchId: line.batchId, productVariantId: line.productVariantId, productId: line.productId,
-          quantity: line.quantity?.toFixed(3) ?? null, actualQuantity: line.actualQuantity?.toFixed(3) ?? null,
-          countedQuantity: line.countedQuantity?.toFixed(3) ?? null, uomId: line.uomId,
-          sourceIssueLineId: line.sourceIssueLineId })),
+        lines: doc.lines.map((line) => {
+          const wh = warehouseById.get(line.warehouseId);
+          return {
+            id: line.id, lineNo: line.lineNo, warehouseId: line.warehouseId,
+            warehouseName: wh ? `${wh.code} · ${wh.name}` : null,
+            batchId: line.batchId, batchLocalCode: batchById.get(line.batchId) ?? null,
+            productVariantId: line.productVariantId, variantSku: variantById.get(line.productVariantId) ?? null,
+            productId: line.productId, productName: productById.get(line.productId) ?? null,
+            quantity: line.quantity?.toFixed(3) ?? null, actualQuantity: line.actualQuantity?.toFixed(3) ?? null,
+            countedQuantity: line.countedQuantity?.toFixed(3) ?? null, uomId: line.uomId,
+            uomName: uomById.get(line.uomId) ?? null,
+            sourceIssueLineId: line.sourceIssueLineId,
+          };
+        }),
         movements: movements.map((movement) => ({ id: movement.id, lineId: movement.sourceLineId,
           kind: movement.kind, delta: movement.delta.toFixed(3), balanceAfter: movement.balanceAfter.toFixed(3),
           actorSub: movement.actorSub, createdAt: movement.createdAt.toISOString() })),

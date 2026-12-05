@@ -14,15 +14,25 @@ function fakeDb(options: {
   tokenStatus?: string;
   qualityStatus?: string;
   priorIncidents?: number;
+  openIncidentStatus?: "submitted" | "investigating" | "resolved" | "rejected";
 } = {}) {
   const tokenId = randomUUID();
   const orderId = randomUUID();
   const itemId = randomUUID();
   const batchId = randomUUID();
   const raw = "a".repeat(43);
-  const incidents: unknown[] = [];
+  const incidents: Record<string, unknown>[] = [];
   for (let i = 0; i < (options.priorIncidents ?? 0); i++) {
     incidents.push({ id: randomUUID() });
+  }
+  if (options.openIncidentStatus) {
+    incidents.push({
+      id: randomUUID(),
+      invoiceItemId: itemId,
+      incidentCode: "INC-2026-0099",
+      status: options.openIncidentStatus,
+      updatedAt: new Date("2026-12-05T09:00:00.000Z"),
+    });
   }
   const db = {
     orderTraceToken: {
@@ -79,7 +89,7 @@ function fakeDb(options: {
         return data;
       },
       async findMany() {
-        return [];
+        return incidents.filter((row) => row.invoiceItemId);
       },
     },
     lotIncidentEvidence: {
@@ -100,7 +110,19 @@ test("public invoice trace redacts order number and maps safety status", async (
   assert.match(view!.order.publicRef, /…/);
   assert.equal(view!.lines[0]?.safetyStatus, "recalled");
   assert.equal(view!.lines[0]?.productName, "Gạo");
+  assert.equal(view!.lines[0]?.report, null);
   assert.equal(JSON.stringify(view).includes("SO-2026-0001"), false);
+});
+
+test("public invoice trace exposes customer report status for the token line", async () => {
+  const sample = fakeDb({ openIncidentStatus: "investigating" });
+  const view = await getPublicInvoiceTrace(sample.db, sample.raw);
+  assert.ok(view);
+  assert.deepEqual(view!.lines[0]?.report, {
+    code: "INC-2026-0099",
+    status: "investigating",
+    updatedAt: "2026-12-05T09:00:00.000Z",
+  });
 });
 
 test("public invoice trace returns null for revoked or short token", async () => {

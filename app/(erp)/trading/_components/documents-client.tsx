@@ -77,10 +77,12 @@ export function DocumentsClient({ kind, id, creating = false }: { kind: Kind; id
     const variantPages = await Promise.all(productsData.map(async (product) => {
       const response = await adminApi(`/api/v1/products/${product.id}/variants`);
       if (!response.ok) return [];
-      return ((await response.json()).data as { id: string; sku: string | null }[]).map((variant) => ({
+      return ((await response.json()).data as {
+        id: string; sku: string | null; barcode?: string | null;
+      }[]).map((variant) => ({
         id: variant.id,
         productId: product.id,
-        label: `${product.name} · ${variant.sku ?? variant.id.slice(0, 8)}`,
+        label: `${product.name} · ${variant.sku ?? variant.barcode ?? product.name}`,
       }));
     }));
     setVariants(variantPages.flat());
@@ -406,7 +408,7 @@ export function DocumentsClient({ kind, id, creating = false }: { kind: Kind; id
         <p className="text-sm">
           <Link
             className="underline"
-            href={`/trading/partner-outbound?issueId=${encodeURIComponent(selected.id)}`}
+            href={`/trading/partner-outbound/${encodeURIComponent(selected.id)}`}
           >
             {t("trading.partnerOutboundContinueWizard")}
           </Link>
@@ -441,7 +443,7 @@ export function DocumentsClient({ kind, id, creating = false }: { kind: Kind; id
                   className="underline"
                   href={`/trace?batchId=${encodeURIComponent(line.batchId!)}&documentId=${encodeURIComponent(selected.id)}&direction=${kind === "issues" ? "forward" : "backward"}`}
                 >
-                  {t("trading.issueTraceLot")} {line.batchId!.slice(0, 8)}…
+                  {t("trading.issueTraceLot")} {batches.find((row) => row.id === line.batchId)?.localCode ?? t("trading.lotManualLabel")}
                 </Link>
               </li>
             ))}
@@ -452,7 +454,7 @@ export function DocumentsClient({ kind, id, creating = false }: { kind: Kind; id
         && transferEligible && <section className="space-y-2 rounded-lg border border-primary/40 bg-muted/30 p-4">
           <h2 className="font-semibold">{t("trading.issueNextStep")}</h2>
           <p className="text-sm">{t("trading.issueNextStepHint")}</p>
-          <Button asChild><Link href={`/trading/partner-outbound?issueId=${encodeURIComponent(selected.id)}`}>
+          <Button asChild><Link href={`/trading/partner-outbound/${encodeURIComponent(selected.id)}`}>
             {t("trading.partnerOutboundRecipient")}
           </Link></Button>
         </section>}

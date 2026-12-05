@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Combobox } from "@/app/components/ui/combobox";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { PageHeader } from "@/app/components/ui/page-header";
@@ -18,6 +19,9 @@ import {
 } from "@/app/components/ui/select";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
+import { toastError, toastSuccess } from "@/app/lib/toast";
+import { cn } from "@/app/lib/cn";
+import { useRefreshOnFocus } from "@/app/lib/use-refresh-on-focus";
 import { SupplierFormModal } from "@/app/(erp)/trading/suppliers/_components/supplier-form-modal";
 import type { LocalSupplierRow } from "@/app/(erp)/trading/suppliers/_components/types";
 
@@ -26,12 +30,24 @@ type SourceKind = "local" | "nexora";
 type LocalLine = {
   key: string;
   productVariantId: string;
+  productId?: string;
   batchId: string;
   warehouseId: string;
   uomId: string;
   quantity: string;
   supplierLotCode?: string;
   productLabel?: string;
+};
+
+type ProductHit = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  primaryVariantId?: string | null;
+  primarySku?: string | null;
+  primaryBarcode?: string | null;
+  baseUomId?: string | null;
+  baseUomName?: string | null;
 };
 
 type NexoraLot = {
@@ -45,9 +61,19 @@ type NexoraLot = {
     sku: string | null;
     localProductId: string | null;
     localBatchId: string | null;
+    uomName?: string | null;
+    uomCode?: string | null;
   };
   senderBatch: { batchId: string };
 };
+
+function lotUnitLabel(lot: NexoraLot, t: (key: string) => string): string {
+  const named = lot.display?.uomName?.trim() || lot.display?.uomCode?.trim();
+  if (named) return named;
+  if (lot.unit === "KG") return t("inbound.unitKg");
+  if (lot.unit === "L") return t("inbound.unitLitre");
+  return t("inbound.unitCount");
+}
 
 type NexoraMessage = {
   messageId: string;
@@ -69,7 +95,12 @@ type NexoraEntry = {
 type BatchOption = { id: string; localCode: string; productVariantId: string;
   sourceLocalSupplierId: string | null; supplierLotCode: string | null };
 type VariantOption = { id: string; label: string; productId: string };
-type UomOption = { uomId: string; isStockKeeping: boolean; code?: string };
+type UomOption = {
+  uomId: string;
+  isStockKeeping: boolean;
+  code?: string | null;
+  name?: string | null;
+};
 
 type ReceiptDoc = {
   id: string;
@@ -161,14 +192,15 @@ export function InboundFormClient({
   const [supplierId, setSupplierId] = useState("");
   const [supplierModalOpen, setSupplierModalOpen] = useState(false);
 
-  // Local lines
-  const [localLines, setLocalLines] = useState<LocalLine[]>([
-    { key: newLineKey(), productVariantId: "", batchId: "", warehouseId: "", uomId: "", quantity: "" },
-  ]);
+  // Local lines (cart); empty until products are searched and added.
+  const [localLines, setLocalLines] = useState<LocalLine[]>([]);
   // An inbound line always gets a new internal stock lot. Its supplier code is metadata.
-  const manualLot = false;
   const [uomsByVariant, setUomsByVariant] = useState<Record<string, UomOption[]>>({});
   const [receipt, setReceipt] = useState<ReceiptDoc | null>(null);
+  const [productQuery, setProductQuery] = useState("");
+  const [productSuggestions, setProductSuggestions] = useState<ProductHit[]>([]);
+  const [productSearching, setProductSearching] = useState(false);
+  const productSearchRef = useRef<HTMLInputElement>(null);
 
   // Nexora
   const [messages, setMessages] = useState<NexoraMessage[]>([]);
@@ -183,11 +215,11 @@ export function InboundFormClient({
   );
 
   const loadCatalogs = useCallback(async () => {
-    const [wh, products, lots, supplierRes] = await Promise.all([
+    const [wh, lots, supplierRes, products] = await Promise.all([
       adminApi("/api/v1/warehouses?limit=100"),
-      adminApi("/api/v1/products?limit=50"),
       adminApi("/api/v1/batches?limit=100"),
       adminApi("/api/v1/local-suppliers?status=active"),
+      adminApi("/api/v1/products?limit=100"),
     ]);
     if (wh.ok) setWarehouses(((await wh.json()).data ?? []) as { id: string; name: string }[]);
     if (lots.ok) {
@@ -204,22 +236,18 @@ export function InboundFormClient({
     if (supplierRes.ok) {
       setSuppliers(((await supplierRes.json()).data as LocalSupplierRow[]) ?? []);
     }
+    // Lightweight variant map for edit/save productId resolution (not used as Select list).
     if (products.ok) {
-      const productsData = ((await products.json()).data ?? []) as { id: string; name: string }[];
-      const pages = await Promise.all(
-        productsData.map(async (product) => {
-          const response = await adminApi(`/api/v1/products/${product.id}/variants`);
-          if (!response.ok) return [];
-          return ((await response.json()).data as { id: string; sku: string | null }[]).map(
-            (variant) => ({
-              id: variant.id,
-              productId: product.id,
-              label: `${product.name} · ${variant.sku ?? variant.id.slice(0, 8)}`,
-            }),
-          );
-        }),
+      const productsData = ((await products.json()).data ?? []) as ProductHit[];
+      setVariants(
+        productsData
+          .filter((p) => p.primaryVariantId)
+          .map((p) => ({
+            id: p.primaryVariantId!,
+            productId: p.id,
+            label: `${p.name}${p.primarySku ? ` · ${p.primarySku}` : ""}`,
+          })),
       );
-      setVariants(pages.flat());
     }
   }, []);
 
@@ -255,25 +283,14 @@ export function InboundFormClient({
         setNote(doc.note ?? "");
         setSupplierId(doc.localSupplierId ?? "");
         setLocalLines(
-          doc.lines.length
-            ? doc.lines.map((line) => ({
-                key: line.id,
-                productVariantId: line.productVariantId,
-                batchId: line.batchId,
-                warehouseId: line.warehouseId,
-                uomId: line.uomId,
-                quantity: line.quantity ?? "",
-              }))
-            : [
-                {
-                  key: newLineKey(),
-                  productVariantId: "",
-                  batchId: "",
-                  warehouseId: "",
-                  uomId: "",
-                  quantity: "",
-                },
-              ],
+          doc.lines.map((line) => ({
+            key: line.id,
+            productVariantId: line.productVariantId,
+            batchId: line.batchId,
+            warehouseId: line.warehouseId,
+            uomId: line.uomId,
+            quantity: line.quantity ?? "",
+          })),
         );
         loaded = true;
         break;
@@ -290,7 +307,7 @@ export function InboundFormClient({
           sourceLineId: line.sourceLineId,
           actualQuantity: line.actualQuantity,
           warehouseId: line.warehouseId,
-          unit: "EA",
+          unit: "EA" as NexoraLot["unit"],
         })),
       );
       loaded = true;
@@ -319,6 +336,18 @@ export function InboundFormClient({
     };
   }, [id, loadCatalogs, loadExisting, loadNexoraOptions, t]);
 
+  useRefreshOnFocus(() => {
+    void loadNexoraOptions();
+  });
+
+  const pendingMessages = useMemo(
+    () =>
+      messages.filter(
+        (item) => !item.receivingStatus || item.receivingStatus === "pending_receipt",
+      ),
+    [messages],
+  );
+
   async function ensureUoms(variantId: string) {
     if (!variantId || uomsByVariant[variantId]) return;
     const res = await adminApi(`/api/v1/variants/${variantId}/uoms`);
@@ -327,10 +356,115 @@ export function InboundFormClient({
     setUomsByVariant((prev) => ({ ...prev, [variantId]: rows }));
   }
 
+  useEffect(() => {
+    const variantIds = localLines.map((line) => line.productVariantId).filter(Boolean);
+    queueMicrotask(() => {
+      for (const variantId of variantIds) void ensureUoms(variantId);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate UOMs when cart lines change
+  }, [localLines.map((l) => l.productVariantId).join(",")]);
+
+  useEffect(() => {
+    const q = productQuery.trim();
+    if (!q) {
+      startTransition(() => {
+        setProductSuggestions([]);
+        setProductSearching(false);
+      });
+      return;
+    }
+    let cancelled = false;
+    startTransition(() => {
+      setProductSearching(true);
+    });
+    const handle = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await adminApi(`/api/v1/products?${new URLSearchParams({ limit: "8", q })}`);
+          if (cancelled) return;
+          if (!res.ok) {
+            setProductSuggestions([]);
+            return;
+          }
+          const rows = ((await res.json()).data ?? []) as ProductHit[];
+          setProductSuggestions(rows.filter((p) => p.isActive !== false && p.primaryVariantId));
+        } catch {
+          if (!cancelled) setProductSuggestions([]);
+        } finally {
+          if (!cancelled) setProductSearching(false);
+        }
+      })();
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [productQuery]);
+
+  function addProductFromSearch(product: ProductHit) {
+    if (!product.primaryVariantId) return;
+    const variantId = product.primaryVariantId;
+    const label = `${product.name}${product.primarySku ? ` · ${product.primarySku}` : ""}`;
+    setLocalLines((prev) => {
+      const existing = prev.find((line) => line.productVariantId === variantId);
+      if (existing) {
+        return prev.map((line) =>
+          line.productVariantId === variantId
+            ? {
+                ...line,
+                quantity: String(Number(line.quantity || "0") + 1),
+              }
+            : line,
+        );
+      }
+      return [
+        ...prev,
+        {
+          key: newLineKey(),
+          productVariantId: variantId,
+          productId: product.id,
+          productLabel: label,
+          batchId: "",
+          warehouseId: warehouses[0]?.id ?? "",
+          uomId: product.baseUomId ?? "",
+          quantity: "1",
+          supplierLotCode: "",
+        },
+      ];
+    });
+    void ensureUoms(variantId);
+    setProductQuery("");
+    setProductSuggestions([]);
+    productSearchRef.current?.focus();
+  }
+
   function updateLocalLine(key: string, patch: Partial<LocalLine>) {
     setLocalLines((rows) =>
       rows.map((row) => (row.key === key ? { ...row, ...patch } : row)),
     );
+  }
+
+  const supplierOptions = useMemo(
+    () =>
+      suppliers.map((s) => ({
+        value: s.id,
+        label: `${s.displayName} (${s.code})`,
+        keywords: s.code,
+      })),
+    [suppliers],
+  );
+
+  const docStatus =
+    sourceKind === "local" ? (receipt?.status ?? (creating ? "new" : "")) : (receiving?.status ?? (creating ? "new" : ""));
+
+  function statusBadgeLabel(status: string) {
+    if (status === "new" || !status) return t("inbound.statusNew");
+    if (status === "draft") return t("inbound.statusDraft");
+    if (status === "pending_approval") return t("inbound.statusPendingApproval");
+    if (status === "approved") return t("inbound.statusApproved");
+    if (status === "confirmed") return t("inbound.statusConfirmed");
+    if (status === "cancelled") return t("inbound.statusCancelled");
+    return status;
   }
 
   function selectMessage(value: string) {
@@ -404,14 +538,15 @@ export function InboundFormClient({
           }
           continue;
         }
-        const variant = variants.find((v) => v.id === line.productVariantId);
-        if (!variant) throw new Error(t("inbound.linesIncomplete"));
+        const productId =
+          line.productId ?? variants.find((v) => v.id === line.productVariantId)?.productId;
+        if (!productId) throw new Error(t("inbound.linesIncomplete"));
         const code = `IN-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
         const createBatch = await adminApi("/api/v1/batches", {
           method: "POST",
           body: JSON.stringify({
             productVariantId: line.productVariantId,
-            productId: variant.productId,
+            productId,
             localCode: code,
             sourceLocalSupplierId: supplierId,
             ...(line.supplierLotCode?.trim() ? { supplierLotCode: line.supplierLotCode.trim() } : {}),
@@ -477,6 +612,7 @@ export function InboundFormClient({
         setReceipt(created);
         setKindLocked(true);
         if (action === "save") {
+          toastSuccess(t("inbound.toastSaved"));
           router.replace(`/trading/inbound/${created.id}?kind=local`);
           return;
         }
@@ -496,6 +632,7 @@ export function InboundFormClient({
         const updated = (await res.json()).data as ReceiptDoc;
         setReceipt(updated);
         version = updated.version;
+        if (action === "save") toastSuccess(t("inbound.toastSaved"));
       }
       if (action !== "save" && docId && version != null) {
         const routeAction =
@@ -515,9 +652,20 @@ export function InboundFormClient({
           throw new Error(body?.error ?? t("inbound.confirmFailed"));
         }
         setReceipt((await res.json()).data as ReceiptDoc);
+        toastSuccess(
+          routeAction === "confirm"
+            ? t("inbound.toastConfirmed")
+            : routeAction === "submit"
+              ? t("inbound.toastSubmitted")
+              : routeAction === "approve"
+                ? t("inbound.toastApproved")
+                : t("inbound.toastRejected"),
+        );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("inbound.saveFailed"));
+      const message = err instanceof Error ? err.message : t("inbound.saveFailed");
+      setError(message);
+      toastError(message);
     } finally {
       setBusy(false);
     }
@@ -550,6 +698,8 @@ export function InboundFormClient({
         }
         const created = (await res.json()).data as ReceivingDoc;
         setKindLocked(true);
+        toastSuccess(t("inbound.toastSaved"));
+        void loadNexoraOptions();
         router.replace(`/trading/inbound/${created.id}?kind=nexora`);
         return;
       }
@@ -574,6 +724,7 @@ export function InboundFormClient({
           throw new Error(body?.error ?? t("inbound.saveFailed"));
         }
         setReceiving((await res.json()).data as ReceivingDoc);
+        toastSuccess(t("inbound.toastSaved"));
         return;
       }
       const res = await adminApi(`/api/v1/receivings/${receiving.id}/${action}`, {
@@ -589,8 +740,12 @@ export function InboundFormClient({
         throw new Error(body?.error ?? t("inbound.confirmFailed"));
       }
       setReceiving((await res.json()).data as ReceivingDoc);
+      if (action === "confirm") toastSuccess(t("inbound.toastConfirmed"));
+      void loadNexoraOptions();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("inbound.saveFailed"));
+      const message = err instanceof Error ? err.message : t("inbound.saveFailed");
+      setError(message);
+      toastError(message);
     } finally {
       setBusy(false);
     }
@@ -618,7 +773,7 @@ export function InboundFormClient({
     }
   }
 
-  const title = creating
+  const titleText = creating
     ? t("inbound.createTitle")
     : sourceKind === "local"
       ? (receipt?.documentNumber ?? t("inbound.detailTitle"))
@@ -627,7 +782,14 @@ export function InboundFormClient({
   return (
     <section className="w-full space-y-6">
       <PageHeader
-        title={title}
+        title={
+          <>
+            <span>{titleText}</span>
+            <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              {statusBadgeLabel(docStatus)}
+            </span>
+          </>
+        }
         description={t("inbound.formHint")}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -653,58 +815,68 @@ export function InboundFormClient({
         }
       />
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
 
-      <div className="space-y-4 rounded-lg border border-border bg-card p-5">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>{t("inbound.sourceKind")}</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={sourceKind === "local" ? "default" : "outline"}
-                disabled={kindLocked || readOnly}
-                onClick={() => setSourceKind("local")}
-              >
-                {t("inbound.sourceLocal")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={sourceKind === "nexora" ? "default" : "outline"}
-                disabled={kindLocked || readOnly}
-                onClick={() => setSourceKind("nexora")}
-              >
-                {t("inbound.sourceNexora")}
-              </Button>
-            </div>
-          </div>
+      <div
+        className="flex gap-1 border-b border-border"
+        role="tablist"
+        aria-label={t("inbound.sourceKind")}
+      >
+        {(
+          [
+            { id: "local" as const, label: t("inbound.sourceLocal") },
+            { id: "nexora" as const, label: t("inbound.sourceNexora") },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={sourceKind === tab.id}
+            disabled={kindLocked || readOnly}
+            onClick={() => {
+              setSourceKind(tab.id);
+              if (creating) {
+                router.replace(`/trading/inbound/new?kind=${tab.id}`, { scroll: false });
+              }
+            }}
+            className={cn(
+              "relative -mb-px px-4 py-2.5 text-sm font-medium transition",
+              sourceKind === tab.id
+                ? "border-b-2 border-primary text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+              (kindLocked || readOnly) && "cursor-not-allowed opacity-60",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-          {sourceKind === "local" ? (
-            <div className="space-y-1.5">
+      {sourceKind === "local" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[16rem] flex-1 space-y-1.5">
               <Label>{t("inbound.localSupplier")}</Label>
               <div className="flex gap-2">
-                <Select
-                  value={supplierId || "__none__"}
-                  onValueChange={(v) => {
-                    setSupplierId(v === "__none__" ? "" : v);
+                <Combobox
+                  className="flex-1"
+                  value={supplierId}
+                  onChange={(v) => {
+                    setSupplierId(v);
                     setLocalLines((rows) => rows.map((row) => ({ ...row, batchId: "" })));
                   }}
+                  options={supplierOptions}
+                  placeholder={t("inbound.localSupplierNone")}
+                  emptyLabel={t("inbound.localSupplierNone")}
+                  emptyValue="__none__"
+                  searchPlaceholder={t("inbound.supplierSearch")}
                   disabled={readOnly}
-                >
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder={t("inbound.localSupplierNone")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">{t("inbound.localSupplierNone")}</SelectItem>
-                    {suppliers.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.displayName} ({s.code})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
                 {!readOnly ? (
                   <Button type="button" variant="outline" onClick={() => setSupplierModalOpen(true)}>
                     <Plus className="h-4 w-4" />
@@ -712,322 +884,329 @@ export function InboundFormClient({
                 ) : null}
               </div>
             </div>
-          ) : (
-            <div className="space-y-1.5">
-              <Label>{t("inbound.inboundNotice")}</Label>
-              <Select
-                value={messageId || "__none__"}
-                onValueChange={(v) => {
-                  if (v === "__none__") {
-                    setMessageId("");
-                    setNexoraEntries([]);
-                    return;
-                  }
-                  selectMessage(v);
-                }}
-                disabled={readOnly || !creating}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("inbound.pickNotice")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">{t("inbound.pickNotice")}</SelectItem>
-                  {messages.map((item) => (
-                    <SelectItem key={item.messageId} value={item.messageId}>
-                      {(item.partnerDisplayName
-                        ? `${item.partnerDisplayName}`
-                        : item.issuerInstanceId) +
-                        ` · ${item.sourceDocument.id.slice(0, 8)} · ${item.receivingStatus ?? "pending_receipt"}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="w-full max-w-xs space-y-1.5 sm:w-56">
+              <Label htmlFor="inbound-note">{t("inbound.note")}</Label>
+              <Input
+                id="inbound-note"
+                value={note}
+                disabled={readOnly}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t("inbound.notePlaceholder")}
+              />
             </div>
-          )}
-        </div>
+          </div>
 
-        {sourceKind === "local" ? (
+          {!readOnly ? (
+            <div className="relative space-y-1.5">
+              <Label htmlFor="inbound-product-search">{t("inbound.colProduct")}</Label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  ref={productSearchRef}
+                  id="inbound-product-search"
+                  value={productQuery}
+                  onChange={(e) => setProductQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (productSuggestions[0]) addProductFromSearch(productSuggestions[0]);
+                    }
+                  }}
+                  placeholder={t("inbound.productSearch")}
+                  className="pl-9"
+                  autoComplete="off"
+                />
+              </div>
+              {productSearching ? (
+                <p className="text-xs text-muted-foreground">{t("admin.loading")}</p>
+              ) : null}
+              {productSuggestions.length > 0 ? (
+                <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-border bg-card shadow-md">
+                  {productSuggestions.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className="flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-muted"
+                        onClick={() => addProductFromSearch(p)}
+                      >
+                        <span className="font-medium">{p.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {p.primarySku || p.primaryBarcode || p.primaryVariantId?.slice(0, 8)}
+                          {p.baseUomName ? ` · ${p.baseUomName}` : ""}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="text-xs text-muted-foreground">{t("inbound.lotAutoHint")}</p>
+            </div>
+          ) : null}
+
+          <div className="w-full space-y-2">
+            <h2 className="text-sm font-semibold">{t("inbound.linesTitle")}</h2>
+            {localLines.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                {t("inbound.cartEmpty")}
+              </p>
+            ) : (
+              <div className="w-full overflow-x-auto rounded-lg border border-border">
+                <table className="w-full min-w-[44rem] text-left text-sm">
+                  <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">{t("inbound.colProduct")}</th>
+                      <th className="w-[9rem] px-3 py-2 font-medium">{t("inbound.supplierLotCode")}</th>
+                      <th className="w-[7.5rem] px-3 py-2 font-medium">{t("inbound.colUom")}</th>
+                      <th className="w-[6rem] px-3 py-2 font-medium">{t("inbound.colQty")}</th>
+                      <th className="w-[10rem] px-3 py-2 font-medium">{t("inbound.colWarehouse")}</th>
+                      <th className="w-10 px-2 py-2">
+                        <span className="sr-only">{t("admin.actions")}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {localLines.map((line) => {
+                      const uoms = uomsByVariant[line.productVariantId] ?? [];
+                      const label =
+                        line.productLabel
+                        ?? variants.find((v) => v.id === line.productVariantId)?.label
+                        ?? line.productVariantId.slice(0, 8);
+                      return (
+                        <tr key={line.key} className="border-b border-border/70 last:border-0">
+                          <td className="px-3 py-2.5 align-middle">
+                            <p className="truncate font-medium">{label}</p>
+                          </td>
+                          <td className="px-3 py-2.5 align-middle">
+                            <Input
+                              id={`supplier-lot-${line.key}`}
+                              value={line.supplierLotCode ?? ""}
+                              maxLength={80}
+                              disabled={readOnly}
+                              placeholder="LOT-…"
+                              className="h-8"
+                              aria-label={t("inbound.supplierLotCode")}
+                              onChange={(event) =>
+                                updateLocalLine(line.key, { supplierLotCode: event.target.value })
+                              }
+                            />
+                          </td>
+                          <td className="px-3 py-2.5 align-middle">
+                            <Select
+                              value={line.uomId || "__none__"}
+                              disabled={readOnly}
+                              onValueChange={(v) =>
+                                updateLocalLine(line.key, { uomId: v === "__none__" ? "" : v })
+                              }
+                              onOpenChange={(open) => {
+                                if (open && line.productVariantId) void ensureUoms(line.productVariantId);
+                              }}
+                            >
+                              <SelectTrigger className="h-8" aria-label={t("inbound.colUom")}>
+                                <SelectValue placeholder={t("inbound.colUom")} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__none__">{t("inbound.colUom")}</SelectItem>
+                                {uoms.map((u) => (
+                                  <SelectItem key={u.uomId} value={u.uomId}>
+                                    {u.name ?? u.code ?? u.uomId.slice(0, 8)}
+                                    {u.isStockKeeping ? " *" : ""}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                          <td className="px-3 py-2.5 align-middle">
+                            <Input
+                              className="h-8"
+                              value={line.quantity}
+                              disabled={readOnly}
+                              aria-label={t("inbound.colQty")}
+                              onChange={(e) => updateLocalLine(line.key, { quantity: e.target.value })}
+                            />
+                          </td>
+                          <td className="px-3 py-2.5 align-middle">
+                            <Select
+                              value={line.warehouseId || "__none__"}
+                              disabled={readOnly}
+                              onValueChange={(v) =>
+                                updateLocalLine(line.key, { warehouseId: v === "__none__" ? "" : v })
+                              }
+                            >
+                              <SelectTrigger className="h-8" aria-label={t("inbound.colWarehouse")}>
+                                <SelectValue placeholder={t("inbound.pickWarehouse")} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__none__">{t("inbound.pickWarehouse")}</SelectItem>
+                                {warehouses.map((w) => (
+                                  <SelectItem key={w.id} value={w.id}>
+                                    {w.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                          <td className="px-2 py-2.5 align-middle">
+                            {!readOnly ? (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                aria-label={t("pos.removeLine")}
+                                onClick={() =>
+                                  setLocalLines((rows) => rows.filter((r) => r.key !== line.key))
+                                }
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="inbound-note">{t("inbound.note")}</Label>
-            <Input
-              id="inbound-note"
-              value={note}
-              disabled={readOnly}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-        ) : null}
-      </div>
-
-      <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{t("inbound.linesTitle")}</h2>
-          <div className="flex flex-wrap items-center gap-3">
-            {sourceKind === "local" && !readOnly ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setLocalLines((rows) => [
-                    ...rows,
-                    {
-                      key: newLineKey(),
-                      productVariantId: "",
-                      batchId: "",
-                      warehouseId: warehouses[0]?.id ?? "",
-                      uomId: "",
-                      quantity: "",
-                    },
-                  ])
+            <Label>{t("inbound.pendingReceiving")}</Label>
+            <Select
+              value={messageId || "__none__"}
+              onValueChange={(v) => {
+                if (v === "__none__") {
+                  setMessageId("");
+                  setNexoraEntries([]);
+                  return;
                 }
-              >
-                <Plus className="h-4 w-4" />
-                {t("inbound.addLine")}
-              </Button>
-            ) : null}
+                selectMessage(v);
+              }}
+              disabled={readOnly || !creating}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={t("inbound.pickPendingReceiving")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">{t("inbound.pickPendingReceiving")}</SelectItem>
+                {pendingMessages.map((item) => (
+                  <SelectItem key={item.messageId} value={item.messageId}>
+                    {(item.partnerDisplayName
+                      ? `${item.partnerDisplayName}`
+                      : item.issuerInstanceId) +
+                      ` · ${item.sourceDocument.id.slice(0, 8)} · ${t("inbound.statusAwaitingReceive")}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        </div>
-        {sourceKind === "local" && !manualLot ? (
-          <p className="text-xs text-muted-foreground">{t("inbound.lotAutoHint")}</p>
-        ) : null}
-
-        {sourceKind === "local" ? (
-          <div className="space-y-3">
-            {localLines.map((line) => {
-              const variantBatches = batches.filter((b) =>
-                b.productVariantId === line.productVariantId && b.sourceLocalSupplierId === supplierId);
-              const uoms = uomsByVariant[line.productVariantId] ?? [];
-              return (
-                <div
-                  key={line.key}
-                  className={`grid gap-3 rounded-md border border-border/70 p-3 ${
-                    manualLot ? "md:grid-cols-6" : "md:grid-cols-5"
-                  }`}
-                >
-                  <div className="md:col-span-2 space-y-1">
-                    <Label>{t("inbound.colProduct")}</Label>
-                    <Select
-                      value={line.productVariantId || "__none__"}
-                      disabled={readOnly}
-                      onValueChange={(v) => {
-                        const next = v === "__none__" ? "" : v;
-                        updateLocalLine(line.key, {
-                          productVariantId: next,
-                          batchId: "",
-                          uomId: "",
-                        });
-                        if (next) void ensureUoms(next);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("inbound.pickProduct")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{t("inbound.pickProduct")}</SelectItem>
-                        {variants.map((v) => (
-                          <SelectItem key={v.id} value={v.id}>
-                            {v.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {manualLot ? (
-                    <div className="space-y-1">
-                      <Label>{t("inbound.colBatch")}</Label>
-                      <Select
-                        value={line.batchId || "__none__"}
-                        disabled={readOnly}
-                        onValueChange={(v) =>
-                          updateLocalLine(line.key, { batchId: v === "__none__" ? "" : v })
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={t("inbound.pickBatchOptional")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">{t("inbound.pickBatchOptional")}</SelectItem>
-                          {variantBatches.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                              {b.localCode}{b.supplierLotCode ? ` · Lô NCC ${b.supplierLotCode}` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : null}
-                  {!manualLot ? (
-                    <div className="space-y-1">
-                      <Label htmlFor={`supplier-lot-${line.key}`}>Mã lô nhà cung cấp (nếu có)</Label>
-                      <Input id={`supplier-lot-${line.key}`} value={line.supplierLotCode ?? ""}
-                        maxLength={80} disabled={readOnly}
-                        placeholder="Ví dụ: LOT-2026-01"
-                        onChange={(event) => updateLocalLine(line.key,
-                          { supplierLotCode: event.target.value })} />
-                    </div>
-                  ) : null}
-                  <div className="space-y-1">
-                    <Label>{t("inbound.colWarehouse")}</Label>
-                    <Select
-                      value={line.warehouseId || "__none__"}
-                      disabled={readOnly}
-                      onValueChange={(v) =>
-                        updateLocalLine(line.key, { warehouseId: v === "__none__" ? "" : v })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("inbound.pickWarehouse")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{t("inbound.pickWarehouse")}</SelectItem>
-                        {warehouses.map((w) => (
-                          <SelectItem key={w.id} value={w.id}>
-                            {w.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label>{t("inbound.colQty")}</Label>
-                    <Input
-                      value={line.quantity}
-                      disabled={readOnly}
-                      onChange={(e) => updateLocalLine(line.key, { quantity: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>{t("inbound.colUom")}</Label>
-                    <div className="flex gap-1">
-                      <Select
-                        value={line.uomId || "__none__"}
-                        disabled={readOnly}
-                        onValueChange={(v) =>
-                          updateLocalLine(line.key, { uomId: v === "__none__" ? "" : v })
-                        }
-                        onOpenChange={(open) => {
-                          if (open && line.productVariantId) void ensureUoms(line.productVariantId);
-                        }}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue placeholder="UOM" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">UOM</SelectItem>
-                          {uoms.map((u) => (
-                            <SelectItem key={u.uomId} value={u.uomId}>
-                              {u.code ?? u.uomId.slice(0, 8)}
-                              {u.isStockKeeping ? " *" : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {!readOnly && localLines.length > 1 ? (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          onClick={() =>
-                            setLocalLines((rows) => rows.filter((r) => r.key !== line.key))
-                          }
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {(message?.lots ??
-              receiving?.lines.map((line) => ({
-                sourceLineId: line.sourceLineId,
-                quantity: line.sentQuantity,
-                unit: "EA" as const,
-                product: { productId: line.productId },
-                productSnapshot: line.productName
-                  ? { name: line.productName, sku: line.productSku ?? null }
-                  : undefined,
-                display: {
-                  name: line.productName ?? null,
-                  sku: line.productSku ?? null,
-                  localProductId: line.productId,
-                  localBatchId: line.batchId,
-                },
-                senderBatch: { batchId: "—" },
-              })) ??
-              []).map((lot) => {
-              const entry = nexoraEntries.find((row) => row.sourceLineId === lot.sourceLineId);
-              if (!entry) return null;
-              const productName =
-                lot.display?.name
-                ?? lot.productSnapshot?.name
-                ?? t("inbound.productNameUnknown");
-              const productSku =
-                lot.display?.sku
-                ?? lot.productSnapshot?.sku
-                ?? null;
-              return (
-                <div
-                  key={lot.sourceLineId}
-                  className="grid gap-3 rounded-md border border-border/70 p-3 md:grid-cols-4"
-                >
-                  <div className="md:col-span-4 space-y-1">
-                    <div className="font-medium text-foreground">{productName}</div>
-                    <div className="text-sm text-muted-foreground">
-                      {t("inbound.colSku")}: {productSku || "—"} · {t("inbound.sentQty")}:{" "}
-                      {lot.quantity} {lot.unit}
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t("inbound.lotAutoBackendHint")}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <Label>{t("inbound.actualQty")}</Label>
-                    <Input
-                      type="number"
-                      min="0"
-                      step={lot.unit === "EA" ? "1" : "0.001"}
-                      disabled={readOnly}
-                      value={entry.actualQuantity}
-                      onChange={(e) =>
-                        changeNexora(lot.sourceLineId, "actualQuantity", e.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1 md:col-span-2">
-                    <Label>{t("inbound.colWarehouse")}</Label>
-                    <Select
-                      value={entry.warehouseId || "__none__"}
-                      disabled={readOnly}
-                      onValueChange={(v) =>
-                        changeNexora(
-                          lot.sourceLineId,
-                          "warehouseId",
-                          v === "__none__" ? "" : v,
-                        )
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("inbound.pickWarehouse")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{t("inbound.pickWarehouse")}</SelectItem>
-                        {warehouses.map((w) => (
-                          <SelectItem key={w.id} value={w.id}>
-                            {w.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              );
-            })}
-            {sourceKind === "nexora" && (message || receiving) ? (
-              <div className="space-y-1.5">
+          <div className="w-full space-y-2">
+            <h2 className="text-sm font-semibold">{t("inbound.linesTitle")}</h2>
+            {!(message || receiving) ? (
+              <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                {t("inbound.pickPendingReceiving")}
+              </p>
+            ) : (
+              <div className="w-full overflow-x-auto rounded-lg border border-border">
+                <table className="w-full min-w-[40rem] text-left text-sm">
+                  <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">{t("inbound.colProduct")}</th>
+                      <th className="w-[7rem] px-3 py-2 font-medium">{t("inbound.sentQty")}</th>
+                      <th className="w-[8rem] px-3 py-2 font-medium">{t("inbound.actualQty")}</th>
+                      <th className="w-[12rem] px-3 py-2 font-medium">{t("inbound.colWarehouse")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(message?.lots ??
+                      receiving?.lines.map((line) => ({
+                        sourceLineId: line.sourceLineId,
+                        quantity: line.sentQuantity,
+                        unit: "EA" as const,
+                        product: { productId: line.productId },
+                        productSnapshot: line.productName
+                          ? { name: line.productName, sku: line.productSku ?? null }
+                          : undefined,
+                        display: {
+                          name: line.productName ?? null,
+                          sku: line.productSku ?? null,
+                          localProductId: line.productId,
+                          localBatchId: line.batchId,
+                        },
+                        senderBatch: { batchId: "—" },
+                      })) ??
+                      []).map((lot) => {
+                      const entry = nexoraEntries.find((row) => row.sourceLineId === lot.sourceLineId);
+                      if (!entry) return null;
+                      const productName =
+                        lot.display?.name
+                        ?? lot.productSnapshot?.name
+                        ?? t("inbound.productNameUnknown");
+                      const productSku =
+                        lot.display?.sku
+                        ?? lot.productSnapshot?.sku
+                        ?? null;
+                      return (
+                        <tr key={lot.sourceLineId} className="border-b border-border/70 last:border-0">
+                          <td className="px-3 py-2.5 align-middle">
+                            <p className="font-medium">{productName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {t("inbound.colSku")}: {productSku || "—"}
+                            </p>
+                          </td>
+                          <td className="px-3 py-2.5 align-middle tabular-nums text-muted-foreground">
+                            {lot.quantity} {lotUnitLabel(lot, t)}
+                          </td>
+                          <td className="px-3 py-2.5 align-middle">
+                            <Input
+                              type="number"
+                              min="0"
+                              step={lot.unit === "EA" ? "1" : "0.001"}
+                              disabled={readOnly}
+                              value={entry.actualQuantity}
+                              aria-label={t("inbound.actualQty")}
+                              className="h-8"
+                              onChange={(e) =>
+                                changeNexora(lot.sourceLineId, "actualQuantity", e.target.value)
+                              }
+                            />
+                          </td>
+                          <td className="px-3 py-2.5 align-middle">
+                            <Select
+                              value={entry.warehouseId || "__none__"}
+                              disabled={readOnly}
+                              onValueChange={(v) =>
+                                changeNexora(
+                                  lot.sourceLineId,
+                                  "warehouseId",
+                                  v === "__none__" ? "" : v,
+                                )
+                              }
+                            >
+                              <SelectTrigger className="h-8" aria-label={t("inbound.colWarehouse")}>
+                                <SelectValue placeholder={t("inbound.pickWarehouse")} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__none__">{t("inbound.pickWarehouse")}</SelectItem>
+                                {warehouses.map((w) => (
+                                  <SelectItem key={w.id} value={w.id}>
+                                    {w.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {(message || receiving) ? (
+              <div className="space-y-1.5 pt-2">
                 <Label>{t("inbound.discrepancyReason")}</Label>
                 <Input
                   value={reason}
@@ -1037,13 +1216,13 @@ export function InboundFormClient({
               </div>
             ) : null}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {(sourceKind === "local"
         ? creating || ["draft", "pending_approval", "approved"].includes(receipt?.status ?? "")
         : !readOnly) ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {sourceKind === "local" ? (
             <>
               <Button type="button" disabled={busy} onClick={() => void saveLocal("save")}>

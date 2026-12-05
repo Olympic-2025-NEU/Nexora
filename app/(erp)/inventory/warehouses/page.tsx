@@ -1,76 +1,209 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
+import { Modal } from "@/app/components/ui/modal";
+import { PageHeader } from "@/app/components/ui/page-header";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
+import { cn } from "@/app/lib/cn";
 
-export default function AdminWarehousesPage() {
+type WarehouseRow = {
+  id: string;
+  code: string;
+  name: string;
+  status: "active" | "archived" | string;
+};
+
+export default function InventoryWarehousesPage() {
   const t = useT();
+  const [items, setItems] = useState<WarehouseRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [createOpen, setCreateOpen] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
-  const [items, setItems] = useState<unknown[]>([]);
+  const [creating, setCreating] = useState(false);
 
-  async function load() {
-    const res = await adminApi("/api/v1/warehouses");
-    if (res.status === 403) {
-      setMessage(t("admin.forbidden"));
-      return;
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await adminApi("/api/v1/warehouses?limit=100");
+      if (res.status === 403) throw new Error(t("admin.forbidden"));
+      if (!res.ok) throw new Error(`${t("admin.loadFailed")} (${res.status})`);
+      const json = (await res.json()) as { data?: WarehouseRow[] };
+      setItems(Array.isArray(json.data) ? json.data : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("admin.loadFailed"));
+    } finally {
+      setLoading(false);
     }
-    const json = await res.json();
-    setItems(json.data ?? []);
-    setMessage(res.ok ? "OK" : JSON.stringify(json));
-  }
+  }, [t]);
 
-  async function createWarehouse(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await adminApi("/api/v1/warehouses", {
-      method: "POST",
-      body: JSON.stringify({ code, name }),
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void load();
     });
-    const json = await res.json();
-    setMessage(res.ok ? `Created ${json.data?.code}` : JSON.stringify(json));
-    if (res.ok) await load();
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  async function createWarehouse(e: FormEvent) {
+    e.preventDefault();
+    if (!code.trim() || !name.trim()) return;
+    setCreating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await adminApi("/api/v1/warehouses", {
+        method: "POST",
+        body: JSON.stringify({ code: code.trim(), name: name.trim() }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        data?: WarehouseRow;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error ?? `${t("catalog.createFailed")} (${res.status})`);
+      }
+      setNotice(
+        t("inventory.warehouseCreated").replace("{code}", json.data?.code ?? code.trim()),
+      );
+      setCode("");
+      setName("");
+      setCreateOpen(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("catalog.createFailed"));
+    } finally {
+      setCreating(false);
+    }
   }
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{t("admin.warehousesTitle")}</h1>
-          <p className="text-sm text-muted-foreground">
-            Archive is blocked while stock remains. Staff only see warehouses in their assigned scope.
-          </p>
+    <section className="w-full space-y-6">
+      <PageHeader
+        title={t("inventory.warehousesTitle")}
+        description={t("inventory.warehousesSubtitle")}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              {t("admin.refresh")}
+            </Button>
+            <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              {t("inventory.addWarehouse")}
+            </Button>
+          </div>
+        }
+      />
+
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="text-sm text-emerald-700 dark:text-emerald-300" role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("inventory.emptyWarehouses")}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
+          <table className="w-full min-w-[36rem] text-left text-sm">
+            <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">{t("inventory.warehouseCode")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("inventory.warehouseName")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("partners.colStatus")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("catalog.colActions")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/70">
+              {items.map((wh) => (
+                <tr key={wh.id} className="hover:bg-muted/20">
+                  <td className="px-4 py-3 font-mono text-xs font-semibold">{wh.code}</td>
+                  <td className="px-4 py-3 font-medium text-foreground">{wh.name}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={cn(
+                        "inline-flex rounded-md px-2 py-0.5 text-xs font-medium",
+                        wh.status === "active"
+                          ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {wh.status === "active"
+                        ? t("inventory.statusActive")
+                        : t("inventory.statusArchived")}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/inventory/balances?warehouseId=${encodeURIComponent(wh.id)}`}>
+                        {t("inventory.viewStock")}
+                      </Link>
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <Button type="button" variant="outline" asChild>
-          <Link href="/inventory/balances">{t("trading.openStock")}</Link>
-        </Button>
-      </div>
-      <form onSubmit={createWarehouse} className="grid max-w-lg gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="code">Code</Label>
-          <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} required />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="name">Name</Label>
-          <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
-        </div>
-        <div className="flex gap-2">
-          <Button type="submit">{t("admin.create")}</Button>
-          <Button type="button" variant="outline" onClick={load}>
-            {t("admin.refresh")}
-          </Button>
-        </div>
-      </form>
-      <p className="text-sm text-muted-foreground">{message}</p>
-      <pre className="overflow-auto rounded-md border border-border bg-card p-3 text-xs text-card-foreground shadow-sm">
-        {JSON.stringify(items, null, 2)}
-      </pre>
+      )}
+
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("inventory.createWarehouseTitle")}
+      >
+        <form onSubmit={(e) => void createWarehouse(e)} className="space-y-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor="wh-code">{t("inventory.warehouseCode")}</Label>
+            <Input
+              id="wh-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder={t("inventory.warehouseCodePlaceholder")}
+              required
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="wh-name">{t("inventory.warehouseName")}</Label>
+            <Input
+              id="wh-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("inventory.warehouseNamePlaceholder")}
+              required
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+              {t("catalog.cancel")}
+            </Button>
+            <Button type="submit" disabled={creating || !code.trim() || !name.trim()}>
+              {creating ? t("admin.loading") : t("admin.create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </section>
   );
 }

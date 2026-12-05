@@ -99,7 +99,9 @@ export interface ApprovalTask {
   documentId: string;
   documentNumber: string;
   documentType: string;
+  issuePurpose?: (string) | null;
   creatorSub: string;
+  creatorDisplayName?: (string) | null;
   submittedAt: string;
   ageSeconds: number;
   warehouseIds: (string)[];
@@ -108,6 +110,7 @@ export interface ApprovalTask {
   processDefinitionVersion: number;
   approvalVersion: number;
   evidenceFileIds?: (string)[];
+  linesSummary?: ({ lineNo: number; warehouseName: string; productName: (string) | null; variantSku: (string) | null; batchLocalCode: string; quantity: string; uomName: string })[];
 }
 export interface FileMetadata {
   id: string;

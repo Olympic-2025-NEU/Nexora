@@ -8,7 +8,7 @@ export function PageHeader({
   actions,
   className,
 }: {
-  title: string;
+  title: ReactNode;
   description?: string;
   actions?: ReactNode;
   className?: string;
@@ -21,7 +21,9 @@ export function PageHeader({
       )}
     >
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+          {title}
+        </h1>
         {description ? (
           <p className="w-full text-sm text-muted-foreground">{description}</p>
         ) : null}

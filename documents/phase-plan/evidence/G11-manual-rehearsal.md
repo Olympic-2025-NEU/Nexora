@@ -2,9 +2,11 @@
 
 Gate chỉ được ký sau khi người kiểm tra ghi **kết quả thực tế** cho các mục dưới đây. Dùng dữ liệu demo synthetic; không gửi mật khẩu, OTP, token QR còn hiệu lực hoặc ảnh chứa thông tin riêng lên issue/chat công khai. Nếu một điều kiện không có dữ liệu để thử, ghi `BLOCKED` thay vì `PASS`.
 
-## 1. Chuẩn bị bản UI cần kiểm tra (Windows, ổ D)
+**Trạng thái contest (2026-12-05):** R0 / KL-12 — rehearsal **chưa đóng**. Agent docs-alignment **không** thay thế buổi kiểm tra đa actor. Prefer checkout tag `v0.1.0` (sau khi publish) hoặc `main`; đường dẫn ổ D / image tag bên dưới là ví dụ lịch sử — chỉnh theo máy thực tế. Demo 15 phút dùng [../../demo/runbook.md](../../demo/runbook.md) (có video fallback).
 
-Mở PowerShell tại checkout đã lấy nhánh `phase13/p13-t09-g11-remediation`. File `a.env` nằm ngoài Git; thay `$instanceEnv` bằng đường dẫn thực trên ổ D. Các lệnh chỉ thay container **DX-Lab A**, không tạo DB mới.
+## 1. Chuẩn bị bản UI cần kiểm tra (Windows)
+
+Mở PowerShell tại checkout contest (`v0.1.0` / `main` / nhánh demo). File `a.env` nằm ngoài Git; thay `$instanceEnv` bằng đường dẫn thực. Các lệnh chỉ thay container **DX-Lab A**, không tạo DB mới.
 
 ```powershell
 Set-Location D:\opensource\Nexora

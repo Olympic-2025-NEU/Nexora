@@ -122,6 +122,7 @@ export function PosClient() {
   const [sellers, setSellers] = useState<MemberRow[]>([]);
   const [customers, setCustomers] = useState<PartnerRow[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseRow[]>([]);
+  const [stockByVariant, setStockByVariant] = useState<Record<string, number>>({});
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
   const [checkoutNeedsQualityReview, setCheckoutNeedsQualityReview] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -130,6 +131,34 @@ export function PosClient() {
   const [sellerId, setSellerId] = useState(() => readPosOrderDraft()?.sellerId ?? "");
   const [customerId, setCustomerId] = useState(() => readPosOrderDraft()?.customerId ?? "");
   const [warehouseId, setWarehouseId] = useState(() => readPosOrderDraft()?.warehouseId ?? "");
+
+  useEffect(() => {
+    if (!warehouseId) return;
+    let cancelled = false;
+    void adminApi(`/api/v1/inventory/balances?warehouseId=${encodeURIComponent(warehouseId)}&limit=100`)
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const json = (await res.json()) as {
+          data?: {
+            productVariantId: string;
+            quantity: string;
+            batchQualityStatus?: string | null;
+          }[];
+        };
+        const map: Record<string, number> = {};
+        for (const row of json.data ?? []) {
+          if (row.batchQualityStatus && row.batchQualityStatus !== "available") continue;
+          const q = Number.parseFloat(row.quantity);
+          if (!Number.isFinite(q) || q <= 0) continue;
+          map[row.productVariantId] = (map[row.productVariantId] ?? 0) + q;
+        }
+        if (!cancelled) setStockByVariant(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [warehouseId]);
   const [soldAt, setSoldAt] = useState(
     () => readPosOrderDraft()?.soldAt ?? nowLocalInputValue(),
   );
@@ -562,6 +591,29 @@ export function PosClient() {
                               {product.baseUomName ? ` · ${product.baseUomName}` : ""}
                             </span>
                           </span>
+                          {warehouseId && product.primaryVariantId ? (
+                            (() => {
+                              const avail = stockByVariant[product.primaryVariantId] ?? 0;
+                              return (
+                                <span
+                                  className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                                    avail > 0
+                                      ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                                      : "bg-muted text-muted-foreground"
+                                  }`}
+                                >
+                                  {avail > 0
+                                    ? t("pos.stockAvailable").replace(
+                                        "{qty}",
+                                        new Intl.NumberFormat("vi-VN", {
+                                          maximumFractionDigits: 3,
+                                        }).format(avail),
+                                      )
+                                    : t("pos.outOfStock")}
+                                </span>
+                              );
+                            })()
+                          ) : null}
                           <span className="shrink-0 text-sm font-semibold tabular-nums">
                             {formatMoney(parsePrice(product.priceRetail))}
                           </span>

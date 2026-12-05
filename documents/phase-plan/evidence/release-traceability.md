@@ -53,7 +53,7 @@ Owner: Dev.
 
 | Row | Evidence pointers |
 | --- | --- |
-| PoF-1 | https://github.com/Olympic-2025-NEU/Nexora (public) |
+| PoF-1 | https://github.com/Olympic-NEU/Nexora (public) |
 | PoF-2 | `LICENSE`, `npm run check:spdx`, `NOTICE`, license inventory |
 | PoF-3 | P13-T06 tag/archive (pending user-confirmed tag) |
 | PoF-4 | README + deploy/README clean install |

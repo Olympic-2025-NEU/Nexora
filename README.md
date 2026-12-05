@@ -1,187 +1,185 @@
 # Nexora
 
-**Nền tảng ERP nguồn mở tích hợp truy xuất nguồn gốc và liên thông chuỗi cung ứng theo kiến trúc phân tán.**
+**Nền tảng mã nguồn mở giúp các doanh nghiệp trong cùng chuỗi cung ứng truy xuất nguồn gốc hàng hóa liên doanh nghiệp.** Mỗi doanh nghiệp tự vận hành (self-hosted) và giữ cơ sở dữ liệu riêng; đối tác trao đổi sự kiện truy xuất với nhau qua API có xác thực, đi qua API Gateway. Phần quản lý sản phẩm, lô, kho và chứng từ là nguồn sinh ra dữ liệu truy xuất.
 
-Nexora được thiết kế để giúp doanh nghiệp quản lý sản phẩm, lô hàng, tồn kho và chứng từ nhập–xuất–chuyển giao trên hạ tầng tự vận hành (self-hosted), đồng thời trao đổi sự kiện truy xuất với đối tác qua API federation — mỗi bên giữ database riêng, không phụ thuộc một nền tảng SaaS tập trung.
+Hai điểm khác biệt:
 
-Trong MVP đích, người tiêu dùng sẽ tra cứu nguồn gốc được phép công bố qua mã QR / Product Passport. AI sẽ hỗ trợ tra cứu và tạo chứng từ dự thảo; xác nhận nghiệp vụ vẫn do con người thực hiện.
+1. **Private Database** — dữ liệu của doanh nghiệp nào do doanh nghiệp đó giữ (một instance = một PostgreSQL).
+2. **Inter-enterprise** — liên thông truy xuất bằng sự kiện có xác thực, không dùng chung database.
 
-> Ràng buộc dự thi lấy theo đề thi/thể lệ OLP PMNM 2026. Phạm vi chức năng MVP lấy theo **Chương 6** đề xuất; tech stack Nexora lấy theo **Chương 7 §7.12**. Phase 00–13 đã đóng; phát triển tiếp theo module/sản phẩm, **không** xếp hàng hay chờ gate phase.
+Mô hình sự kiện trả lời năm câu hỏi: Ai, Cái gì, Ở đâu, Khi nào, Tại sao. Ánh xạ sang GS1 EPCIS 2.0 nằm trong lộ trình (xem [`ROADMAP.md`](./ROADMAP.md) và [`documents/guides/EVENT-MODEL-AND-EPCIS.md`](./documents/guides/EVENT-MODEL-AND-EPCIS.md)) — **chưa tuyên bố tuân thủ EPCIS 2.0**.
+
+Kho mã: [https://github.com/Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora) · Giấy phép **AGPL-3.0-only**.
 
 ## Vì sao Nexora
 
 | Vấn đề | Cách Nexora tiếp cận |
 | --- | --- |
-| Dữ liệu lô/hàng phân tán giữa nhiều doanh nghiệp | Mỗi tổ chức một instance; liên thông bằng sự kiện có xác thực |
-| Truy xuất tách rời ERP | Sự kiện truy xuất phát sinh khi confirm chứng từ nghiệp vụ |
-| Phụ thuộc SaaS / khó tùy biến | Open-source, self-hosted, Modular Monolith + DDD |
-| Thiếu dấu vết trách nhiệm | Audit, outbox, trạng thái chứng từ chỉ đổi qua hành động |
+| Dữ liệu lô phân tán giữa nhiều doanh nghiệp | Mỗi tổ chức một instance; liên thông bằng sự kiện có xác thực |
+| Truy xuất tách rời nghiệp vụ hàng ngày | Sự kiện truy xuất phát sinh khi confirm chứng từ (nhập/xuất/chuyển/nhận/bán theo lô) |
+| Phụ thuộc SaaS / giao DB cho bên thứ ba | Open-source, self-hosted; không bắt giao database |
+| Thiếu dấu vết trách nhiệm | Audit append-only (theo vai trò runtime), outbox, trạng thái chứng từ chỉ đổi qua hành động |
 
-## Phạm vi MVP
+Ngách mục tiêu và giá trị theo vai trò: [`documents/guides/VALUE-AND-MARKET.md`](./documents/guides/VALUE-AND-MARKET.md).
 
-### Module nghiệp vụ
+## Kịch bản A → B → C
 
-| Mã | Module | Nội dung chính |
-| --- | --- | --- |
-| Platform | DX-OS headless + adapter dùng chung | SSO, API Gateway, dữ liệu cấu trúc/phi cấu trúc, Workflow; quyền, audit, outbox |
-| M01 | System & Partner | Hồ sơ doanh nghiệp, user, đối tác, kết nối instance |
-| M02 | Product & Inventory | Sản phẩm, SKU/barcode, lô, kho, tồn, lịch sử biến động |
-| M03 | Trading & Distribution | Phiếu nhập/xuất, chuyển giao, xác nhận nhận hàng, kiểm kê, ghi nhận bán theo lô |
-| M04 | Traceability & Federation | Sự kiện truy xuất, QR/Passport, exchange/ack/retry/dedupe |
-| AI01 | AI Support | Tra cứu lô/truy xuất, tạo draft chứng từ, cảnh báo theo quy tắc |
+Ba instance độc lập (Compose project + PostgreSQL riêng), liên thông qua Federation API trên **mạng Docker nội bộ** (liên thông Internet công khai là lộ trình R1):
 
-Thứ tự phụ thuộc: **Platform → M01 → M02 → M03 → M04 → AI01**. Chi tiết: [documents/plans/DEPENDENCIES.md](./documents/plans/DEPENDENCIES.md).
+1. **A (đầu chuỗi / cung cấp)** — tạo sản phẩm/lô, xuất hàng cho B  
+2. **B (phân phối)** — nhận hàng (Receiving Confirmation), xuất một phần cho C  
+3. **C (bán lẻ / nhập khẩu)** — nhận hàng, ghi nhận bán theo lô, phát hành QR / Product Passport  
 
-### Kịch bản demo trọng tâm
+Nhận message kỹ thuật ≠ đã nhận đủ hàng. Chi tiết demo: [`documents/guides/DEMO-SCRIPT.md`](./documents/guides/DEMO-SCRIPT.md).
 
-Ba instance độc lập:
+## Kiến trúc ngắn (DX-OS)
 
-1. **A (nhà cung cấp)** — tạo sản phẩm/lô, xuất hàng cho B  
-2. **B (nhà phân phối)** — nhận hàng, xuất một phần cho C  
-3. **C (bán lẻ)** — nhận hàng, ghi nhận bán theo lô, phát hành QR  
-
-### Ngoài MVP
-
-Kế toán/công nợ, CRM, POS đầy đủ, sản xuất/BOM, QC nhiều bước, thu hồi đa cấp, Workflow Builder tổng quát, SaaS multi-tenant trên một database.
-
-## Kiến trúc ngắn
-
-- **Self-hosted, single-tenant theo instance:** một doanh nghiệp = một bản cài = một PostgreSQL.
-- **Modular Monolith (Next.js):** UI App Router + API Route Handlers trong cùng ứng dụng.
-- **Lõi DX-OS headless:** SSO, API Gateway, core data/file API không UI, dữ liệu và Workflow cung cấp dịch vụ qua API cho ứng dụng; DX-Lab H-P-D-I là frontend tầng 2 triển khai riêng.
-- **DDD:** nghiệp vụ trong `contexts/`; ports/adapters dùng chung trong `platform/`; AI trong `services/ai/`.
-- **Confirm chứng từ:** một giao dịch ghi aggregate + tồn (qua port Inventory) + outbox + audit.
-- **Federation:** nhận message kỹ thuật ≠ đã nhận đủ hàng (cần Receiving Confirmation).
-
-Chi tiết: [ARCHITECTURE.md](./ARCHITECTURE.md).
-
-## Tech stack đích
-
-| Lớp | Công nghệ |
+| Tầng | Vai trò trong Nexora |
 | --- | --- |
-| Giao diện | Next.js, React, TypeScript, Tailwind CSS, shadcn/ui |
-| Biên & định danh | API Gateway nguồn mở, Keycloak (OIDC/SSO), HTTPS |
-| Nghiệp vụ & dữ liệu | Next.js Modular Monolith, DDD, PostgreSQL |
-| Quy trình & CI/CD | Flowable, GitHub Actions, Docker Compose |
-| Hàng đợi & tệp | Redis, object storage tương thích S3; ưu tiên tự host cho demo |
-| AI | Python, REST, LLM (tool-calling qua API đã phân quyền) |
-| Quan sát | OpenAPI, Prometheus, Grafana |
+| **Tầng 1 — lõi headless** | **API Gateway (APISIX)** biên mạng + OIDC; **Keycloak (SSO)**; **Core Data/File** (metadata/tệp); **PostgreSQL** + object storage; **Flowable (Workflow)** phê duyệt phiếu xuất |
+| **Tầng 2 — H-P-D-I** | **DX-Lab** Operations Workspace: Human / Process / Data / Intelligence — gọi lõi qua gateway, không nối DB trực tiếp |
+| **Tầng 3 — nghiệp vụ** | UI + API Next.js (M01–M04, AI01): sản phẩm/lô/kho/chứng từ/truy xuất — sở hữu transaction tồn và chứng từ |
 
-## Cấu trúc thư mục (đích)
+**Vì sao cô lập theo instance (không multi-tenant chung DB):** chủ quyền dữ liệu từng doanh nghiệp; federation không yêu cầu share schema. Khác mô hình “nhiều đơn vị trên một DB” của một số đề bài đa thuê ước.
+
+Chi tiết: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## Trạng thái & giới hạn (nhãn thống nhất)
+
+| Năng lực | Nhãn | Ghi chú ngắn |
+| --- | --- | --- |
+| Self-hosted, 1 org / 1 PostgreSQL | ✅ Đã có | Compose A/B/C |
+| Federation sự kiện + OIDC M2M | ✅ Đã có | Chạy trên Docker nội bộ |
+| Liên thông qua Internet / public domain | 🧭 Roadmap R1 | Chưa claim “đã chạy trên Internet” |
+| Trace / QR / Passport (policy allowlist) | 🟡 Một phần | API+UI có; rehearsal QR điện thoại còn mở (G11) |
+| DX-Lab H-P-D-I | 🟡 Một phần | UI + smoke HTTP phủ 4 vùng; **G11 rehearsal thủ công còn mở** |
+| Chống sửa qua API / vai trò ứng dụng | ✅ Đã có | Trigger immutability, audit INSERT-only runtime |
+| Neo hash ngoài DB / chống DBA owner | 🧭 Roadmap R3–R5 | Xem TRUST-AND-LIMITS |
+| Ánh xạ / export GS1 EPCIS 2.0 | 🧭 Roadmap R2 | Tài liệu ánh xạ; chưa tuân thủ |
+| GitOps controller (Argo/Flux) | 🧭 Roadmap R8 | Compose + CI ≠ GitOps (KL-01) |
+| Cảm biến OT thật | ⛔ / 🟡 | Chỉ **simulated** `ot_reading` (KL-04) |
+
+Giới hạn và cơ chế tin cậy đầy đủ: [`documents/guides/TRUST-AND-LIMITS.md`](./documents/guides/TRUST-AND-LIMITS.md) · [`documents/phase-plan/evidence/known-limitations.md`](./documents/phase-plan/evidence/known-limitations.md).
+
+## Roadmap (tóm tắt)
+
+| ID | Hạng mục | Nhóm |
+| --- | --- | --- |
+| R0 | Đóng G11 rehearsal (đa actor, A→B→C browser, QR điện thoại) | Gần |
+| R1 | Liên thông Internet (TLS, URL công khai giữa instance) | Tiếp theo |
+| R2 | Ánh xạ & export/import EPCIS 2.0 | Gần (docs) / tiếp theo (code) |
+| R3–R5 | Neo hash ngoài DB, chữ ký doanh nghiệp, WORM/DBA hardening | Tiếp theo → Sau |
+| R6–R8 | OT sâu hơn, vòng đời dữ liệu, Zero-Trust+GitOps | Đối chiếu known-limitations |
+| R9–R10 | Cộng đồng / pilot nông sản xuất khẩu | Gần–Sau |
+
+Chi tiết: [`ROADMAP.md`](./ROADMAP.md).
+
+## Module nghiệp vụ (MVP)
+
+| Mã | Nội dung |
+| --- | --- |
+| Platform | SSO, Gateway, core data/file, Workflow; quyền, audit, outbox |
+| M01 | Hồ sơ doanh nghiệp, user, đối tác, kết nối instance |
+| M02 | Sản phẩm, SKU/barcode, lô, kho, tồn |
+| M03 | Nhập/xuất/chuyển/nhận/kiểm kê/bán theo lô (+ phê duyệt Flowable cho phiếu xuất) |
+| M04 | Sự kiện truy xuất, QR/Passport, federation exchange/ack |
+| AI01 | Tra cứu, Draft chứng từ (người xác nhận) |
+
+Phụ thuộc: [`documents/plans/DEPENDENCIES.md`](./documents/plans/DEPENDENCIES.md).
+
+## Tech stack
+
+| Lớp | Công nghệ | Vì sao (ADR / bằng chứng) |
+| --- | --- | --- |
+| UI / API nghiệp vụ | Next.js, React, TypeScript | Modular Monolith + DDD; ứng dụng tầng 3 |
+| Biên & định danh | APISIX, Keycloak (OIDC) | Gateway bắt buộc đề thi; SSO + nền M2M — ADR 0004 |
+| Dữ liệu | PostgreSQL, **Prisma** | Một DB/instance; ADR 0003 |
+| Workflow | Flowable OSS | Phê duyệt goods-issue; ADR 0006 |
+| Hàng đợi & tệp | Redis, SeaweedFS (S3) | Outbox + object storage tự host |
+| CI / deploy demo | GitHub Actions, Docker Compose | Build/test; không thay GitOps controller |
+| AI | Python adapter + LLM tool-calling | Draft-only; ADR 0009 |
+
+## Cấu trúc thư mục (tóm tắt)
 
 ```text
 nexora/
-  apps/dx-lab/          # Ứng dụng H-P-D-I tầng 2 (đích)
-  app/                  # UI + API adapters
-  platform/             # Ports/adapters tích hợp lõi DX-OS headless
-  contexts/             # M01–M04 (system, catalog, inventory, trading, …)
-  services/core-data/   # API dữ liệu/tệp headless (đích)
-  services/ai/          # AI01
-  composition/          # Wire ports giữa contexts
-  prisma/               # Prisma schema + Migrate (D03)
-  deploy/               # compose.yml, instances A/B/C, APISIX stubs
-  documents/
-    referents/          # Luật & nguồn chân lý cho Agent/DevOps
-    plans/              # Plan tổng quan theo module (hướng dẫn làm việc hiện tại)
-    phase-plan/         # Lưu trữ kế hoạch/gate Phase 00–13 + evidence (không còn lộ trình chờ)
-    nexora/             # Đề xuất dự án
+  apps/dx-lab/     # H-P-D-I (tầng 2)
+  app/             # UI + API adapters (tầng 3)
+  platform/        # Ports/adapters dùng chung
+  contexts/        # M01–M04
+  services/        # core-data, ai
+  prisma/          # Schema + migrations
+  deploy/          # Compose, instances A/B/C, gateway
+  documents/       # Referents, plans, guides, phase-plan (lưu trữ)
+  contracts/       # OpenAPI, events
 ```
 
-Luật import và schema: [documents/referents/FOLDER_STRUCTURE.md](./documents/referents/FOLDER_STRUCTURE.md).
-
-## Tài liệu
-
-| Tài liệu | Mục đích |
-| --- | --- |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Kiến trúc tổng thể |
-| [documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md](./documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md) | Hướng dẫn sản phẩm, USP, MVP, liên kết A↔B, lộ trình sau MVP |
-| [AGENTS.md](./AGENTS.md) | Hướng dẫn AI Agent khi code |
-| [CHANGELOG.md](./CHANGELOG.md) | Lịch sử thay đổi và trạng thái release |
-| [documents/referents/](./documents/referents/) | Nguồn chân lý, catalog module, coding rules, glossary, AC |
-| [documents/referents/OLP_2026_ALIGNMENT.md](./documents/referents/OLP_2026_ALIGNMENT.md) | Ràng buộc đề thi và hiện trạng chưa triển khai |
-| [documents/plans/](./documents/plans/) | Plan triển khai từng module — điểm vào khi làm tính năng mới |
-| [documents/phase-plan/](./documents/phase-plan/) | Lưu trữ Phase 00–13 (contract, fixture, gate, evidence); tham chiếu lịch sử, không phải hàng đợi thi công |
-| [documents/nexora/Nexora - NEU.OPUS5.5.md](./documents/nexora/Nexora%20-%20NEU.OPUS5.5.md) | Đề xuất đầy đủ (Chương 6 = MVP, Chương 7 = kiến trúc/stack) |
-| [.cursor/rules/](./.cursor/rules/) · [.cursor/skills/](./.cursor/skills/) | Rules & skills cho Cursor Agent |
-
-Tiêu chí nghiệm thu MVP (AC-01…AC-13): [documents/referents/ACCEPTANCE_MVP.md](./documents/referents/ACCEPTANCE_MVP.md).
+Chi tiết: [`documents/referents/FOLDER_STRUCTURE.md`](./documents/referents/FOLDER_STRUCTURE.md).
 
 ## Bắt đầu nhanh (clean install)
 
-Hướng dẫn này giả định máy/VM **không** có secret của tác giả, không dùng registry private, và chạy container bằng Compose với project name độc lập (không phụ thuộc đường dẫn checkout máy người viết). Chi tiết đầy đủ: [deploy/README.md](./deploy/README.md).
+Máy/VM không cần secret của tác giả; Compose dùng project name độc lập. Chi tiết: [`deploy/README.md`](./deploy/README.md).
 
-### Yêu cầu
+**Yêu cầu:** Node.js 22+ (LTS tương thích Next 16), `npm ci`, Docker Engine + Compose v2; RAM trống ≥ **8 GiB** (một instance) / ≥ **12 GiB** (A+B+C); ổ đĩa ≥ **20 GiB**.
 
-| Thành phần | Ghi chú |
-| --- | --- |
-| Node.js | LTS tương thích Next.js 16 (đã thử Node 22 / 24 trên máy demo) |
-| npm | Đi kèm Node; **chỉ** `npm ci` từ `package-lock.json` |
-| Docker Engine + Compose v2 | Build image từ Dockerfile trong repo; không cần image private |
-| RAM trống khuyến nghị | ≥ **8 GiB** free cho một instance A + apps; ≥ **12 GiB** nếu cố A+B+C song song. Máy demo hẹp (~1.5–2 GiB free với A) → chỉ một stack / tắt profile thừa |
-| Ổ đĩa | ≥ **20 GiB** trống (image build + ClamAV signatures) |
+> **Release:** bản nộp dùng tag **`v0.1.0`** (semver trong `package.json`) trên [Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora). Owner tạo GitHub Release + source `.tar.gz` sau khi PR merge `main`. Không dùng nhánh phase lịch sử làm nguồn chân lý nộp bài. Nếu trang Releases chưa có tag, clone `main` tạm thời và ghi rõ trong checklist.
 
-### Linux / macOS (Bash)
+### Linux / macOS
 
 ```bash
-git clone --branch phase-13 https://github.com/Olympic-2025-NEU/Nexora.git Nexora-clean
-cd Nexora-clean/nexora   # hoặc thư mục chứa package.json nếu monorepo layout khác
+git clone --branch v0.1.0 https://github.com/Olympic-NEU/Nexora.git Nexora-clean
+cd Nexora-clean   # thư mục chứa package.json (layout repo hiện tại)
 npm ci
 bash deploy/scripts/bootstrap.sh a
 docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps config -q
 docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps up -d --build
 bash deploy/scripts/smoke.sh a nexora-a
-# optional seed (dev fixtures): bash deploy/scripts/seed.sh a nexora-a
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-git clone --branch phase-13 https://github.com/Olympic-2025-NEU/Nexora.git Nexora-clean
-cd Nexora-clean\nexora
+git clone --branch v0.1.0 https://github.com/Olympic-NEU/Nexora.git Nexora-clean
+cd Nexora-clean
 npm ci
 ./deploy/scripts/bootstrap.ps1 a
 docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps config -q
 docker compose -f deploy/compose.yml --env-file deploy/instances/a.env -p nexora-a --profile apps up -d --build
-bash deploy/scripts/smoke.sh a nexora-a   # Git Bash / WSL; or use Docker Desktop bash
+bash deploy/scripts/smoke.sh a nexora-a   # Git Bash / WSL
 ```
 
-`bootstrap` tạo `deploy/instances/a.env` từ `a.env.example`, điền `CHANGE_ME_*`, **không** cần file secret có sẵn trên laptop tác giả. Migration chạy qua service `db-migrate` trước ERP. Không commit `.env`. Instance B/C: thay `a` → `b`/`c` và cổng trong env example (B gateway `19081`).
-
-**Chạy ngoài path máy tác giả:** dùng `-p nexora-a` (hoặc tên project bất kỳ) và checkout vào thư mục mới (`Nexora-clean`). Volume/network gắn theo project name, không hard-code `E:\Working\…`.
-
-### Chỉ UI scaffold (không Compose)
-
-```bash
-npm ci
-npm run dev
-```
-
-Mở [http://localhost:3000](http://localhost:3000).
-
-### Lỗi thường gặp
-
-| Triệu chứng | Cách xử lý |
-| --- | --- |
-| Port `19080` đã chiếm | Đổi `GATEWAY_HTTP_PORT` / `PUBLIC_BASE_URL` / OIDC redirect trong `a.env`, rồi `bootstrap` validate lại |
-| OOM / Docker kill khi build hoặc up A+B+C | Chỉ một instance; bỏ `--profile dxlab`/`ai` nếu cần; xem [known-limitations.md](./documents/phase-plan/evidence/known-limitations.md) |
-| `docker compose` unknown | Cài Compose plugin; fallback CLI image trong [deploy/README.md](./deploy/README.md) |
-| Smoke fail khi service còn starting | Đợi healthy rồi chạy lại `smoke.sh` |
-| Muốn reset an toàn | `docker compose … down` (giữ volume) hoặc theo [backup-restore.md](./deploy/backup-restore.md); không xóa volume production |
-
-### Scripts
+`bootstrap` tạo `deploy/instances/a.env` từ example và điền `CHANGE_ME_*`. Không commit `.env`.
 
 | Lệnh | Việc |
 | --- | --- |
 | `npm ci` | Cài đúng lockfile |
-| `npm run dev` / `build` / `start` / `lint` | Dev / production / lint |
-| `npm test` | Gate unit/contract/security checks (không thay smoke Compose) |
+| `npm run lint` / `typecheck` / `test` | Gate chất lượng |
+| `npm run check:spdx` / `check:licenses` | SPDX + inventory phụ thuộc |
 
-## Trạng thái hiện tại
+## Tài liệu
 
-Stack Compose (PostgreSQL, Keycloak, APISIX, Flowable, SeaweedFS, ERP, core-data, worker, DX-Lab, AI) và nghiệp vụ MVP đã có trên nhánh release `phase-13` (và các nhánh sản phẩm tiếp theo). **Không còn lộ trình phase mở:** không đợi `Pxx-Tyy`, không tạo file `*-PLAN.md` root theo task phase, không chặn công việc vì “phase trước chưa Done”. Làm việc theo module (`documents/plans/`), BRD/SRS và nhu cầu sản phẩm. Evidence/gate cũ và khoảng trống trung thực: [known-limitations.md](./documents/phase-plan/evidence/known-limitations.md), [phase-plan (lưu trữ)](./documents/phase-plan/README.md).
+| Tài liệu | Mục đích |
+| --- | --- |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Kiến trúc & lý do stack |
+| [ROADMAP.md](./ROADMAP.md) | Lộ trình R0–R10 |
+| [TRUST-AND-LIMITS](./documents/guides/TRUST-AND-LIMITS.md) | Tin cậy & giới hạn chống giả mạo |
+| [EVENT-MODEL-AND-EPCIS](./documents/guides/EVENT-MODEL-AND-EPCIS.md) | Mô hình sự kiện & ánh xạ EPCIS |
+| [VALUE-AND-MARKET](./documents/guides/VALUE-AND-MARKET.md) | Giá trị / thị trường ngách |
+| [DEMO-SCRIPT](./documents/guides/DEMO-SCRIPT.md) | Kịch bản trình diễn |
+| [NEXORA-PRODUCT-AND-CONNECT-GUIDE](./documents/guides/NEXORA-PRODUCT-AND-CONNECT-GUIDE.md) | Hướng dẫn sản phẩm & liên kết A↔B |
+| [OLP_2026_ALIGNMENT](./documents/referents/OLP_2026_ALIGNMENT.md) | Đối chiếu đề thi + bốn nguyên lý |
+| [ACCEPTANCE_MVP](./documents/referents/ACCEPTANCE_MVP.md) | AC-01…AC-13 |
+| [Demo 15p runbook](./documents/demo/runbook.md) | Timeline chung kết + video fallback |
+| [Release v0.1.0](./documents/submission/RELEASE-v0.1.0.md) | Quy trình tag + GitHub Release (owner) |
+| [CHANGELOG.md](./CHANGELOG.md) | Lịch sử thay đổi |
+| [Issues](https://github.com/Olympic-NEU/Nexora/issues) | Bug tracker |
 
 ## Giấy phép
 
-Dự án áp dụng **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`); xem [LICENSE](./LICENSE) và [NOTICE](./NOTICE). `package.json` khai báo `"license": "AGPL-3.0-only"`. `private: true` chỉ ngăn phát hành gói npm, không xác nhận quyền truy cập công khai của kho Git.
+**GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`): [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE). `package.json` có `"license": "AGPL-3.0-only"`. Trường `"private": true` chỉ ngăn publish npm — **không** mô tả quyền truy cập kho Git (kho dự thi là public trên GitHub).
 
-**Source offer (AGPL network use):** mã nguồn tương ứng phiên bản đang chạy được cung cấp tại [https://github.com/Olympic-2025-NEU/Nexora](https://github.com/Olympic-2025-NEU/Nexora) (clone nhánh/tag trùng commit deploy), kèm `LICENSE`, `NOTICE`, và inventory SPDX/npm trong `documents/phase-plan/evidence/`. SPDX trên mã tự viết và inventory third-party được kiểm bằng `npm run check:spdx` và `npm run check:licenses`.
+**Source offer (AGPL network use):** mã nguồn tương ứng phiên bản đang chạy tại [https://github.com/Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora) (tag/commit trùng bản deploy), kèm `LICENSE`, `NOTICE`, và inventory SPDX/npm trong `documents/phase-plan/evidence/`.
+
+## Phụ lục nội bộ
+
+Hồ sơ Phase 00–13 (evidence/gate): [`documents/phase-plan/README.md`](./documents/phase-plan/README.md). Hướng dẫn Agent: [`AGENTS.md`](./AGENTS.md).

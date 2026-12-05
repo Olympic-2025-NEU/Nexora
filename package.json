@@ -16,6 +16,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
+    "seed:demo": "node deploy/scripts/seed-demo.mjs",
     "check:spdx": "node scripts/check-spdx.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
@@ -88,6 +89,7 @@
     "react": "19.3.0",
     "react-day-picker": "^10.0.2",
     "react-dom": "19.3.0",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {

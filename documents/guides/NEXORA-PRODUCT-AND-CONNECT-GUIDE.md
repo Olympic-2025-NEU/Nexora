@@ -19,7 +19,7 @@ Nguồn chân lý khi mâu thuẫn: [`documents/referents/SOURCE_OF_TRUTH.md`](.
 
 ## 1. Nexora là gì
 
-**Nexora** là ERP nguồn mở, self-hosted, tích hợp truy xuất nguồn gốc sản phẩm/lô và liên thông chuỗi cung ứng giữa các doanh nghiệp vận hành **độc lập**.
+**Nexora** là nền tảng mã nguồn mở **truy xuất nguồn gốc liên doanh nghiệp**: self-hosted, mỗi bên giữ database riêng, trao đổi sự kiện có xác thực; quản lý sản phẩm/lô/kho/chứng từ là nguồn sinh dữ liệu truy xuất (không định vị như ERP đầy đủ).
 
 | Nguyên tắc | Ý nghĩa |
 | --- | --- |
@@ -37,12 +37,12 @@ Kiến trúc đích: Modular Monolith (Next.js) + DDD trên lõi DX-OS headless 
 
 USP tổng thể (theo đề xuất Chương 1 / 3):
 
-> **Nền tảng ERP nguồn mở triển khai độc lập tại mỗi doanh nghiệp, tích hợp truy xuất nguồn gốc vào nghiệp vụ quản trị hàng hóa, và liên thông chuỗi cung ứng phân tán bằng trao đổi sự kiện có kiểm soát — kết hợp quy trình phê duyệt và AI hỗ trợ (không tự quyết định).**
+> **Nền tảng mã nguồn mở triển khai độc lập tại mỗi doanh nghiệp: truy xuất nguồn gốc gắn chứng từ hàng hóa, liên thông chuỗi cung ứng bằng sự kiện có kiểm soát — kèm phê duyệt quy trình và AI hỗ trợ (không tự quyết định).**
 
 | Trụ cột USP | Nói ngắn |
 | --- | --- |
 | Open-source & self-hosted | Mã nguồn công khai (AGPL-3.0-only), DN tự host, tự tùy biến |
-| Traceability-native ERP | Truy xuất không tách khỏi ERP; gắn lô/chứng từ/tồn |
+| Traceability gắn nghiệp vụ | Truy xuất không tách khỏi chứng từ/lô/tồn |
 | Federated supply-chain | A↔B↔C qua API; mỗi bên giữ data; nhận message ≠ đã nhận đủ hàng |
 | Process-driven control | Draft → duyệt (Flowable) → confirm; SoD; audit/outbox |
 | Evidence-based AI | Tool gọi API đã phân quyền; Draft only; không confirm thay người |
@@ -428,7 +428,7 @@ In hoặc chiếu bảng này; đánh dấu khi demo:
 
 ### 7.6. Script nói mẫu (điều phối viên)
 
-> “Nexora không phải một app bán hàng đơn lẻ. Đây là **ERP mỗi doanh nghiệp tự chạy**, nhưng các DN có thể **liên thông lô hàng** giống chuỗi cung ứng thật.  
+> “Nexora không phải một app bán hàng đơn lẻ. Đây là **nền tảng mỗi doanh nghiệp tự chạy và giữ DB riêng**, nhưng các DN có thể **liên thông lô hàng** giống chuỗi cung ứng thật.  
 > Hôm nay Công ty A xuất một lô sang Công ty B. Các bạn sẽ thấy: lập phiếu → duyệt → xuất → bên kia nhận và đối chiếu.  
 > Điểm then chốt: **hai database tách biệt**; chỉ trao đổi thông tin được phép qua kết nối đã thống nhất.  
 > AI nếu có chỉ hỗ trợ tìm hiểu hoặc soạn nháp — **người vẫn là người quyết định**.”
@@ -497,7 +497,7 @@ Nguyên tắc giữ nguyên sau MVP: self-hosted single-org; federation không D
 
 ## Tóm tắt một trang
 
-1. **USP:** ERP OSS self-hosted + truy xuất gắn nghiệp vụ + federation có kiểm soát + duyệt quy trình + AI draft-only.  
+1. **USP:** OSS self-hosted + Private DB + truy xuất gắn nghiệp vụ + federation có kiểm soát + duyệt quy trình + AI draft-only.  
 2. **MVP:** M01–M04 + AI01 cơ bản; đạt AC-01…AC-13 và ràng buộc OLP lõi headless.  
 3. **Kết nối A↔B:** hai stack → M2M/UI link → URL worker-reachable + trust id khớp → Kiểm tra liên kết.  
 4. **Xuất sang B:** duyệt → confirm A → outbox delivered → **Receivings/create** trên B → confirm nhận.  

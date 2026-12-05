@@ -198,6 +198,8 @@ export function projectVariantUom(row: ProductVariantUomRecord) {
     uomId: row.uomId,
     isStockKeeping: row.isStockKeeping,
     factorToStockUom: row.factorToStockUom,
+    code: row.code ?? null,
+    name: row.name ?? null,
   };
 }
 
@@ -242,6 +244,9 @@ export function projectBatch(batch: BatchRecord) {
     supplierLotCode: batch.supplierLotCode,
     ...(batch.manufacturedOn ? { manufacturedOn: batch.manufacturedOn } : {}),
     ...(batch.expiresOn ? { expiresOn: batch.expiresOn } : {}),
+    ...(batch.productName ? { productName: batch.productName } : {}),
+    ...(batch.variantSku !== undefined ? { variantSku: batch.variantSku } : {}),
+    ...(batch.variantBarcode !== undefined ? { variantBarcode: batch.variantBarcode } : {}),
     version: batch.version,
   };
 }

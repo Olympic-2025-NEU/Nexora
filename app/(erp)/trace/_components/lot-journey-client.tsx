@@ -67,7 +67,16 @@ function enterpriseRoute(graph: Graph, batchId: string, documentId: string) {
   return stops.reverse();
 }
 
-export function LotJourneyClient({ batchId, documentId }: { batchId: string; documentId: string }) {
+export function LotJourneyClient({
+  batchId,
+  documentId,
+  compact = false,
+}: {
+  batchId: string;
+  documentId: string;
+  /** Flatten chrome when embedded in a modal. */
+  compact?: boolean;
+}) {
   const [graph, setGraph] = useState<Graph | null>(null);
   const [lot, setLot] = useState<Lot | null>(null);
   const [error, setError] = useState("");
@@ -124,28 +133,38 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
   const linkedIds = new Set(graph?.edges.flatMap((edge) =>
     [edge.fromEventId, ...(edge.toEventId ? [edge.toEventId] : [])]) ?? []);
 
-  return <section id="hanh-trinh-lo" className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7" aria-label="Hành trình lô hàng">
+  return <section
+    id="hanh-trinh-lo"
+    className={
+      compact
+        ? "space-y-4"
+        : "mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
+    }
+    aria-label="Hành trình lô hàng"
+  >
+    {compact ? null : (
     <div className="flex items-start gap-3"><div className="rounded-xl bg-blue-50 p-2.5 text-blue-700 dark:bg-blue-950 dark:text-blue-200"><Route className="h-5 w-5" /></div>
       <div><h2 className="text-xl font-semibold">Hành trình của lô</h2>
         <p className="mt-1 text-sm text-muted-foreground">Sắp xếp từ nguồn sớm nhất đã ghi nhận đến các bước tiếp theo.</p></div></div>
-    {lot && <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/30">
-      <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-200">Nguồn nhập của lô tại đơn vị này</p>
-      <p className="mt-1 font-semibold">{lot.sourceName}</p>
+    )}
+    {lot && <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50/80 p-4 dark:border-sky-900 dark:bg-sky-950/30">
+      <p className="text-xs font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-200">Nguồn nhập của lô tại đơn vị này</p>
+      <p className="mt-1 font-semibold text-foreground">{lot.sourceName}</p>
       <p className="mt-1 text-sm text-muted-foreground">{lot.productName} · lô {lot.localCode}
         {lot.supplierLotCode ? ` · mã lô phía nguồn ${lot.supplierLotCode}` : ""}</p>
     </div>}
     {loading && <p role="status" className="mt-6 text-sm text-muted-foreground">Đang ghép các bước hành trình…</p>}
-    {error && <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {error && <p role="alert" className="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
     {graph && <>
-      <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-950/20">
-        <h3 className="font-semibold">Đường đi giữa các doanh nghiệp</h3>
+      <div className="mt-6 rounded-xl border border-sky-200/80 bg-sky-50/40 p-4 dark:border-sky-900 dark:bg-sky-950/20">
+        <h3 className="font-semibold text-foreground">Đường đi giữa các doanh nghiệp</h3>
         {route.length ? <>
           <ol className="mt-3 flex flex-wrap items-center gap-2" aria-label="Thứ tự doanh nghiệp đã giữ lô">
             {route.map((stop, index) => <li key={`${stop.issuer}-${index}`} className="flex items-center gap-2">
-              {index > 0 && <span aria-hidden="true" className="text-blue-600">→</span>}
+              {index > 0 && <span aria-hidden="true" className="text-sky-600 dark:text-sky-400">→</span>}
               <span className={`rounded-lg border px-3 py-2 text-sm font-medium ${stop.missing
-                ? "border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
-                : "border-blue-200 bg-background text-foreground dark:border-blue-800"}`}>
+                ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                : "border-sky-200 bg-background text-foreground dark:border-sky-800"}`}>
                 {graph.participantNames[stop.issuer] ?? "Đơn vị chưa rõ tên"}
                 {stop.missing ? " · chờ đối chiếu" : ""}
               </span>
@@ -160,16 +179,16 @@ export function LotJourneyClient({ batchId, documentId }: { batchId: string; doc
           </p>}
         </> : <p className="mt-2 text-sm text-muted-foreground">Chưa có dữ liệu đường đi cho lô đang xem.</p>}
       </div>
-      <h3 className="mt-7 font-semibold">Chi tiết các sự kiện truy xuất</h3>
-      <ol className="relative mt-6 ml-3 border-l-2 border-blue-100 pl-7 dark:border-blue-900">
+      <h3 className="mt-7 font-semibold text-foreground">Chi tiết các sự kiện truy xuất</h3>
+      <ol className="relative mt-6 ml-3 border-l-2 border-sky-200 pl-7 dark:border-sky-900">
         {nodes.map((node, index) => <li key={node.eventId} className="relative pb-7 last:pb-0">
-          <span className="absolute -left-[2.32rem] top-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-blue-200 bg-card text-[10px] font-semibold text-blue-700 dark:border-blue-800 dark:text-blue-200">{index + 1}</span>
+          <span className="absolute -left-[2.32rem] top-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-sky-300 bg-card text-[10px] font-semibold text-sky-700 dark:border-sky-700 dark:text-sky-200">{index + 1}</span>
           <div className="rounded-xl border border-border bg-background p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="font-semibold">{eventNames[node.eventType] ?? "Bước truy xuất"}</p>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${node.verificationState === "local_verified"
-                ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
-                : "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>
+              <p className="font-semibold text-foreground">{eventNames[node.eventType] ?? "Bước truy xuất"}</p>
+              <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${node.verificationState === "local_verified"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>
                 {node.verificationState === "local_verified" ? "Chứng từ tại đơn vị" : "Thông tin từ đối tác"}</span>
             </div>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><Clock3 className="h-4 w-4" aria-hidden="true" />

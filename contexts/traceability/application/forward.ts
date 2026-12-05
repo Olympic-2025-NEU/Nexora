@@ -14,7 +14,8 @@ export type ImpactLine = { eventId: string; sourceDocumentId: string; sourceLine
   uomCode?: string;
   verificationState: "confirmed" | "partner_asserted";
   sourceIssueLineId?: string; sentQuantity?: string; actualQuantity?: string;
-  partner?: { id?: string; issuerInstanceId: string } };
+  sourceDocumentNumber?: string;
+  partner?: { id?: string; issuerInstanceId: string; code?: string; displayName?: string } };
 export type ForwardPort = {
   batchExists(batchId: string): Promise<boolean>;
   roots(batchId: string, asOf: Date): Promise<ForwardEvent[]>;
