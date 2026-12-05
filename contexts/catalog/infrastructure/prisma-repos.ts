@@ -850,6 +850,7 @@ export function createCatalogRepos(db: Db) {
     async listVariantUoms(variantId: string): Promise<ProductVariantUomRecord[]> {
       const rows = await db.productVariantUom.findMany({
         where: { productVariantId: variantId },
+        include: { uom: { select: { code: true, name: true } } },
       });
       return rows.map((r) => ({
         id: r.id,
@@ -857,6 +858,8 @@ export function createCatalogRepos(db: Db) {
         uomId: r.uomId,
         isStockKeeping: r.isStockKeeping,
         factorToStockUom: r.factorToStockUom.toFixed(),
+        code: r.uom?.code ?? null,
+        name: r.uom?.name ?? null,
       }));
     },
 

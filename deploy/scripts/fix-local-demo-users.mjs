@@ -3,8 +3,9 @@
  * Local-only: clear CONFIGURE_TOTP + set non-temporary passwords for demo users
  * so /auth/dev-token password grant works without an OTP enrollment step.
  *
- * Usage (from repo root, host-side Keycloak port):
- *   node --env-file=deploy/instances/b.env deploy/scripts/fix-local-demo-users.mjs
+ * Usage (from repo root; pass the instance env — PowerShell $envFile is often empty):
+ *   $env:DEMO_ONLY='true'; node deploy/scripts/fix-local-demo-users.mjs deploy/instances/a.env
+ *   $env:DEMO_ONLY='true'; node deploy/scripts/fix-local-demo-users.mjs deploy/instances/b.env
  *
  * Requires DEMO_ONLY=true. Never use against non-demo realms.
  */
@@ -18,8 +19,14 @@ if (process.env.DEMO_ONLY !== "true") {
 }
 
 const envFile = process.argv[2];
+if (!envFile && !process.env.KC_BOOTSTRAP_ADMIN_PASSWORD) {
+  console.error(
+    "Usage: DEMO_ONLY=true node deploy/scripts/fix-local-demo-users.mjs deploy/instances/<a|b|c>.env",
+  );
+  process.exit(1);
+}
 const env = envFile
-  ? parseEnv(readFileSync(resolve(envFile), "utf8"))
+  ? parseEnv(readFileSync(resolve(envFile), "utf8").replace(/^\uFEFF/, ""))
   : process.env;
 
 const hostPort = env.KEYCLOAK_HOST_PORT || "18080";
@@ -27,17 +34,27 @@ const base = `http://127.0.0.1:${hostPort}`;
 const realm = "nexora";
 
 async function adminToken() {
+  const username = env.KC_BOOTSTRAP_ADMIN_USERNAME;
+  const password = env.KC_BOOTSTRAP_ADMIN_PASSWORD;
+  if (!username || !password) {
+    throw new Error("Missing KC_BOOTSTRAP_ADMIN_USERNAME/PASSWORD (pass instance .env path)");
+  }
   const response = await fetch(`${base}/realms/master/protocol/openid-connect/token`, {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "password",
       client_id: "admin-cli",
-      username: env.KC_BOOTSTRAP_ADMIN_USERNAME,
-      password: env.KC_BOOTSTRAP_ADMIN_PASSWORD,
+      username,
+      password,
     }),
   });
   const json = await response.json();
-  if (!json.access_token) throw new Error(`admin token failed: ${JSON.stringify(json)}`);
+  if (!json.access_token) {
+    throw new Error(
+      `admin token failed on ${base} as ${username}: ${JSON.stringify(json)}` +
+        " — check KEYCLOAK_HOST_PORT and KC_BOOTSTRAP_ADMIN_* in the instance env",
+    );
+  }
   return json.access_token;
 }
 

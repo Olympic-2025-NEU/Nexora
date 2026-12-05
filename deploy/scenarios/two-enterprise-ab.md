@@ -5,7 +5,8 @@
 **Không dùng:** Instance C trong kịch bản này (C chỉ cần cho G09 A→B→C).
 
 **Tutorial tay (bật stack → liên kết → một vòng A→B):** [`tutorial-ab-connect.md`](./tutorial-ab-connect.md).  
-**Hàng hoá chi tiết (G0–G8, số tồn, checklist):** [`ab-goods-flows.md`](./ab-goods-flows.md) · script `deploy/scripts/journey-ab-goods.mjs`.
+**Hàng hoá chi tiết (G0–G8, số tồn, checklist):** [`ab-goods-flows.md`](./ab-goods-flows.md) · script `deploy/scripts/journey-ab-goods.mjs`.  
+**Nguồn nhập & sơ đồ đường đi lô (`/trace`):** [`trace-origin-journey.md`](./trace-origin-journey.md).
 
 ## 0. Bản đồ instance & cổng
 

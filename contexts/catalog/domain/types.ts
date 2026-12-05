@@ -96,6 +96,9 @@ export type ProductVariantUomRecord = {
   uomId: string;
   isStockKeeping: boolean;
   factorToStockUom: string;
+  /** Joined from uom master when listing variant UOMs. */
+  code?: string | null;
+  name?: string | null;
 };
 
 export type PriceListRecord = {

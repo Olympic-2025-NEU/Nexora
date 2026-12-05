@@ -17,6 +17,11 @@ type PortalView = {
     originSummary: string | null;
     expiresOn: string | null;
     safetyStatus: "normal" | "investigating" | "quarantined" | "recalled";
+    report: {
+      code: string;
+      status: "submitted" | "investigating" | "resolved" | "rejected";
+      updatedAt: string;
+    } | null;
     journey: { state: string; gaps: string[]; steps: {
       type: string; occurredAt: string; verificationState: string }[] } | null;
     custodyRoute: string[];

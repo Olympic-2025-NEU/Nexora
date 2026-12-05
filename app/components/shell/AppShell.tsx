@@ -19,6 +19,7 @@ import {
 import { AssistantChatbox } from "./AssistantChatbox";
 import { MobileDrawer } from "./MobileDrawer";
 import { SystemHeader } from "./SystemHeader";
+import { Toaster } from "sonner";
 import { APP_NAV, filterNavByRoles } from "./nav-config";
 
 function WorkspaceLoading() {
@@ -204,6 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <AssistantChatbox />
+      <Toaster position="top-right" richColors closeButton />
     </div>
   );
 }

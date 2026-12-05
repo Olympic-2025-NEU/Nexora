@@ -9,6 +9,7 @@ import { ListFilters, type FilterField } from "@/app/components/ui/list-filters"
 import { PageHeader } from "@/app/components/ui/page-header";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
+import { useRefreshOnFocus } from "@/app/lib/use-refresh-on-focus";
 
 type InboundRow = {
   id: string;
@@ -21,11 +22,20 @@ type InboundRow = {
   href: string;
 };
 
+type PendingLot = {
+  quantity: string;
+  unit: string;
+  display?: {
+    uomName?: string | null;
+    uomCode?: string | null;
+  };
+};
+
 type PendingAnnouncement = {
   messageId: string;
   issuerInstanceId: string;
   sourceDocument: { id: string };
-  lots: { quantity: string; unit: string }[];
+  lots: PendingLot[];
   receivingStatus?: string;
   partnerDisplayName?: string | null;
   partnerCode?: string | null;
@@ -57,9 +67,17 @@ function statusLabel(status: string, t: (key: string) => string): string {
   return status;
 }
 
-function sentQtyLabel(lots: PendingAnnouncement["lots"]): string {
+function lotUnitLabel(lot: PendingLot, t: (key: string) => string): string {
+  const named = lot.display?.uomName?.trim() || lot.display?.uomCode?.trim();
+  if (named) return named;
+  if (lot.unit === "KG") return t("inbound.unitKg");
+  if (lot.unit === "L") return t("inbound.unitLitre");
+  return t("inbound.unitCount");
+}
+
+function sentQtyLabel(lots: PendingAnnouncement["lots"], t: (key: string) => string): string {
   if (!lots.length) return "—";
-  return lots.map((lot) => `${lot.quantity} ${lot.unit}`).join(", ");
+  return lots.map((lot) => `${lot.quantity} ${lotUnitLabel(lot, t)}`).join(", ");
 }
 
 export function InboundIndexClient() {
@@ -159,11 +177,15 @@ export function InboundIndexClient() {
     };
   }, [load, loadPending]);
 
+  useRefreshOnFocus(() => {
+    void load();
+    void loadPending();
+  });
+
   return (
-    <section className="w-full space-y-6">
+    <section className="w-full space-y-4">
       <PageHeader
         title={t("inbound.title")}
-        description={t("inbound.hint")}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" asChild>
@@ -185,38 +207,48 @@ export function InboundIndexClient() {
         }
       />
 
-      <section className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <section className="w-full space-y-2">
         <div>
-          <h2 className="text-base font-semibold">{t("inbound.pendingTitle")}</h2>
-          <p className="text-sm text-muted-foreground">{t("inbound.pendingHint")}</p>
+          <h2 className="text-sm font-semibold">{t("inbound.pendingTitle")}</h2>
+          <p className="text-xs text-muted-foreground">{t("inbound.pendingHint")}</p>
         </div>
         {pendingError ? <p className="text-sm text-destructive">{pendingError}</p> : null}
         {pendingLoading ? (
           <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>
         ) : pending.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("inbound.pendingEmpty")}</p>
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            {t("inbound.pendingEmpty")}
+          </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[36rem] text-left text-sm">
+          <div className="w-full overflow-x-auto rounded-lg border border-border">
+            <table className="w-full table-fixed text-left text-sm">
+              <colgroup>
+                <col className="w-[28%]" />
+                <col className="w-[28%]" />
+                <col className="w-[22%]" />
+                <col className="w-[22%]" />
+              </colgroup>
               <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">{t("inbound.colCounterparty")}</th>
-                  <th className="px-3 py-2.5 font-medium">{t("inbound.colTransfer")}</th>
-                  <th className="px-3 py-2.5 font-medium">{t("inbound.sentQty")}</th>
-                  <th className="px-3 py-2.5 font-medium">{t("inbound.colAction")}</th>
+                  <th className="px-3 py-2 font-medium">{t("inbound.colCounterparty")}</th>
+                  <th className="px-3 py-2 font-medium">{t("inbound.colTransfer")}</th>
+                  <th className="px-3 py-2 font-medium">{t("inbound.sentQty")}</th>
+                  <th className="px-3 py-2 font-medium">{t("inbound.colAction")}</th>
                 </tr>
               </thead>
               <tbody>
                 {pending.map((row) => (
-                  <tr key={row.messageId} className="border-b border-border/70">
-                    <td className="px-3 py-2.5">
+                  <tr key={row.messageId} className="border-b border-border/70 last:border-0">
+                    <td className="px-3 py-2.5 align-middle">
                       {row.partnerDisplayName || row.partnerCode || row.issuerInstanceId}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
-                      {row.sourceDocument.id}
+                    <td className="px-3 py-2.5 align-middle font-mono text-xs text-muted-foreground">
+                      {row.sourceDocument.id.slice(0, 8)}
                     </td>
-                    <td className="px-3 py-2.5">{sentQtyLabel(row.lots)}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-2.5 align-middle tabular-nums">
+                      {sentQtyLabel(row.lots, t)}
+                    </td>
+                    <td className="px-3 py-2.5 align-middle">
                       <Button type="button" size="sm" asChild>
                         <Link
                           href={`/trading/inbound/new?kind=nexora&messageId=${encodeURIComponent(row.messageId)}`}

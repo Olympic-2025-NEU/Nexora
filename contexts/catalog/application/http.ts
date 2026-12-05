@@ -198,6 +198,8 @@ export function projectVariantUom(row: ProductVariantUomRecord) {
     uomId: row.uomId,
     isStockKeeping: row.isStockKeeping,
     factorToStockUom: row.factorToStockUom,
+    code: row.code ?? null,
+    name: row.name ?? null,
   };
 }
 

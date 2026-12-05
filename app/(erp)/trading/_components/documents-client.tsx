@@ -408,7 +408,7 @@ export function DocumentsClient({ kind, id, creating = false }: { kind: Kind; id
         <p className="text-sm">
           <Link
             className="underline"
-            href={`/trading/partner-outbound?issueId=${encodeURIComponent(selected.id)}`}
+            href={`/trading/partner-outbound/${encodeURIComponent(selected.id)}`}
           >
             {t("trading.partnerOutboundContinueWizard")}
           </Link>
@@ -454,7 +454,7 @@ export function DocumentsClient({ kind, id, creating = false }: { kind: Kind; id
         && transferEligible && <section className="space-y-2 rounded-lg border border-primary/40 bg-muted/30 p-4">
           <h2 className="font-semibold">{t("trading.issueNextStep")}</h2>
           <p className="text-sm">{t("trading.issueNextStepHint")}</p>
-          <Button asChild><Link href={`/trading/partner-outbound?issueId=${encodeURIComponent(selected.id)}`}>
+          <Button asChild><Link href={`/trading/partner-outbound/${encodeURIComponent(selected.id)}`}>
             {t("trading.partnerOutboundRecipient")}
           </Link></Button>
         </section>}

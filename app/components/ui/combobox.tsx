@@ -139,13 +139,15 @@ export function Combobox({
                 )}
                 onClick={() => pick("")}
               >
-                <Check
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    value === "" ? "opacity-100" : "opacity-0",
-                  )}
-                />
-                <span className="truncate text-muted-foreground">{emptyLabel}</span>
+                <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
+                  <Check
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      value === "" ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{emptyLabel}</span>
               </button>
             </li>
           ) : null}
@@ -166,12 +168,14 @@ export function Combobox({
                     )}
                     onClick={() => pick(option.value)}
                   >
-                    <Check
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        active ? "opacity-100" : "opacity-0",
-                      )}
-                    />
+                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
+                      <Check
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          active ? "opacity-100" : "opacity-0",
+                        )}
+                      />
+                    </span>
                     <span className="min-w-0 flex-1 truncate">{option.label}</span>
                     {option.keywords ? (
                       <span className="shrink-0 font-mono text-[11px] text-muted-foreground">

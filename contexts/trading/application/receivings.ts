@@ -79,8 +79,22 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
     return Promise.all(message.lots.map(async (lot) => {
       const local = await ctx.tx.batch.findUnique({
         where: { inboundSourceKey: inboundSourceKey(message, lot) },
-        include: { product: { select: { id: true, name: true } }, variant: { select: { id: true, sku: true } } },
+        include: {
+          product: { select: { id: true, name: true } },
+          variant: {
+            select: {
+              id: true,
+              sku: true,
+              uoms: {
+                where: { isStockKeeping: true },
+                take: 1,
+                include: { uom: { select: { code: true, name: true, kind: true } } },
+              },
+            },
+          },
+        },
       });
+      const stockUom = local?.variant.uoms[0]?.uom;
       return {
         ...lot,
         productSnapshot: lot.productSnapshot ?? (local
@@ -95,6 +109,8 @@ export function createReceivingService(ports: ReceivingPorts, instanceId: string
             || null,
           localProductId: local?.productId ?? null,
           localBatchId: local?.id ?? null,
+          uomName: stockUom?.name ?? null,
+          uomCode: stockUom?.code ?? null,
         },
       };
     }));

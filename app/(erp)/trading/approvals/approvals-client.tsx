@@ -8,6 +8,8 @@ import { Input } from "@/app/components/ui/input";
 import { PageHeader } from "@/app/components/ui/page-header";
 import { adminApi } from "@/app/lib/admin-api";
 import { useT } from "@/app/i18n/LocaleProvider";
+import { toastError, toastSuccess } from "@/app/lib/toast";
+import { useRefreshOnFocus } from "@/app/lib/use-refresh-on-focus";
 
 type ApprovalLineSummary = {
   lineNo: number;
@@ -44,7 +46,6 @@ export function ApprovalsClient() {
   const t = useT();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [waiting, setWaiting] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -59,12 +60,23 @@ export function ApprovalsClient() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) void refresh().catch((cause: Error) => setError(cause.message));
+      if (active) {
+        void refresh().catch((cause: Error) => {
+          setError(cause.message);
+          toastError(cause.message);
+        });
+      }
     });
     return () => {
       active = false;
     };
   }, [refresh]);
+
+  useRefreshOnFocus(() =>
+    refresh().catch((cause: Error) => {
+      setError(cause.message);
+    }),
+  );
 
   async function decide(task: Task, decision: "approve" | "reject") {
     setBusy(task.approvalRequestId);
@@ -87,13 +99,18 @@ export function ApprovalsClient() {
       if (!response.ok) {
         throw new Error((await response.json()).error ?? t("admin.loadFailed"));
       }
-      setWaiting((current) => ({
-        ...current,
-        [task.approvalRequestId]: t("trading.approvalsWaiting"),
-      }));
+      toastSuccess(
+        `${
+          decision === "approve"
+            ? t("trading.approvalsToastApproved")
+            : t("trading.approvalsToastRejected")
+        }: ${task.documentNumber}`,
+      );
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("admin.loadFailed"));
+      const message = cause instanceof Error ? cause.message : t("admin.loadFailed");
+      setError(message);
+      toastError(message);
     } finally {
       setBusy("");
     }
@@ -114,7 +131,12 @@ export function ApprovalsClient() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => void refresh().catch((cause: Error) => setError(cause.message))}
+              onClick={() =>
+                void refresh().catch((cause: Error) => {
+                  setError(cause.message);
+                  toastError(cause.message);
+                })
+              }
             >
               {t("trading.approvalsReload")}
             </Button>
@@ -126,35 +148,24 @@ export function ApprovalsClient() {
           {error}
         </p>
       ) : null}
-      {Object.entries(waiting).map(([id, state]) => (
-        <p role="status" key={id} className="text-sm">
-          {state} ·{" "}
-          <Link
-            className="underline"
-            href={`/trading/issues/${tasks.find((task) => task.approvalRequestId === id)?.documentId ?? ""}`}
-          >
-            {t("trading.approvalsViewIssue")}
-          </Link>
-        </p>
-      ))}
       {!tasks.length ? (
         <p className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">
           {t("trading.approvalsEmpty")}
         </p>
       ) : null}
-      <ul className="space-y-4">
+      <ul className="w-full space-y-4">
         {tasks.map((task) => {
           const purpose = purposeLabel(task.issuePurpose, t);
           return (
             <li
               key={task.approvalRequestId}
-              className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-sm"
+              className="w-full space-y-4 rounded-lg border border-border bg-card p-5 shadow-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
                     className="text-base font-semibold text-primary hover:underline"
-                    href={`/trading/issues/${task.documentId}`}
+                    href={`/trading/partner-outbound/${task.documentId}`}
                   >
                     {task.documentNumber}
                   </Link>
@@ -177,8 +188,8 @@ export function ApprovalsClient() {
               </p>
 
               {task.linesSummary?.length ? (
-                <div className="overflow-x-auto rounded-md border border-border">
-                  <table className="w-full text-left text-xs">
+                <div className="w-full overflow-x-auto rounded-md border border-border">
+                  <table className="w-full table-fixed text-left text-xs">
                     <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2 font-medium">{t("inventory.colWarehouse")}</th>
@@ -220,22 +231,20 @@ export function ApprovalsClient() {
                 />
               </label>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
-                  disabled={!!busy || !!waiting[task.approvalRequestId]}
+                  disabled={!!busy}
                   onClick={() => void decide(task, "approve")}
                 >
-                  {t("trading.approvalsApprove")}
+                  {busy === task.approvalRequestId
+                    ? t("admin.loading")
+                    : t("trading.approvalsApprove")}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={
-                    !!busy ||
-                    !!waiting[task.approvalRequestId] ||
-                    !notes[task.approvalRequestId]?.trim()
-                  }
+                  disabled={!!busy || !notes[task.approvalRequestId]?.trim()}
                   onClick={() => void decide(task, "reject")}
                 >
                   {t("trading.approvalsReject")}
