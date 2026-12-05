@@ -24,7 +24,8 @@ if (!envFile) {
 }
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
-const env = parseEnv(readFileSync(resolve(envFile), "utf8"));
+// Strip UTF-8 BOM so the first key is not "\uFEFFINSTANCE_ID" (same as config.mjs).
+const env = parseEnv(readFileSync(resolve(envFile), "utf8").replace(/^\uFEFF/, ""));
 const required = ["OIDC_BASE_URL", "OIDC_GATEWAY_CLIENT_ID", "OIDC_GATEWAY_CLIENT_SECRET"];
 for (const key of required) {
   if (!env[key] || String(env[key]).includes("CHANGE_ME_")) {
