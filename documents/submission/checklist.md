@@ -1,10 +1,10 @@
 # Submission checklist (P13-T08)
 
 Owner: contest lead (fill BTC / receipt fields — **do not invent**).  
-Repo: https://github.com/Olympic-NEU/Nexora · Release SoT: tag **`v0.1.0`** trên `main` (sau PR merge)  
+Repo: https://github.com/Olympic-NEU/Nexora · Release SoT: tag **`v0.1.0`**  
 **Push Git ≠ đã nộp bài** nếu thể lệ yêu cầu form/email riêng.
 
-Product semver SoT: root `package.json` (`0.1.0`). Không dùng alias `v0.13.0-contest` / `contest-2026-p13`.  
+Product semver SoT: root `package.json` (`0.1.0`).  
 Owner runbook: [`OWNER-ACTIONS.md`](./OWNER-ACTIONS.md) · Release steps: [`RELEASE-v0.1.0.md`](./RELEASE-v0.1.0.md).
 
 ## A. BTC confirmation (empty until verified)
@@ -25,8 +25,9 @@ Owner runbook: [`OWNER-ACTIONS.md`](./OWNER-ACTIONS.md) · Release steps: [`RELE
 | AGPL LICENSE + SPDX + NOTICE + inventory | Ready | [p13-t04.md](../phase-plan/evidence/p13-t04.md) |
 | CHANGELOG | Ready | [CHANGELOG.md](../../CHANGELOG.md) |
 | Clean-install docs | Ready; AC-13 second-person pending | [p13-t03.md](../phase-plan/evidence/p13-t03.md) |
-| Source `.tar.gz` prep | Ready script (`npm run prep:release-archive`); re-run at tag | [p13-t06.md](../phase-plan/evidence/p13-t06.md) |
-| Release tag / GitHub Release | **Blocked** — owner cắt **`v0.1.0`** sau merge `main` | Procedure: [RELEASE-v0.1.0.md](./RELEASE-v0.1.0.md) |
+| Source `.tar.gz` prep | Script ready; GitHub auto Source code (tar.gz) on release | [p13-t06.md](../phase-plan/evidence/p13-t06.md) |
+| Release tag / GitHub Release | **Ready** — `v0.1.0` published | https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0 · commit `ad7cb02` · published **2026-12-05T09:45:35Z** |
+| Custom release assets (`nexora-0.1.0-*.tar.gz` + sha256) | Optional follow-up | API `assets: []` — GitHub still serves Source code tar.gz/zip from the tag |
 | Demo runbook | Ready | [demo/runbook.md](../demo/runbook.md) |
 | Known limitations honest | Ready | [known-limitations.md](../phase-plan/evidence/known-limitations.md) |
 | OLP alignment (judge-facing) | Ready 2026-12-05 | [OLP_2026_ALIGNMENT.md](../referents/OLP_2026_ALIGNMENT.md) |
@@ -38,18 +39,18 @@ Owner runbook: [`OWNER-ACTIONS.md`](./OWNER-ACTIONS.md) · Release steps: [`RELE
 | --- | --- |
 | PoF-1 | Public GitHub URL above |
 | PoF-2 | LICENSE, `npm run check:spdx`, NOTICE, license inventory |
-| PoF-3 | Tag `v0.1.0` + archive ([RELEASE-v0.1.0.md](./RELEASE-v0.1.0.md)); timestamp must precede receipt |
-| PoF-4 | README + deploy clean install ([p13-t03.md](../phase-plan/evidence/p13-t03.md)) |
+| PoF-3 | Tag + release `v0.1.0` (URL above); timestamp must precede submission receipt |
+| PoF-4 | README + deploy clean install from tag ([p13-t03.md](../phase-plan/evidence/p13-t03.md)) |
 | PoF-5 | lockfile + `check:licenses` |
 | PoF-6 | README, Issues, CHANGELOG |
 | Sản phẩm-7 | ADR/D11, federation actual-vs-sent, demo Q&A |
 | Sản phẩm-8 | G00–G12 + [p13-t02.md](../phase-plan/evidence/p13-t02.md) / G13 |
 | Sản phẩm-9 | G11 DX-Lab ([G11-manual-rehearsal.md](../phase-plan/evidence/G11-manual-rehearsal.md)) |
-| Sản phẩm-10 | P12 ops + release traceability |
+| Sản phẩm-10 | P12 ops + release `v0.1.0` |
 | Sản phẩm-11 | [demo/runbook.md](../demo/runbook.md) |
 
 ## D. After submit
 
 - [ ] Receipt / confirmation ID stored in this file (section B).
-- [ ] Tag/release URL and archive sha256 recorded.
+- [ ] Tag/release URL and archive sha256 recorded (release URL done; optional custom sha256 if uploaded).
 - [ ] Do not backdate or claim BTC confirmation without a named source.

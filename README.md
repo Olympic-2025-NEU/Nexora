@@ -122,7 +122,7 @@ Máy/VM không cần secret của tác giả; Compose dùng project name độc 
 
 **Yêu cầu:** Node.js 22+ (LTS tương thích Next 16), `npm ci`, Docker Engine + Compose v2; RAM trống ≥ **8 GiB** (một instance) / ≥ **12 GiB** (A+B+C); ổ đĩa ≥ **20 GiB**.
 
-> **Release:** bản nộp dùng tag **`v0.1.0`** (semver trong `package.json`) trên [Olympic-NEU/Nexora](https://github.com/Olympic-NEU/Nexora). Owner tạo GitHub Release + source `.tar.gz` sau khi PR merge `main`. Không dùng nhánh phase lịch sử làm nguồn chân lý nộp bài. Nếu trang Releases chưa có tag, clone `main` tạm thời và ghi rõ trong checklist.
+> **Release:** bản nộp dùng tag **[`v0.1.0`](https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0)** (semver trong `package.json`, published 2026-12-05). Không dùng nhánh phase lịch sử làm nguồn chân lý nộp bài. Source code (tar.gz/zip) lấy từ trang Release / `git clone --branch v0.1.0`.
 
 ### Linux / macOS
 

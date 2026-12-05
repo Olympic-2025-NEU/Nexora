@@ -1,9 +1,11 @@
 # Release procedure — `v0.1.0` (PoF-3)
 
-Owner-only steps. Do **not** invent timestamps or claim the GitHub Release exists before it is created.
+**Status (verified 2026-12-05):** GitHub Release **published** — https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0  
+Tag commit: `ad7cb026cd9360b3ce66cfde0a5152b86e3ef09f` · publishedAt: `2026-12-05T09:45:35Z`.  
+Custom uploaded assets: none yet (GitHub provides Source code tar.gz/zip from the tag).
 
 Product semver SoT: root [`package.json`](../../package.json) `"version": "0.1.0"`.  
-Git tag: **`v0.1.0`** (no `v0.13.0-contest` / `contest-2026-p13` aliases).
+Git tag: **`v0.1.0`**.
 
 ## Preconditions
 
@@ -41,9 +43,17 @@ Record in [`checklist.md`](./checklist.md) §B/D:
 | Field | Value |
 | --- | --- |
 | Tag | `v0.1.0` |
-| Release URL | _paste after create_ |
-| Archive sha256 | _from `.sha256` file_ |
-| Tag timestamp (UTC) | _from GitHub / `git show v0.1.0`_ |
+| Release URL | https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0 |
+| Archive sha256 | _optional — from custom `prep:release-archive` if uploaded_ |
+| Tag timestamp (UTC) | `2026-12-05T09:45:35Z` (release publishedAt) |
+
+### Optional: attach custom source archive
+
+```bash
+git checkout v0.1.0
+npm run prep:release-archive
+gh release upload v0.1.0 dist/release/nexora-0.1.0-*.tar.gz dist/release/nexora-0.1.0-*.tar.gz.sha256 --clobber
+```
 
 ## Clone for judges / AC-13
 

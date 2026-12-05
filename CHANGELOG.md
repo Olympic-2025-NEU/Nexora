@@ -11,6 +11,7 @@ Product semver source of truth: root `package.json` (`0.1.0`). Contest git tag: 
 - Judge-facing docs: `OLP_2026_ALIGNMENT.md`, `SOURCE_OF_TRUTH.md`, contest scorecard, submission checklist synced to Compose/runtime.
 - Release path locked to tag `v0.1.0`; `prep:release-archive` prefix `nexora-<version>`; retired contest tag aliases.
 - README clean-install clone uses `v0.1.0`; Internet federation remains roadmap R1.
+- **Post-release:** GitHub Release [`v0.1.0`](https://github.com/Olympic-NEU/Nexora/releases/tag/v0.1.0) verified published; checklist/scorecard PoF-3 marked Ready.
 
 ### Phase 13 — Release / nghiệm thu (P13-T01–T09 / G13)
 
