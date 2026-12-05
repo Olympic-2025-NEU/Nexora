@@ -27,14 +27,15 @@ function TraceHubBody() {
   const documentId = isUuid(documentIdRaw) ? documentIdRaw : "";
   const invalidBatch = Boolean(batchIdRaw) && !batchId;
   const defaultJourneyTitle = t("trace.journeyTitle");
-  const [modalTitle, setModalTitle] = useState(defaultJourneyTitle);
+  const [lotTitle, setLotTitle] = useState<string | null>(null);
+  const modalTitle = batchId ? (lotTitle ?? defaultJourneyTitle) : defaultJourneyTitle;
 
   useEffect(() => {
-    if (!batchId) {
-      setModalTitle(defaultJourneyTitle);
-      return;
-    }
+    if (!batchId) return;
     let active = true;
+    queueMicrotask(() => {
+      if (active) setLotTitle(null);
+    });
     void adminApi(`/api/v1/trace/lots?batchId=${encodeURIComponent(batchId)}&limit=1`)
       .then(async (response) => {
         if (!response.ok || !active) return;
@@ -43,8 +44,8 @@ function TraceHubBody() {
         };
         const lot = body.data?.items?.[0];
         if (lot && active) {
-          setModalTitle(
-            [lot.productName, lot.localCode].filter(Boolean).join(" · ") || defaultJourneyTitle,
+          setLotTitle(
+            [lot.productName, lot.localCode].filter(Boolean).join(" · ") || null,
           );
         }
       })

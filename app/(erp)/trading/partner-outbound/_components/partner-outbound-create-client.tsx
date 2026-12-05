@@ -88,11 +88,13 @@ export function PartnerOutboundCreateClient() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadCatalog().catch((err: Error) => {
-      if (!cancelled) {
-        setError(err.message);
-        toastError(err.message);
-      }
+    queueMicrotask(() => {
+      void loadCatalog().catch((err: Error) => {
+        if (!cancelled) {
+          setError(err.message);
+          toastError(err.message);
+        }
+      });
     });
     return () => {
       cancelled = true;
@@ -124,9 +126,10 @@ export function PartnerOutboundCreateClient() {
   }
 
   useEffect(() => {
-    for (const line of cart) {
-      if (line.productVariantId) void ensureUoms(line.productVariantId);
-    }
+    const variantIds = cart.map((line) => line.productVariantId).filter(Boolean);
+    queueMicrotask(() => {
+      for (const variantId of variantIds) void ensureUoms(variantId);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.map((l) => l.productVariantId).join(",")]);
 

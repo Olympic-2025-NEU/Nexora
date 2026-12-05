@@ -195,7 +195,6 @@ export function InboundFormClient({
   // Local lines (cart); empty until products are searched and added.
   const [localLines, setLocalLines] = useState<LocalLine[]>([]);
   // An inbound line always gets a new internal stock lot. Its supplier code is metadata.
-  const manualLot = false;
   const [uomsByVariant, setUomsByVariant] = useState<Record<string, UomOption[]>>({});
   const [receipt, setReceipt] = useState<ReceiptDoc | null>(null);
   const [productQuery, setProductQuery] = useState("");
@@ -358,9 +357,10 @@ export function InboundFormClient({
   }
 
   useEffect(() => {
-    for (const line of localLines) {
-      if (line.productVariantId) void ensureUoms(line.productVariantId);
-    }
+    const variantIds = localLines.map((line) => line.productVariantId).filter(Boolean);
+    queueMicrotask(() => {
+      for (const variantId of variantIds) void ensureUoms(variantId);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate UOMs when cart lines change
   }, [localLines.map((l) => l.productVariantId).join(",")]);
 

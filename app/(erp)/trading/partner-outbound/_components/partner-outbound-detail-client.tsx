@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
@@ -74,8 +74,10 @@ export function PartnerOutboundDetailClient() {
   useEffect(() => {
     const ready = doc?.status === "confirmed" && doc.purpose === "partner_transfer";
     if (!ready || !doc) {
-      setTransferEligible(false);
-      setExistingTransfer(null);
+      startTransition(() => {
+        setTransferEligible(false);
+        setExistingTransfer(null);
+      });
       return;
     }
     let cancelled = false;
